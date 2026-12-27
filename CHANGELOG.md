@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.71 (internal) — 2026-12-27
+
+- Payees: a "Same payee?" pair you merged or dismissed is not offered again.
+
 ## 1.5.70 (internal) — 2026-12-27
 
 - All payments: switching to another app and back keeps the list open with its filter, search and scroll (it reset when Android closed Zelu in the background).

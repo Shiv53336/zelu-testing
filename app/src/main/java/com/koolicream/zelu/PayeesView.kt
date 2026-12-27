@@ -145,9 +145,12 @@ import androidx.compose.ui.window.Dialog
     }
 
     // Two names that look like one payee ("Indian Railways" and "Indian Railways Ticketing"): offer to join them.
-    var dismissedDup by remember { mutableStateOf<String?>(null) }
-    val dup = remember(payees) { likelySamePayee(payees) }
-    if (dup != null && dup.first.name + "|" + dup.second.name != dismissedDup) {
+    // A pair you merged or dismissed is never offered again, even if some payments still carry the old name.
+    val dupPrefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("zelu_hints", android.content.Context.MODE_PRIVATE)
+    var dismissedDup by remember { mutableStateOf(dupPrefs.getStringSet("dup_no", emptySet()) ?: emptySet()) }
+    fun forget(key: String) { dismissedDup = dismissedDup + key; dupPrefs.edit().putStringSet("dup_no", dismissedDup).apply() }
+    val dup = remember(payees, dismissedDup) { likelySamePayee(payees) { a, b -> (a.name + "|" + b.name) in dismissedDup || (b.name + "|" + a.name) in dismissedDup } }
+    if (dup != null) {
         // The less-used name becomes the more-used one.
         val (from, into) = if (dup.first.count > dup.second.count) dup.second to dup.first else dup.first to dup.second
         Spacer(Modifier.height(12.dp))
@@ -158,9 +161,9 @@ import androidx.compose.ui.window.Dialog
                 Text(stringResource(R.string.dup_payee_body, niceName(from.name), niceName(into.name)), color = ZColor.Muted, fontSize = 12.sp, lineHeight = 15.sp)
             }
             ZGlyph("✕", color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable { dismissedDup = dup.first.name + "|" + dup.second.name }.padding(10.dp))
+                modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape).clickable { forget(dup.first.name + "|" + dup.second.name) }.padding(10.dp))
             Text(stringResource(R.string.merge_word), color = ZColor.AccentInk, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.zFill(zRound(24.dp), ZColor.Accent).clickable { onMerge(from.name, into.name) }.padding(horizontal = 16.dp, vertical = 15.dp))
+                modifier = Modifier.zFill(zRound(24.dp), ZColor.Accent).clickable { forget(dup.first.name + "|" + dup.second.name); onMerge(from.name, into.name) }.padding(horizontal = 16.dp, vertical = 15.dp))
             Spacer(Modifier.width(4.dp))
         }
     }
@@ -265,7 +268,7 @@ private val SPACES = Regex("\\s+")
 
 // Finds a pair where one name is the other plus more words ("Indian Railways" / "Indian Railways Ticketing"). Names are
 // cleaned once and sorted, so each name only looks at the names that start with it, not at every other payee.
-private fun likelySamePayee(payees: List<Analytics.Payee>): Pair<Analytics.Payee, Analytics.Payee>? {
+private fun likelySamePayee(payees: List<Analytics.Payee>, skip: (Analytics.Payee, Analytics.Payee) -> Boolean = { _, _ -> false }): Pair<Analytics.Payee, Analytics.Payee>? {
     fun norm(s: String) = SPACES.replace(NOT_WORD.replace(s.lowercase(), " ").trim(), " ")
     val clean = payees.filter { "EMI" !in it.cats }.map { norm(it.name) to it }.sortedBy { it.first }
     val keys = clean.map { it.first }
@@ -276,7 +279,7 @@ private fun likelySamePayee(payees: List<Analytics.Payee>): Pair<Analytics.Payee
         var i = keys.binarySearch(prefix).let { if (it < 0) -it - 1 else it }
         while (i < clean.size && keys[i].startsWith(prefix)) {
             val b = clean[i].second
-            if (b !== a && (best == null || a.amount + b.amount > best.first.amount + best.second.amount)) best = a to b
+            if (b !== a && !skip(a, b) && (best == null || a.amount + b.amount > best.first.amount + best.second.amount)) best = a to b
             i++
         }
     }
