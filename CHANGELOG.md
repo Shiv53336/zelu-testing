@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.77 (internal) — 2026-12-27
+
+- Events: events named with a dash and the same first word ("Trip – Shimla", "Trip – Munnar") show as one Trip line with the combined total; tap it to see each part.
+
 ## 1.5.76 (internal) — 2026-12-27
 
 - Dues: settling a loan asks how it came back. Paid online: pick the payment (best match first) and it shows as a repayment, no longer income. Paid in cash: recorded with today's date. Spending is never changed.

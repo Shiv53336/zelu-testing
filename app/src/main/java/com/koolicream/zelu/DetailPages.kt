@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.layout.onSizeChanged
@@ -532,8 +533,16 @@ internal fun usualDays(rows: List<Row>): String {
     val evs = byEvent.map { (name, rs) ->
         Ev(name, rs.filter { it.kind != Kind.IGNORE && !(it.kind == Kind.LENT && it.id.contains('#')) }.sumOf { if (it.direction == Dir.DEBIT) it.amount else -it.amount }.coerceAtLeast(0.0),
             rs.minOf { it.date }, rs.maxOf { it.date }, rs.size)
-    }.let { l -> if (recent) l.sortedByDescending { it.to } else l.sortedByDescending { it.spent } }
-    val total = evs.sumOf { it.spent }; val top = evs.maxOfOrNull { it.spent }?.takeIf { it > 0 } ?: 1.0
+    }
+    // "Trip – Shimla" and "Trip – Munnar" show as one Trip line that opens to its parts; a name without a dash, or the
+    // only one with its first word, stays a row of its own. Each item: (group name or null, its events).
+    fun head(n: String) = Regex("""^\s*(.+?)\s+[–—-]\s+.+$""").find(n)?.groupValues?.get(1)?.trim()
+    val byHead = evs.groupBy { head(it.name)?.lowercase() }
+    val items = buildList<Pair<String?, List<Ev>>> {
+        byHead.forEach { (k, l) -> if (k != null && l.size >= 2) add(head(l.first().name) to l) else l.forEach { add(null to listOf(it)) } }
+    }.let { l -> if (recent) l.sortedByDescending { it.second.maxOf { e -> e.to } } else l.sortedByDescending { it.second.sumOf { e -> e.spent } } }
+    var openGroups by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf<String>()) }
+    val total = evs.sumOf { it.spent }; val top = items.maxOfOrNull { it.second.sumOf { e -> e.spent } }?.takeIf { it > 0 } ?: 1.0
     Spacer(Modifier.height(14.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Text(money(total), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -546,29 +555,51 @@ internal fun usualDays(rows: List<Row>): String {
         sortChip("Biggest", !recent) { recent = false }
         sortChip("Recent", recent) { recent = true }
     }
-    (if (all || evs.size <= 6) evs else evs.take(5)).forEachIndexed { i, e ->
+    fun span(from: String, to: String) = Dates.monthLabel(from.take(7)).let { x -> val y = Dates.monthLabel(to.take(7)); if (x == y) x else "$x – $y" }
+    (if (all || items.size <= 6) items else items.take(5)).forEachIndexed { i, (g, list) ->
         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(ZColor.Line))
-        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(zRound(12.dp)).clickable { onOpen(e.name) }.padding(vertical = 8.dp, horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            val (icon, tint) = eventLook(e.name)
+        val spent = list.sumOf { it.spent }
+        val name = g ?: list.first().name
+        val isOpen = g != null && g in openGroups
+        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(zRound(12.dp))
+            .clickable { if (g == null) onOpen(name) else openGroups = if (isOpen) openGroups - g else openGroups + g }
+            .padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val (icon, tint) = eventLook(if (g != null && g.lowercase().startsWith("home")) "home" else name)
             Box(Modifier.size(44.dp).clip(zRound(14.dp)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                 androidx.compose.material3.Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(e.name, color = ZColor.Ink, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val span = Dates.monthLabel(e.from.take(7)).let { a -> val b = Dates.monthLabel(e.to.take(7)); if (a == b) a else "$a – $b" }
-                MutedText(span + " · " + plural(e.n, "payment", "payments"), 13)
-                Box(Modifier.padding(top = 6.dp)) { Meter((e.spent / top).toFloat().coerceIn(0.02f, 1f), ZColor.Accent) }
+                Text(name, color = ZColor.Ink, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                MutedText(span(list.minOf { it.from }, list.maxOf { it.to }) + " · " +
+                    (if (g != null) plural(list.size, "event", "events") else plural(list.first().n, "payment", "payments")), 13)
+                Box(Modifier.padding(top = 6.dp)) { Meter((spent / top).toFloat().coerceIn(0.02f, 1f), ZColor.Accent) }
             }
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Text(money(e.spent), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                if (total > 0) MutedText("${Math.round(e.spent / total * 100)}%", 12)
+                Text(money(spent), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                if (total > 0) MutedText("${Math.round(spent / total * 100)}%", 12)
+            }
+            if (g != null) Text(if (isOpen) " ⌄" else " ›", color = ZColor.Muted, fontSize = 18.sp, modifier = Unspoken)
+        }
+        // An open group: its parts, indented under it, each opening its own page.
+        if (isOpen) Column(Modifier.padding(start = 28.dp, bottom = 6.dp)) {
+            list.sortedByDescending { if (recent) 0.0 else it.spent }.forEach { e ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(zRound(12.dp)).clickable { onOpen(e.name) }.padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ZColor.Accent))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(e.name.substringAfter(" – ").substringAfter(" - ").substringAfter(" — "), color = ZColor.Ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        MutedText(span(e.from, e.to) + " · " + plural(e.n, "payment", "payments"), 12)
+                    }
+                    Text(money(e.spent), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
-    if (evs.size > 6) Text(if (all) "Show less" else "Show all ${evs.size} events", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+    if (items.size > 6) Text(if (all) "Show less" else "Show all ${items.size}", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 6.dp).fillMaxWidth().clip(zRound(16.dp)).background(ZColor.Tile).clickable { all = !all }.padding(vertical = 14.dp))
     Text("＋ " + stringResource(R.string.new_event), color = ZColor.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(zRound(16.dp)).border(1.5.dp, ZColor.Line, zRound(16.dp)).clickable { onNew() }.padding(vertical = 14.dp))
@@ -579,6 +610,7 @@ internal fun eventLook(name: String): Pair<androidx.compose.ui.graphics.vector.I
     val n = name.lowercase(); val I = androidx.compose.material.icons.Icons.Rounded
     return when {
         Regex("trip|travel|tour|holiday|vacation|yatra").containsMatchIn(n) -> I.Flight to androidx.compose.ui.graphics.Color(0xFF5B3DF5)
+        n == "home" -> I.Home to androidx.compose.ui.graphics.Color(0xFF9A3412)
         Regex("renovat|repair|interior|construct|paint|house work").containsMatchIn(n) -> I.Build to androidx.compose.ui.graphics.Color(0xFFB45309)
         Regex("marriage|wedding|shaadi|engage|reception").containsMatchIn(n) -> I.Favorite to androidx.compose.ui.graphics.Color(0xFFBE185D)
         else -> I.Celebration to ZColor.Accent
