@@ -77,6 +77,7 @@ import androidx.compose.ui.window.Dialog
 // what is on screen. Quick chips narrow it in one tap; the funnel has the rest (type, category, account, sort). Payments sit
 // under their day, with that day's spending, and the day heading stays at the top while you scroll through it.
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable internal fun DrillDialog(
     title: String, rows: List<Row>, onRowClick: (Row) -> Unit, onDismiss: () -> Unit,
     onRecategorize: ((String?, String, Kind, String) -> Unit)? = null, onNewCat: ((((String) -> Unit)) -> Unit)? = null,
@@ -93,6 +94,8 @@ import androidx.compose.ui.window.Dialog
             var uncatF by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             var highFirst by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             var q by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+            // Search conditions picked from the suggestions, as "type|value|label": name, cat, note, gt, lt, eq.
+            var conds by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf<String>()) }
             var filtering by remember { mutableStateOf(false) }
             var sorting by remember { mutableStateOf<Row?>(null) }
             val all = remember(rows) { SplitMarks.forDisplay(rows).newestFirst() }
@@ -103,7 +106,8 @@ import androidx.compose.ui.window.Dialog
                     (accF == null || r.account == accF) &&
                     (!bigF || r.amount >= 1000.0) &&
                     (!uncatF || (r.kind == Kind.EXPENSE && r.category == "Unknown")) &&
-                    (q.isBlank() || listOf(r.counterparty ?: "", r.category, r.raw, Notes.of(r) ?: "").any { it.contains(q.trim(), ignoreCase = true) })
+                    (q.isBlank() || listOf(r.counterparty ?: "", r.category, r.raw, Notes.of(r) ?: "").any { it.contains(q.trim(), ignoreCase = true) }) &&
+                    conds.all { c -> searchCond(c, r) }
             }.let { l -> if (highFirst) l.sortedByDescending { it.paise } else l }
             val on = kindF != "all" || catF != null || accF != null || bigF || uncatF || highFirst
             OfferForPicking(sorted)
@@ -138,6 +142,30 @@ import androidx.compose.ui.window.Dialog
                                 modifier = Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { q = "" }.padding(6.dp))
                         }),
                         modifier = Modifier.fillMaxWidth())
+                    // As you type: turn the text into a condition (name, category, note, or an amount over, under or exactly).
+                    val ideas = remember(q) { searchIdeas(q, all.map { it.category }.distinct()) }
+                    if (ideas.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 6.dp).zCard(zRound(16.dp))) {
+                        ideas.forEach { (icon, cond) ->
+                            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { conds = conds + cond; q = "" }.padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(icon, color = ZColor.Muted, fontSize = 14.sp, modifier = Modifier.width(28.dp))
+                                Text(cond.substringAfterLast('|'), color = ZColor.Ink, fontSize = 15.sp)
+                            }
+                        }
+                    }
+                    if (conds.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        conds.forEach { c ->
+                            Row(Modifier.clip(zRound(18.dp)).background(ZColor.Accent).clickable { conds = conds - c }.padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(c.substringAfterLast('|'), color = ZColor.AccentInk, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                                Box(Modifier.padding(start = 6.dp).size(24.dp).clip(CircleShape).background(ZColor.AccentInk.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, "Remove " + c.substringAfterLast('|'),
+                                        tint = ZColor.AccentInk, modifier = Modifier.size(14.dp))
+                                }
+                            }
+                        }
+                    }
                     // One-tap narrowing: tap a chip to apply it, tap it again for everything.
                     if (all.size > 1) Row(Modifier.fillMaxWidth().padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         @Composable fun chip(label: String, active: Boolean, warn: Boolean = false, set: () -> Unit) {
@@ -1170,5 +1198,35 @@ private fun fullDate(iso: String): String = try {
             Text(title, color = ZColor.Ink, fontSize = 15.sp)
             if (sub != null) Text(sub, color = ZColor.Muted, fontSize = 13.sp)
         }
+    }
+}
+
+/** Suggestions for the search text: (icon, "type|value|label"). A number offers over, under and exactly; ">" or "<" picks one. */
+internal fun searchIdeas(q: String, cats: List<String>): List<Pair<String, String>> {
+    val v = q.trim(); if (v.isEmpty()) return emptyList()
+    Regex("""^([<>]?)\s*₹?\s*([\d,]+(?:\.\d+)?)$""").find(v)?.let { m ->
+        val n = m.groupValues[2].replace(",", "").toDoubleOrNull() ?: return emptyList()
+        val over = "›" to "gt|$n|Over ${money(n)}"; val under = "‹" to "lt|$n|Under ${money(n)}"
+        return when (m.groupValues[1]) { ">" -> listOf(over); "<" -> listOf(under); else -> listOf(over, under, "=" to "eq|$n|Exactly ${money(n)}") }
+    }
+    val w = v.lowercase()
+    return buildList {
+        add("Aa" to "name|$w|Name contains \"$v\"")
+        cats.firstOrNull { c -> c != "Unknown" && (customLabel(c).lowercase().startsWith(w) || c.lowercase().startsWith(w)) }?.let { add("▦" to "cat|$it|Category: ${customLabel(it)}") }
+        add("✎" to "note|$w|Note contains \"$v\"")
+    }
+}
+
+internal fun searchCond(c: String, r: Row): Boolean {
+    val p = c.split('|'); if (p.size < 2) return true
+    val v = p[1]
+    return when (p[0]) {
+        "name" -> rowTitle(r).contains(v, ignoreCase = true) || (r.counterparty ?: "").contains(v, ignoreCase = true)
+        "cat" -> r.category == v
+        "note" -> (Notes.of(r) ?: "").contains(v, ignoreCase = true)
+        "gt" -> r.amount > (v.toDoubleOrNull() ?: 0.0)
+        "lt" -> r.amount < (v.toDoubleOrNull() ?: Double.MAX_VALUE)
+        "eq" -> kotlin.math.abs(r.amount - (v.toDoubleOrNull() ?: -1.0)) < 0.5
+        else -> true
     }
 }

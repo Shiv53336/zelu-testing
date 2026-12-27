@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.74 (internal) — 2026-12-27
+
+- Search: as you type, pick "Name contains", "Category", "Note contains", or an amount Over / Under / Exactly; each becomes a chip, and chips stack. ">20000" and "<500" work too.
+
 ## 1.5.73 (internal) — 2026-12-27
 
 - Rename: renaming every payment to a payee now also renames payments you had named one by one (they kept the old name).
