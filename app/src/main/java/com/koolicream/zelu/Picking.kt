@@ -230,7 +230,7 @@ object Picking {
 }
 
 /** A small box to type one text for all picked payments, with earlier words as one-tap chips. */
-@Composable internal fun TextForAll(title: String, hint: String, chips: List<String>, onDismiss: () -> Unit, initial: String = "", note: String? = null, onSave: (String) -> Unit) {
+@Composable internal fun TextForAll(title: String, hint: String, chips: List<String>, onDismiss: () -> Unit, initial: String = "", groupWords: Boolean = false, onSave: (String) -> Unit) {
     var draft by remember { mutableStateOf(initial) }
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(18.dp)) {
@@ -240,7 +240,7 @@ object Picking {
                 value = draft, onValueChange = { draft = it.take(200) },
                 textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 15.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Ink),
-                modifier = Modifier.fillMaxWidth().clip(zRound(14.dp)).background(ZColor.Tile).padding(14.dp).heightIn(min = 44.dp),
+                modifier = Modifier.fillMaxWidth().clip(zRound(14.dp)).background(ZColor.Tile).padding(14.dp),
                 decorationBox = { inner -> if (draft.isEmpty()) Text(hint, color = ZColor.Muted, fontSize = 15.sp); inner() },
             )
             val shown = chips.filter { !it.equals(draft, ignoreCase = true) }
@@ -248,7 +248,7 @@ object Picking {
                 Spacer(Modifier.height(8.dp))
                 ChipScroll { shown.forEach { c -> Chip(c, false) { draft = c } } }
             }
-            if (note != null) { Spacer(Modifier.height(8.dp)); MutedText(note, 13) }
+            if (groupWords) GroupWords { draft = it }
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.cancel), color = ZColor.Muted, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(zRound(10.dp)).clickable { onDismiss() }.padding(10.dp))
@@ -264,7 +264,7 @@ object Picking {
 @Composable internal fun EventChooser(title: String, current: String? = null, onDismiss: () -> Unit, removeLabel: String? = null, onPick: (String) -> Unit) {
     var naming by remember { mutableStateOf(false) }
     if (naming) {
-        TextForAll(stringResource(R.string.new_event), stringResource(R.string.new_event_hint), eventGroupChips(), onDismiss = { naming = false }, note = EVENT_GROUP_TIP) { naming = false; onPick(it.trim()) }
+        TextForAll(stringResource(R.string.new_event), stringResource(R.string.new_event_hint), emptyList(), onDismiss = { naming = false }, groupWords = true) { naming = false; onPick(it.trim()) }
         return
     }
     Dialog(onDismissRequest = onDismiss) {

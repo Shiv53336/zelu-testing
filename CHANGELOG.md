@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.80 (internal) — 2026-12-27
+
+- Events: group words show as small chips under the name box (no grey strip), and New event and Rename event use the same one-line name box. Home: less empty space above Recent.
+
 ## 1.5.79 (internal) — 2026-12-27
 
 - Spend: no "New" tag on every category when there is no earlier period to compare (All time). Event rows keep one-line details and line up amounts whether or not they open.

@@ -422,10 +422,10 @@ private fun isCardBill(r: Reminder) = r.minAmount != null || r.account.contains(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Adding a payment is the round + button at the bottom right.
                 Text(stringResource(R.string.see_all), color = ZColor.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(zRound(24.dp)).clickable { onDrill("All payments", recent) }.padding(horizontal = 14.dp, vertical = 14.dp))
+                    modifier = Modifier.clip(zRound(24.dp)).clickable { onDrill("All payments", recent) }.padding(horizontal = 12.dp, vertical = 6.dp))
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         if (recent.isEmpty()) MutedText(stringResource(R.string.no_transactions_here))
         else {
         val stripScroll = rememberScrollState()

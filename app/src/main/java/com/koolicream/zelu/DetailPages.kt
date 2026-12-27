@@ -1,4 +1,6 @@
 package com.koolicream.zelu
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -517,8 +519,8 @@ internal fun usualDays(rows: List<Row>): String {
         }
     }
     if (settingBudget) BudgetBox(budget) { settingBudget = false; if (it != null) onSetBudget(it) }
-    if (renaming) TextForAll(stringResource(R.string.rename_event), stringResource(R.string.new_event_hint), eventGroupChips(),
-        onDismiss = { renaming = false }, initial = name, note = EVENT_GROUP_TIP) { renaming = false; onRename(it) }
+    if (renaming) TextForAll(stringResource(R.string.rename_event), stringResource(R.string.new_event_hint), emptyList(),
+        onDismiss = { renaming = false }, initial = name, groupWords = true) { renaming = false; onRename(it) }
     if (deleting) ZDialog(stringResource(R.string.delete_event_q, name), stringResource(R.string.delete_event_sub),
         stringResource(R.string.delete_word), { deleting = false; onDelete() }, stringResource(R.string.cancel), { deleting = false }, danger = true)
 }
@@ -1005,11 +1007,15 @@ private fun dailyBalance(sms: List<BalPoint>, rows: List<Row>, from: String): Li
         Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp).heightIn(max = 640.dp)) {
             Text(stringResource(R.string.new_event), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, singleLine = true,
-                placeholder = { Text(stringResource(R.string.new_event_hint)) }, modifier = Modifier.fillMaxWidth())
-            eventGroupChips().takeIf { it.isNotEmpty() }?.let { cs -> Spacer(Modifier.height(8.dp)); ChipScroll { cs.forEach { c -> Chip(c, false) { name = c } } } }
-            Spacer(Modifier.height(6.dp))
-            MutedText(EVENT_GROUP_TIP, 12)
+            // Same name box as Rename event, so both event dialogs look alike.
+            androidx.compose.foundation.text.BasicTextField(
+                value = name, onValueChange = { name = it.take(40) }, singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 15.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Ink),
+                modifier = Modifier.fillMaxWidth().clip(zRound(14.dp)).background(ZColor.Tile).padding(14.dp),
+                decorationBox = { inner -> if (name.isEmpty()) Text(stringResource(R.string.new_event_hint), color = ZColor.Muted, fontSize = 15.sp); inner() },
+            )
+            GroupWords { name = it }
             Spacer(Modifier.height(8.dp))
             MutedText(stringResource(R.string.tick_event_payments), 12)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -1085,4 +1091,19 @@ internal fun groupOffer(names: List<String>): Pair<String, List<Pair<String, Str
             }
         }
     }
+}
+
+/** Under an event's name box: the group words already in use as small chips ("Trip –"), then one line on how grouping works. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun GroupWords(onPick: (String) -> Unit) {
+    val words = eventGroupChips()
+    if (words.isNotEmpty()) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        words.forEach { w ->
+            Text(w.trim(), color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                modifier = Modifier.clip(zRound(16.dp)).border(1.dp, ZColor.Line, zRound(16.dp)).clickable { onPick(w) }
+                    .heightIn(min = 36.dp).padding(horizontal = 14.dp, vertical = 8.dp))
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    MutedText(EVENT_GROUP_TIP, 12)
 }
