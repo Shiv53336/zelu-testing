@@ -76,8 +76,7 @@ import androidx.compose.ui.window.Dialog
 // A list of payments (all of them, a search, what needs a category) as a page: Back closes it, and a long list only draws
 // what is on screen. Quick chips narrow it in one tap; the funnel has the rest (type, category, account, sort). Payments sit
 // under their day, with that day's spending, and the day heading stays at the top while you scroll through it.
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable internal fun DrillDialog(
     title: String, rows: List<Row>, onRowClick: (Row) -> Unit, onDismiss: () -> Unit,
     onRecategorize: ((String?, String, Kind, String) -> Unit)? = null, onNewCat: ((((String) -> Unit)) -> Unit)? = null,
@@ -1045,7 +1044,7 @@ import androidx.compose.ui.window.Dialog
                     Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(ZColor.Line))
                     Row(Modifier.fillMaxWidth()) {
                         Text("You spent", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        Text(money(t.amount - back), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(money(t.amount - refunds.sumOf { it.amount }), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                     if (onLink != null) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(zRound(12.dp)).clickable { onLink("refund") }, contentAlignment = Alignment.Center) {
                         Text("+ Link another refund", color = ZColor.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
