@@ -833,6 +833,8 @@
     <string name="month_over_budget">%1$s over budget</string>
     <string name="show_all_categories_n">Show all %1$d categories ▾</string>
     <string name="show_top_5">Show top 5 ▴</string>
+    <string name="show_fewer">Show fewer ▴</string>
+    <string name="sort_action">Sort ›</string>
     <string name="tag_regular">Regular</string>
     <string name="tag_first_time">First time</string>
     <string name="dup_payee_title">Same payee?</string>

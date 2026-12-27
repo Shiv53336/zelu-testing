@@ -2,6 +2,11 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.81 (internal) — 2026-12-27
+
+- Spend: tidier categories card. One 64dp line per category with its bar in the category colour under the name; amount and % on the right; Uncategorised shows "Sort ›" there; 7 shown before "Show all".
+- Loans: auto-pay (NACH mandate) set-ups link to the loan they are for. A clear match shows "Auto-pay on" on the loan; otherwise Zelu asks once which loan, or Not a loan.
+
 ## 1.5.80 (internal) — 2026-12-27
 
 - Auto-pay (NACH) mandate setup messages ("received today for processing") are no longer read as money in.

@@ -1,5 +1,7 @@
 package com.koolicream.zelu
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
@@ -63,6 +65,11 @@ internal object LoanExtras {
     fun prepaid(c: Context): Set<String> = p(c).getStringSet("prepaid", emptySet()) ?: emptySet()
     fun dismissed(c: Context): Set<String> = p(c).getStringSet("prepay_no", emptySet()) ?: emptySet()
     fun notLoans(c: Context): Set<String> = p(c).getStringSet("not_loans", emptySet()) ?: emptySet()
+    /** Auto-pay set-ups linked to a loan ("mandate key" to loan name), and ones you said are not a loan. */
+    fun mandateLinks(c: Context): Map<String, String> = (p(c).getStringSet("mandate_links", emptySet()) ?: emptySet())
+        .mapNotNull { e -> e.split("\t").takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+    fun linkMandate(c: Context, key: String, loan: String) = add(c, "mandate_links", key + "\t" + loan)
+    fun unlinkMandate(c: Context, key: String) { p(c).edit().putStringSet("mandate_links", (p(c).getStringSet("mandate_links", emptySet()) ?: emptySet()).filterNot { it.startsWith(key + "\t") }.toSet()).apply() }
     fun add(c: Context, key: String, v: String) { p(c).edit().putStringSet(key, (p(c).getStringSet(key, emptySet()) ?: emptySet()) + v).apply() }
 }
 
@@ -80,6 +87,20 @@ internal object LoanExtras {
     var formFor by remember { mutableStateOf<Pair<String, List<Row>>?>(null) }
     var emiCalc by remember { mutableStateOf(false) }
     var prepayCalc by remember { mutableStateOf(false) }
+    // Auto-pay set-ups: one loan clearly matching the payee bank is linked quietly; otherwise asked once, below.
+    var mandates by remember { mutableStateOf(emptyList<SmsReader.Mandate>()) }
+    LaunchedEffect(Unit) { mandates = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SmsReader.readMandates(ctx) } }
+    val links = remember(version, mandates, loans) {
+        val now = LoanExtras.mandateLinks(ctx)
+        mandates.filter { it.key !in now }.forEach { m ->
+            val word = m.to.lowercase().split(" ").firstOrNull { it.length >= 3 && it != "bank" && it != "the" } ?: return@forEach
+            loans.map { it.key }.filter { it.lowercase().contains(word) }.singleOrNull()?.let { LoanExtras.linkMandate(ctx, m.key, it) }
+        }
+        LoanExtras.mandateLinks(ctx)
+    }
+    val mandateNo = remember(version) { ctx.getSharedPreferences("loan_terms", Context.MODE_PRIVATE).getStringSet("mandate_no", emptySet()) ?: emptySet() }
+    val askMandate = mandates.firstOrNull { it.key !in links && it.key !in mandateNo }.takeIf { loans.isNotEmpty() }
+    var lastLinked by remember { mutableStateOf<String?>(null) }
 
     // The EMI each loan usually takes, and the date the next one is due (a month after the last one).
     fun emiOf(rs: List<Row>) = rs.filter { it.direction == Dir.DEBIT }.sortedByDescending { it.date }.take(3).map { it.amount }.sorted().let { it.getOrNull(it.size / 2) ?: 0.0 }
@@ -128,6 +149,31 @@ internal object LoanExtras {
             }
         }
         if (loans.isEmpty()) item { MutedText(stringResource(R.string.no_loans_yet), 14) }
+        askMandate?.let { m -> item(key = "mandate") {
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.fillMaxWidth().clip(zRound(20.dp)).background(ZColor.Tile).padding(16.dp)) {
+                Text("Auto-pay set up on " + prettyDay(ymdOf(m.date)), color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                MutedText("${m.from} account → ${niceName(m.to)}. Is it for one of your loans?", 13)
+                Spacer(Modifier.height(8.dp))
+                loans.forEach { (n, rs) ->
+                    Row(Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(min = 48.dp).clip(zRound(14.dp)).background(ZColor.Card)
+                        .border(1.5.dp, ZColor.Line, zRound(14.dp)).clickable { LoanExtras.linkMandate(ctx, m.key, n); lastLinked = m.key; version++ }
+                        .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(loanName(n), color = ZColor.Ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        MutedText(privateMoney(emiOf(rs)) + " EMI", 12)
+                    }
+                }
+                Text("Not a loan", color = ZColor.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp).fillMaxWidth().clip(zRound(14.dp)).clickable { LoanExtras.add(ctx, "mandate_no", m.key); version++ }.heightIn(min = 48.dp).padding(14.dp))
+            }
+        } }
+        lastLinked?.let { k -> item(key = "mandate_undo") {
+            Row(Modifier.padding(top = 10.dp).fillMaxWidth().clip(zRound(14.dp)).background(ZColor.Ink).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Auto-pay linked", color = ZColor.Paper, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.undo), color = ZColor.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(zRound(10.dp)).clickable { LoanExtras.unlinkMandate(ctx, k); lastLinked = null; version++ }.padding(8.dp))
+            }
+        } }
         loans.forEach { (name, rs) ->
             item(key = name) {
                 Spacer(Modifier.height(10.dp))
@@ -145,6 +191,10 @@ internal object LoanExtras {
                                 (name.filter { it.isDigit() }.takeLast(4).takeIf { it.length == 4 }?.let { " · •• $it" } ?: ""), 12, oneLine = true)
                         }
                         ZGlyph("›", color = ZColor.Muted, fontSize = 18.sp)
+                    }
+                    mandates.firstOrNull { links[it.key] == name }?.let { m ->
+                        Text("✓ Auto-pay on · from ${m.from}, set up ${prettyDay(ymdOf(m.date))}", color = ZColor.Income, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 10.dp).clip(zRound(10.dp)).background(ZColor.Income.copy(alpha = 0.10f)).padding(horizontal = 10.dp, vertical = 6.dp))
                     }
                     if (terms != null) {
                         // Prepayments you confirmed come off what is left.
@@ -326,3 +376,5 @@ internal fun emiLenders(rows: Collection<Row>): Set<String> =
     rows.filter { it.category == "EMI" && it.direction == Dir.DEBIT && !(it.counterparty ?: "").isBlank() }.groupBy { it.counterparty!! }
         .filter { (_, rs) -> rs.map { it.date.take(7) }.distinct().size >= 2 &&
             rs.map { it.amount }.sorted().let { a -> a[a.size / 2].let { m -> a.all { kotlin.math.abs(it - m) <= m * 0.15 } } } }.keys
+
+private fun ymdOf(ms: Long): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(ms))

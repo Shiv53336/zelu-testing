@@ -778,7 +778,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                         val total = remember(shown) { Analytics.summarize(shown).spent }
                         // One page: the month and its strip, the categories, three patterns, and the days.
                         BucketsView(shown, prevByCat, budgets, { budgetsOpen = true },
-                            monthlyBudget = monthlyBudget, onEditMonthly = { budgetDlg = true }, onSetBudget = { budgetFor = it }, onOpenCategory = { open(Page.Category(it)) },
+                            monthlyBudget = monthlyBudget, onEditMonthly = { budgetDlg = true }, onOpenCategory = { open(Page.Category(it)) },
                             showSummary = false, showCategories = true,
                             slot = {
                                 if (isMonth) MonthCard(spendRows, month, total, if (cat == "All") monthlyBudget else budgets[cat] ?: 0.0, { month = it; daySel = 0 },
@@ -839,7 +839,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                             Analytics.categoryTotals(rows.filter { MonthCycle.dayIndex(prevM, it.date) <= cutDay }, prevM, account)
                         } else emptyMap() }
                         BucketsView(shown, prevByCat, budgets, { budgetsOpen = true },
-                            monthlyBudget = monthlyBudget, onEditMonthly = { budgetDlg = true }, onSetBudget = { budgetFor = it }, onOpenCategory = { open(Page.Category(it)) },
+                            monthlyBudget = monthlyBudget, onEditMonthly = { budgetDlg = true }, onOpenCategory = { open(Page.Category(it)) },
                             prevLabel = sameDaysLabel(month)) { title, rows -> drill = title to rows }
                     }
                     Tab.PAYEES -> PayeesView(shown, { title, rows -> drill = title to rows },
