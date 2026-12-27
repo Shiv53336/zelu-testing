@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.75 (internal) — 2026-12-27
+
+- Spend: the category card has a Categories / Events switch. Events are plain rows with their own icon (trip, renovation, wedding), months and payment count, a share bar, Biggest / Recent sort, top 5 then Show all, and New event at the end.
+
 ## 1.5.74 (internal) — 2026-12-27
 
 - Search: as you type, pick "Name contains", "Category", "Note contains", or an amount Over / Under / Exactly; each becomes a chip, and chips stack. ">20000" and "<500" work too.

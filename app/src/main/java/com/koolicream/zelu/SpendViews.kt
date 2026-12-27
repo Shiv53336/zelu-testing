@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
     slot: @Composable () -> Unit = {},
     afterSummary: @Composable () -> Unit = {},
     footer: @Composable () -> Unit = {},
+    eventsTab: (@Composable () -> Unit)? = null,
     tabs: @Composable () -> Unit = {},
     showSummary: Boolean = true,
     showCategories: Boolean = true,
@@ -133,19 +134,34 @@ import androidx.compose.ui.unit.sp
         if (monthlyBudget > 0) stringResource(R.string.budget_amount, money(monthlyBudget)) else stringResource(R.string.set_monthly_budget),
         color = ZColor.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
         modifier = Modifier.clip(zRound(8.dp)).clickable { onEditMonthly() }.padding(horizontal = 6.dp, vertical = 4.dp))
+    // With events in these dates, one switch picks the list: categories or events (never both stacked).
+    var showEvents by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (eventsTab == null) showEvents = false
     Panel {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Eyebrow(stringResource(R.string.by_category), ZColor.Ink)
-            FoldArrow(catsAll, Modifier.clip(CircleShape).clickable { catsAll = !catsAll })
+            if (eventsTab != null) {
+                Row(Modifier.clip(zRound(24.dp)).background(ZColor.Tile).padding(4.dp)) {
+                    @Composable fun seg(label: String, on: Boolean, pick: () -> Unit) = Text(label, color = if (on) ZColor.Ink else ZColor.Muted, fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        modifier = Modifier.then(if (on) Modifier.lift(zRound(20.dp), 1).clip(zRound(20.dp)).background(ZColor.Card) else Modifier.clip(zRound(20.dp)))
+                            .clickable { pick() }.heightIn(min = 40.dp).padding(horizontal = 16.dp, vertical = 10.dp))
+                    seg(stringResource(R.string.categories), !showEvents) { showEvents = false }
+                    seg(stringResource(R.string.events_title), showEvents) { showEvents = true }
+                }
+            } else {
+                Eyebrow(stringResource(R.string.by_category), ZColor.Ink)
+                FoldArrow(catsAll, Modifier.clip(CircleShape).clickable { catsAll = !catsAll })
+            }
             Spacer(Modifier.weight(1f))
-            if (dayLabel == null && !bigText) budgetLink()
+            if (dayLabel == null && !bigText && !showEvents) budgetLink()
         }
+        if (showEvents && eventsTab != null) { eventsTab(); footer(); return@Panel }
         // With large text there is no room beside the heading, so the budget link takes its own line under it.
         if (dayLabel == null && bigText) budgetLink()
         // The arrow folds the whole list away (just this heading stays) or opens all of it.
         // Longer lists open on the five biggest, with a button for the rest.
         var catsMore by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        val shownCats = if (!catsAll) emptyList() else if (catsMore || cats.size <= 6) cats else cats.take(5)
+        val shownCats = if (!catsAll && eventsTab == null) emptyList() else if (catsMore || cats.size <= 6) cats else cats.take(5)
         shownCats.forEachIndexed { i, (c, v) ->
             Spacer(Modifier.height(if (i == 0) 10.dp else 16.dp))
             // A day picked on the calendar keeps the short list of that day's payments; otherwise a category is a page of its own.
@@ -197,7 +213,7 @@ import androidx.compose.ui.unit.sp
                 }
             }
         }
-        if (catsAll && cats.size > 6) {
+        if ((catsAll || eventsTab != null) && cats.size > 6) {
             Spacer(Modifier.height(14.dp))
             Text(if (catsMore) stringResource(R.string.show_top_5) else stringResource(R.string.show_all_categories_n, cats.size), color = ZColor.Accent, fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
