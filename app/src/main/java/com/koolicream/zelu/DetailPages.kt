@@ -516,15 +516,15 @@ internal fun usualDays(rows: List<Row>): String {
         }
     }
     if (settingBudget) BudgetBox(budget) { settingBudget = false; if (it != null) onSetBudget(it) }
-    if (renaming) TextForAll(stringResource(R.string.rename_event), stringResource(R.string.new_event_hint), emptyList(),
-        onDismiss = { renaming = false }, initial = name) { renaming = false; onRename(it) }
+    if (renaming) TextForAll(stringResource(R.string.rename_event), stringResource(R.string.new_event_hint), eventGroupChips(),
+        onDismiss = { renaming = false }, initial = name, note = EVENT_GROUP_TIP) { renaming = false; onRename(it) }
     if (deleting) ZDialog(stringResource(R.string.delete_event_q, name), stringResource(R.string.delete_event_sub),
         stringResource(R.string.delete_word), { deleting = false; onDelete() }, stringResource(R.string.cancel), { deleting = false }, danger = true)
 }
 
 /** Your events on Spend, each with what it cost: one tap opens it. Nothing shows until you make one. */
 /** Events in the period, as the Events side of the category card: total, Biggest/Recent, plain rows with a share bar. */
-@Composable internal fun EventsTab(rows: List<Row>, shown: List<Row>, onNew: () -> Unit, onOpen: (String) -> Unit) {
+@Composable internal fun EventsTab(rows: List<Row>, shown: List<Row>, onNew: () -> Unit, onGroup: ((List<Pair<String, String>>) -> Unit)? = null, onOpen: (String) -> Unit) {
     val inPeriod = remember(shown, Events.byId) { shown.mapNotNull { Events.of(it) }.toSet() }
     val byEvent = remember(rows, Events.byId, inPeriod) { rows.mapNotNull { r -> Events.of(r)?.takeIf { it in inPeriod }?.let { it to r } }.groupBy({ it.first }, { it.second }) }
     var recent by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -547,6 +547,25 @@ internal fun usualDays(rows: List<Row>): String {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Text(money(total), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         MutedText(plural(evs.size, "event", "events"), 13)
+    }
+    // Two or more ungrouped events of one kind ("Goa trip", "Ooty trip"): offer once to group them.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val hints = remember { ctx.getSharedPreferences("zelu_hints", android.content.Context.MODE_PRIVATE) }
+    var groupNo by remember { mutableStateOf(hints.getBoolean("event_group_no", false)) }
+    val offer = remember(evs.map { it.name }) { groupOffer(evs.map { it.name }) }
+    if (!groupNo && offer != null && onGroup != null) {
+        val (word, pairs) = offer
+        Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(zRound(18.dp)).background(ZColor.Tile).padding(14.dp)) {
+            Text("Group your ${word.lowercase()}s?", color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            MutedText("Rename ${pairs.size} to " + pairs.joinToString(", ") { it.second } + " to see them together.", 13)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Text("Not now", color = ZColor.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(zRound(20.dp)).clickable { groupNo = true; hints.edit().putBoolean("event_group_no", true).apply() }.heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 12.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Group", color = ZColor.AccentInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.zFill(zRound(22.dp), ZColor.Accent).clickable { onGroup(pairs) }.heightIn(min = 44.dp).padding(horizontal = 18.dp, vertical = 12.dp))
+            }
+        }
     }
     Row(Modifier.padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         @Composable fun sortChip(label: String, on: Boolean, pick: () -> Unit) = Text(label, color = if (on) ZColor.Paper else ZColor.Muted, fontSize = 13.sp,
@@ -983,6 +1002,9 @@ private fun dailyBalance(sms: List<BalPoint>, rows: List<Row>, from: String): Li
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, singleLine = true,
                 placeholder = { Text(stringResource(R.string.new_event_hint)) }, modifier = Modifier.fillMaxWidth())
+            eventGroupChips().takeIf { it.isNotEmpty() }?.let { cs -> Spacer(Modifier.height(8.dp)); ChipScroll { cs.forEach { c -> Chip(c, false) { name = c } } } }
+            Spacer(Modifier.height(6.dp))
+            MutedText(EVENT_GROUP_TIP, 12)
             Spacer(Modifier.height(8.dp))
             MutedText(stringResource(R.string.tick_event_payments), 12)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -1014,4 +1036,26 @@ private fun dailyBalance(sms: List<BalPoint>, rows: List<Row>, from: String): Li
             }
         }
     }
+}
+
+internal const val EVENT_GROUP_TIP = "Start with a group word, like Trip – Goa, to see all trips together."
+
+/** Group words already in use ("Trip – ", "Home – "), for the event name box. */
+internal fun eventGroupChips(): List<String> =
+    Events.names().mapNotNull { (n, _) -> Regex("""^\s*(.+?)\s+[–—-]\s+.+$""").find(n)?.groupValues?.get(1)?.trim() }.distinct().take(4).map { "$it – " }
+
+/** Ungrouped events that share a kind: ("Trip", [("Goa trip", "Trip – Goa"), …]), or null. */
+internal fun groupOffer(names: List<String>): Pair<String, List<Pair<String, String>>>? {
+    val kinds = listOf("Trip" to Regex("(?i)\\b(trip|tour|travel)\\b"), "Renovation" to Regex("(?i)\\b(renovation|interiors?)\\b"),
+        "Wedding" to Regex("(?i)\\b(wedding|marriage)\\b"))
+    val loose = names.filter { !Regex("""\s[–—-]\s""").containsMatchIn(it) }
+    for ((word, re) in kinds) {
+        val hits = loose.filter { re.containsMatchIn(it) }
+        if (hits.size < 2) continue
+        return word to hits.map { n ->
+            val rest = re.replace(n, "").replace(Regex("^[\\s,–-]+|[\\s,–-]+$"), "").replace(Regex("\\s{2,}"), " ")
+            n to (if (rest.isBlank()) n else "$word – ${rest.replaceFirstChar { it.uppercase() }}")
+        }
+    }
+    return null
 }

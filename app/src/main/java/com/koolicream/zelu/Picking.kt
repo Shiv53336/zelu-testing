@@ -215,7 +215,7 @@ object Picking {
 }
 
 /** A small box to type one text for all picked payments, with earlier words as one-tap chips. */
-@Composable internal fun TextForAll(title: String, hint: String, chips: List<String>, onDismiss: () -> Unit, initial: String = "", onSave: (String) -> Unit) {
+@Composable internal fun TextForAll(title: String, hint: String, chips: List<String>, onDismiss: () -> Unit, initial: String = "", note: String? = null, onSave: (String) -> Unit) {
     var draft by remember { mutableStateOf(initial) }
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(18.dp)) {
@@ -233,6 +233,7 @@ object Picking {
                 Spacer(Modifier.height(8.dp))
                 ChipScroll { shown.forEach { c -> Chip(c, false) { draft = c } } }
             }
+            if (note != null) { Spacer(Modifier.height(8.dp)); MutedText(note, 13) }
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.cancel), color = ZColor.Muted, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(zRound(10.dp)).clickable { onDismiss() }.padding(10.dp))
@@ -248,7 +249,7 @@ object Picking {
 @Composable internal fun EventChooser(title: String, current: String? = null, onDismiss: () -> Unit, removeLabel: String? = null, onPick: (String) -> Unit) {
     var naming by remember { mutableStateOf(false) }
     if (naming) {
-        TextForAll(stringResource(R.string.new_event), stringResource(R.string.new_event_hint), emptyList(), onDismiss = { naming = false }) { naming = false; onPick(it.trim()) }
+        TextForAll(stringResource(R.string.new_event), stringResource(R.string.new_event_hint), eventGroupChips(), onDismiss = { naming = false }, note = EVENT_GROUP_TIP) { naming = false; onPick(it.trim()) }
         return
     }
     Dialog(onDismissRequest = onDismiss) {

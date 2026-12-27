@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.78 (internal) — 2026-12-27
+
+- Events: the name box shows your group words as chips ("Trip – ") and a tip on grouping; ungrouped events of one kind get a one-time "Group your trips?" offer that renames them in one tap.
+
 ## 1.5.77 (internal) — 2026-12-27
 
 - Events: events named with a dash and the same first word ("Trip – Shimla", "Trip – Munnar") show as one Trip line with the combined total; tap it to see each part.

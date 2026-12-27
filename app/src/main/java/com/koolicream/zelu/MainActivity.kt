@@ -793,7 +793,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                             },
                             prevLabel = sameDaysLabel(month),
                             footer = { if (shown.none { Events.of(it) != null }) EventsBlock(rows, shown, onNew = { newEventOpen = true }) { open(Page.Event(it)) } },
-                            eventsTab = if (shown.any { Events.of(it) != null }) ({ EventsTab(rows, shown, onNew = { newEventOpen = true }) { open(Page.Event(it)) } }) else null,
+                            eventsTab = if (shown.any { Events.of(it) != null }) ({ EventsTab(rows, shown, onNew = { newEventOpen = true }, onGroup = { renameEvents(it) }) { open(Page.Event(it)) } }) else null,
                         ) { title, rs -> drill = title to rs }
                         val wFrom: String; val wTo: String
                         if (isMonth) {

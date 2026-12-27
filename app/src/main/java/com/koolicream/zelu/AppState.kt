@@ -727,6 +727,21 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
     }
 
     /** A new name for an event: every payment in it, and its budget, follow. */
+    /** Several events renamed at once (grouping "Goa trip" and "Ooty trip" as "Trip – Goa", "Trip – Ooty"), with one Undo. */
+    fun renameEvents(pairs: List<Pair<String, String>>) {
+        scope.launch {
+            val snap = withContext(Dispatchers.IO) { Storage.snapshot(context) }
+            withContext(Dispatchers.IO) {
+                pairs.forEach { (from, to) ->
+                    Events.byId.filterValues { it == from }.keys.forEach { Storage.setEvent(context, it, to) }
+                    Events.budgets[from]?.let { Storage.setEventBudget(context, to, it); Storage.setEventBudget(context, from, 0.0) }
+                }
+            }
+            refreshRows()
+            undo = "${pairs.size} events grouped" to snap
+        }
+    }
+
     fun renameEvent(from: String, to: String) {
         val name = to.trim()
         if (name.isEmpty() || name == from) return
