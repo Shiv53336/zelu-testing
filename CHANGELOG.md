@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.72 (internal) — 2026-12-27
+
+- Spend: picking a past year from the all-time bars shows its 12 month bars and total, like this year does.
+
 ## 1.5.71 (internal) — 2026-12-27
 
 - Payees: a "Same payee?" pair you merged or dismissed is not offered again.

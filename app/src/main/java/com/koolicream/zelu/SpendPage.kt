@@ -117,13 +117,13 @@ import androidx.compose.ui.unit.sp
 
 // The top of Spend for the longer views: one bar per month (last 3 or 6 months, this year) or per year (all time), with
 // the total, a usual month (or year) and its dotted line. Tapping a bar opens that month, or that year.
-@Composable internal fun PeriodCard(spendRows: List<Row>, period: String, total: Double, onPickMonth: (String) -> Unit, onPickYear: (String) -> Unit) {
+@Composable internal fun PeriodCard(spendRows: List<Row>, period: String, total: Double, onPickMonth: (String) -> Unit, onPickYear: (String) -> Unit, year: String = Dates.todayMonth().take(4)) {
     val nowM = Dates.todayMonth(); val nowY = nowM.take(4)
     val byYear = period == "all"
-    val keys = remember(spendRows, period) { when (period) {
+    val keys = remember(spendRows, period, year) { when (period) {
         "3m" -> Analytics.monthsUpTo(nowM, 3)
         "6m" -> Analytics.monthsUpTo(nowM, 6)
-        "year" -> (1..12).map { "$nowY-%02d".format(it) }
+        "year" -> (1..12).map { "$year-%02d".format(it) }
         else -> {
             val first = (spendRows.minOfOrNull { it.date.take(4) } ?: nowY).toIntOrNull() ?: nowY.toInt()
             (first..nowY.toInt()).map { it.toString() }
@@ -139,7 +139,7 @@ import androidx.compose.ui.unit.sp
     val sel = keys.indexOf(if (byYear) nowY else nowM)
     val head = when (period) {
         "3m", "6m" -> MONTH_ABBR[keys.first().substring(5, 7).toInt() - 1] + " – " + MONTH_ABBR[keys.last().substring(5, 7).toInt() - 1]
-        "year" -> nowY
+        "year" -> year
         else -> stringResource(R.string.all_time_label)
     }
     Column(Modifier.fillMaxWidth().padding(top = 12.dp).zCard(zRound(20.dp))

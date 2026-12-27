@@ -785,9 +785,11 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                                     fixedPayees = fixedPlan.map { it.payee }, tabRows = if (excludeEmi && cat != "EMI") rows.filter { it.category != "EMI" } else rows,
                                     onSetBudget = { v -> if (cat == "All") scope.launch { withContext(Dispatchers.IO) { Storage.saveMonthlyBudget(context, v) }; monthlyBudget = v } else setBudget(cat, v) })
                                 else if (f.period == "week") DayBars(spendRows, Dates.shiftDays(Dates.today(), -6), Dates.today())
-                                else if (f.period in setOf("3m", "6m", "year", "all")) PeriodCard(spendRows, f.period, total,
+                                // A whole past year (picked from the all-time bars) gets the same month bars as this year.
+                                else if (f.period in setOf("3m", "6m", "year", "all") || fullYear(f) != null) PeriodCard(spendRows, if (fullYear(f) != null) "year" else f.period, total,
                                     { m -> period = "month"; month = m; daySel = 0 },
-                                    { y -> if (y == Dates.todayMonth().take(4)) period = "year" else { customFrom = "$y-01-01"; customTo = "$y-12-31"; period = "custom" }; daySel = 0 })
+                                    { y -> if (y == Dates.todayMonth().take(4)) period = "year" else { customFrom = "$y-01-01"; customTo = "$y-12-31"; period = "custom" }; daySel = 0 },
+                                    year = fullYear(f) ?: Dates.todayMonth().take(4))
                             },
                             prevLabel = sameDaysLabel(month),
                             footer = { EventsBlock(rows, shown, onNew = { newEventOpen = true }) { open(Page.Event(it)) } },
@@ -1006,3 +1008,7 @@ private fun SampleDataStrip(onTurnOff: () -> Unit) {
                 .padding(horizontal = 10.dp, vertical = 5.dp))
     }
 }
+
+/** The year a custom range covers when it is exactly 1 Jan to 31 Dec of one year, else null. */
+internal fun fullYear(f: Analytics.Filter): String? =
+    if (f.period == "custom" && f.customFrom.endsWith("-01-01") && f.customTo == f.customFrom.take(4) + "-12-31") f.customFrom.take(4) else null
