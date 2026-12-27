@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.70 (internal) — 2026-12-27
+
+- All payments: switching to another app and back keeps the list open with its filter, search and scroll (it reset when Android closed Zelu in the background).
+
 ## 1.5.69 (internal) — 2026-12-27
 
 - Home: the month total now matches the chart and the Spend page (it no longer took off money people paid back).

@@ -86,13 +86,13 @@ import androidx.compose.ui.window.Dialog
         Box(Modifier.fillMaxSize().zPage().statusBarsPadding().padBarGap().imePadding()) {
             Picking.bar?.invoke()
             // Filters belong to this list: what kind of money, which category, and a search. They start clear each time.
-            var kindF by remember { mutableStateOf("all") }
-            var catF by remember { mutableStateOf<String?>(null) }
-            var accF by remember { mutableStateOf<String?>(null) }
-            var bigF by remember { mutableStateOf(false) }
-            var uncatF by remember { mutableStateOf(false) }
-            var highFirst by remember { mutableStateOf(false) }
-            var q by remember { mutableStateOf("") }
+            var kindF by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("all") }
+            var catF by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+            var accF by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+            var bigF by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            var uncatF by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            var highFirst by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            var q by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
             var filtering by remember { mutableStateOf(false) }
             var sorting by remember { mutableStateOf<Row?>(null) }
             val all = remember(rows) { SplitMarks.forDisplay(rows).newestFirst() }

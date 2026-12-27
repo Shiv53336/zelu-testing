@@ -178,7 +178,18 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
     var detailRow by mutableStateOf<Row?>(null)
     // Linking by hand from a payment's ⋮ menu: the payment, and what to link ("refund", "purchase" or "dup").
     var linkFor by mutableStateOf<Pair<Row, String>?>(null)
-    var drill by mutableStateOf<Pair<String, List<Row>>?>(null)
+    // An open payment list ("All payments"): kept as its title and payment ids too, so it reopens after Android
+    // closes Zelu in the background.
+    private val drillState = mutableStateOf<Pair<String, List<Row>>?>(null)
+    var drill: Pair<String, List<Row>>?
+        get() = drillState.value
+        set(v) { drillState.value = v; handle["drillTitle"] = v?.first; handle["drillIds"] = v?.second?.map { it.id }?.let { ArrayList(it) } }
+    private fun restoreDrill(r: List<Row>) {
+        if (drillState.value != null || r.isEmpty()) return
+        val title = handle.get<String>("drillTitle") ?: return
+        val ids = handle.get<ArrayList<String>>("drillIds")?.toHashSet() ?: return
+        drillState.value = title to r.filter { it.id in ids }
+    }
     var notifBlocked by mutableStateOf(false)
 
     // Registered by the screen each time it is drawn (Android ties them to the activity).
@@ -225,6 +236,7 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
         Events.budgets = withContext(Dispatchers.IO) { Storage.eventBudgets(context) }
         rows = r
         RefundFor.recompute(r)
+        restoreDrill(r)
         SplitMarks.update(r)
     }
 
