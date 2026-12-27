@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.73 (internal) — 2026-12-27
+
+- Rename: renaming every payment to a payee now also renames payments you had named one by one (they kept the old name).
+
 ## 1.5.72 (internal) — 2026-12-27
 
 - Spend: picking a past year from the all-time bars shows its 12 month bars and total, like this year does.

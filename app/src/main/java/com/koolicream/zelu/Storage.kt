@@ -134,7 +134,8 @@ object Storage {
             val shape = if (r.counterparty.isNullOrBlank()) MessageShape.key(r.raw, r.source) else null
             (titles[r.id] ?: shape?.let { titles[it] })?.first?.takeIf { it.isNotBlank() }?.let { t ->
                 val c = Classifier.classify(Txn(r.id, r.date, r.paise, r.direction, t, r.ref, r.raw, r.source, r.account), own)
-                row = row.copy(counterparty = t, kind = c.kind, category = c.category)
+                // A name you gave one payment still follows a later rename of everything under that name.
+                row = row.copy(counterparty = resolve(t) ?: t, kind = c.kind, category = c.category)
             }
             if (titles[r.id] == null && shape?.let { titles[it] } == null && aliases.isNotEmpty()) { val n = resolve(r.counterparty); if (n != r.counterparty) row = row.copy(counterparty = n) }
             val payeeKey = (row.counterparty ?: "").lowercase().trim()
