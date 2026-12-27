@@ -334,16 +334,6 @@ object Classifier {
 
     private val BILL_PAY = Regex("""\bbill ?pay\b""")
 
-    private val GROCERY_ITEMS = setOf(
-        "vegetable", "vegetables", "veg", "veggies", "sabzi", "sabji", "bhaji", "fruit", "fruits", "onion", "onions", "potato", "potatoes",
-        "tomato", "tomatoes", "oil", "groundnut", "groundnuts", "peanut", "peanuts", "mungfali", "shengdana", "poha", "rice", "dal", "daal",
-        "atta", "flour", "besan", "rava", "sooji", "suji", "sugar", "jaggery", "gud", "salt", "masala", "spices", "patti",
-        "milk", "curd", "dahi", "paneer", "ghee", "butter", "eggs", "egg", "bread", "wheat", "jowar", "bajra", "ragi", "millet",
-        "pulses", "chana", "moong", "toor", "urad", "masoor", "rajma", "coconut", "garlic", "ginger", "chilli", "chillies", "mirchi",
-        "coriander", "dhaniya", "kirana", "ration", "grocery", "groceries", "provisions", "and", "for", "of", "kg", "litre", "liter",
-        "soap", "detergent", "biscuits", "dry", "cashew", "almonds", "badam", "kaju",
-    )
-
     fun classify(t: Txn, ownAccounts: List<String>): Result {
         val cp = (t.counterparty ?: "").lowercase()
 
@@ -422,10 +412,6 @@ object Classifier {
         if (BILL_PAY.containsMatchIn(cp)) return Result(Kind.EXPENSE, "Bills")
         // 1) Exact brand dictionary (most specific). Swiggy Instamart is groceries, though "swiggy" alone is food.
         if (has(hay, "instamart")) return Result(Kind.EXPENSE, "Groceries")
-        // A payment named only by what was bought ("Vegetables", "Groundnut oil", "Poha") is groceries.
-        // "Poha Point" or "Indian Oil" keep their shop's category, since not every word is an item.
-        if (cp.isNotBlank() && cp.split(Regex("[^a-z]+")).filter { it.isNotEmpty() }.let { w -> w.isNotEmpty() && w.all { it in GROCERY_ITEMS } })
-            return Result(Kind.EXPENSE, "Groceries")
         // Apple itself is a subscription; a shop or clinic that has "Apple" in its name is not.
         if (cp.trim().lowercase() == "apple") return Result(Kind.EXPENSE, "Subscriptions")
         for ((category, words) in CATEGORIES) {
