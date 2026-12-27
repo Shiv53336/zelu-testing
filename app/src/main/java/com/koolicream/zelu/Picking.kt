@@ -101,7 +101,22 @@ object Picking {
                     maxLines = 1, softWrap = false)
             }
             Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // All picked payments in one event: removing them is the main action; the rest wait under More.
+            val oneEvent = rows.map { Events.of(it) }.distinct().singleOrNull()
+            if (oneEvent != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                var more by remember { mutableStateOf(false) }
+                PickAction(stringResource(R.string.select_all), ZColor.Paper, Modifier.weight(1f)) { Picking.selectAll() }
+                Box(Modifier.weight(1f)) {
+                    PickAction("More", ZColor.Paper, Modifier.fillMaxWidth()) { more = true }
+                    androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.rename_word)) }, onClick = { more = false; naming = true })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.note_word)) }, onClick = { more = false; noting = true })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Move to another event") }, onClick = { more = false; eventing = true })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.category)) }, onClick = { more = false; choosing = true })
+                    }
+                }
+                PickAction("Remove from event", ZColor.Warn, Modifier.weight(2.2f), ZColor.Paper) { onEvent(rows, ""); Picking.clear() }
+            } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PickAction(stringResource(R.string.select_all), ZColor.Paper, Modifier.weight(1f)) { Picking.selectAll() }
                 PickAction(stringResource(R.string.rename_word), ZColor.Paper, Modifier.weight(1f)) { naming = true }
                 PickAction(stringResource(R.string.note_word), ZColor.Paper, Modifier.weight(1f)) { noting = true }

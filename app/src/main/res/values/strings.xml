@@ -721,7 +721,7 @@
     <string name="add_to_event">Add to event</string>
     <string name="remove_from_event">Remove from %1$s</string>
     <string name="new_event">New event</string>
-    <string name="new_event_hint">Wedding, Goa trip…</string>
+    <string name="new_event_hint">Trip – Goa, Wedding…</string>
     <string name="event_added">Added to %1$s</string>
     <string name="event_removed">Removed from event</string>
     <string name="n_payments_short">%1$d payments</string>

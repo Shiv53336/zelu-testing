@@ -726,7 +726,6 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
         }
     }
 
-    /** A new name for an event: every payment in it, and its budget, follow. */
     /** Several events renamed at once (grouping "Goa trip" and "Ooty trip" as "Trip – Goa", "Trip – Ooty"), with one Undo. */
     fun renameEvents(pairs: List<Pair<String, String>>) {
         scope.launch {
@@ -742,6 +741,7 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
         }
     }
 
+    /** A new name for an event: every payment in it, and its budget, follow. */
     fun renameEvent(from: String, to: String) {
         val name = to.trim()
         if (name.isEmpty() || name == from) return

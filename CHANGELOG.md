@@ -4,6 +4,7 @@ Each release lists what users see. Newest first.
 
 ## 1.5.78 (internal) — 2026-12-27
 
+- Events: on an event's page, tap ✕ or swipe a payment left to take it out of the event (with Undo). Picking payments in one event makes "Remove from event" the main button.
 - Events: the name box shows your group words as chips ("Trip – ") and a tip on grouping; ungrouped events of one kind get a one-time "Group your trips?" offer that renames them in one tap.
 
 ## 1.5.77 (internal) — 2026-12-27

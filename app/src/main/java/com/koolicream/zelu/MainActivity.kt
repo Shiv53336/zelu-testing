@@ -988,7 +988,8 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     else EventPage(e, history, Events.budgets[e] ?: 0.0, onSetBudget = { setEventBudget(e, it) },
                         onBack = { back() }, onRowClick = { detailRow = it },
                         onRename = { to -> back(); renameEvent(e, to) },
-                        onDelete = { back(); deleteEvent(e) })
+                        onDelete = { back(); deleteEvent(e) },
+                        onRemove = { r -> setEvent(listOf(r.id), "") })
                 }
                 null -> {}
             }

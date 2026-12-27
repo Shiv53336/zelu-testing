@@ -1,4 +1,5 @@
 package com.koolicream.zelu
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
@@ -436,7 +437,7 @@ internal fun usualDays(rows: List<Row>): String {
 
 /** One event (a wedding): what it cost, against its budget, by category, and every payment in it. */
 @Composable internal fun EventPage(name: String, history: List<Row>, budget: Double, onSetBudget: (Double) -> Unit,
-    onBack: () -> Unit, onRowClick: (Row) -> Unit, onRename: (String) -> Unit = {}, onDelete: () -> Unit = {}) {
+    onBack: () -> Unit, onRowClick: (Row) -> Unit, onRename: (String) -> Unit = {}, onDelete: () -> Unit = {}, onRemove: (Row) -> Unit = {}) {
     OfferForPicking(history)
     // Money out counts; a refund back into the event takes it down.
     // Others' shares of a split are money lent, not your spending on the event.
@@ -505,7 +506,7 @@ internal fun usualDays(rows: List<Row>): String {
                 Eyebrow(stringResource(R.string.payments_label))
                 Spacer(Modifier.height(4.dp))
             }
-            items(list, key = { it.id }) { r -> TxnRow(r, false, onRowClick) }
+            items(list, key = { it.id }) { r -> RemovableRow(r, onRowClick, onRemove) }
             item {
                 Spacer(Modifier.height(18.dp))
                 Box(Modifier.fillMaxWidth().clip(zRound(24.dp)).border(1.5.dp, ZColor.Warn, zRound(24.dp))
@@ -1058,4 +1059,26 @@ internal fun groupOffer(names: List<String>): Pair<String, List<Pair<String, Str
         }
     }
     return null
+}
+
+/** A payment in an event: tap ✕, or swipe it left, to take it out of the event (Undo follows). Hidden while picking. */
+@Composable private fun RemovableRow(r: Row, onClick: (Row) -> Unit, onRemove: (Row) -> Unit) {
+    if (Picking.active) { TxnRow(r, false, onClick); return }
+    var dx by remember(r.id) { mutableStateOf(0f) }
+    val limit = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
+    Box(Modifier.fillMaxWidth().clip(zRound(16.dp)).background(if (dx < -1f) ZColor.Warn else androidx.compose.ui.graphics.Color.Transparent)) {
+        if (dx < -1f) Text("Remove", color = ZColor.Paper, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
+        Row(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(dx.toInt(), 0) }.zPage()
+            .pointerInput(r.id) {
+                detectHorizontalDragGestures(onDragEnd = { if (dx < -limit) onRemove(r) else dx = 0f }, onDragCancel = { dx = 0f }) { _, d -> dx = (dx + d).coerceIn(-limit * 1.6f, 0f) }
+            }, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { TxnRow(r, false, onClick) }
+            Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(onClickLabel = "Remove from event") { onRemove(r) },
+                contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, "Remove ${niceName(r.counterparty ?: "")} from event",
+                    tint = ZColor.Muted, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
 }
