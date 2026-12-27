@@ -2,6 +2,11 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.69 (internal) — 2026-12-27
+
+- Home: the month total now matches the chart and the Spend page (it no longer took off money people paid back).
+- "Unable to confirm txn" card alerts are no longer counted as spending.
+
 ## 1.5.68 (internal) — 2026-12-27
 
 - Refund links: a refund is tied to the exact purchase. The purchase shows what you spent after refunds, the paid amount struck through, and a Refunds list; any number of refunds per purchase. A refund shows "Refund for" with Unlink.

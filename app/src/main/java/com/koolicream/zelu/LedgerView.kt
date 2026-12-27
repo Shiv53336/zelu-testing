@@ -226,7 +226,6 @@ private fun isCardBill(r: Reminder) = r.minAmount != null || r.account.contains(
     onChangeType: (String) -> Unit = {},
     onDeclineAccount: (String) -> Unit = {},
     onOpenAccount: (String) -> Unit = {},
-    repayLog: List<Storage.RepayEntry> = emptyList(),
     onMarkReminder: (String, Boolean) -> Unit = { _, _ -> },
     onOpenLoans: () -> Unit = {},
 ) {
@@ -304,11 +303,9 @@ private fun isCardBill(r: Reminder) = r.minAmount != null || r.account.contains(
         // heatColor: 2.0 is plenty of room (green), 0.0 is none (red); here, the share of the budget that is left, doubled.
         // Graphite stays black-and-white: the amount and line are plain ink, orange marks the dots and forecast.
         val mono = PALETTES[ZTheme.palette].name == "Graphite" || ZStyle.apple
-        val recovered = remember(repayLog, f) {
-            val (from, to) = Analytics.range(f)
-            repayLog.filter { !it.key.startsWith("b:") && it.date >= from && it.date <= to }.sumOf { it.amount }
-        }
-        val heroSpent = (s.spent - recovered).coerceAtLeast(0.0)
+        // The same total as the chart and the Spend page. A split already counts only your share, so money people pay
+        // back is not taken off again (a loan you gave was never spending in the first place).
+        val heroSpent = s.spent
         // Month-end estimate (see Forecast): spent, bills and regular payments still to come, everyday days and big buys.
         // Worked out away from the screen and kept between tab changes, so Home opens at once; the card fills in when ready.
         val plan = RowOpen.app?.fixedPlan ?: emptyList()
