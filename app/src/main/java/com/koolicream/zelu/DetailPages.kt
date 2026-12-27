@@ -591,8 +591,9 @@ internal fun usualDays(rows: List<Row>): String {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(name, color = ZColor.Ink, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                MutedText(span(list.minOf { it.from }, list.maxOf { it.to }) + " · " +
-                    (if (g != null) plural(list.size, "event", "events") else plural(list.first().n, "payment", "payments")), 13)
+                Text(span(list.minOf { it.from }, list.maxOf { it.to }) + " · " +
+                    (if (g != null) plural(list.size, "event", "events") else plural(list.first().n, "payment", "payments")),
+                    color = ZColor.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Box(Modifier.padding(top = 6.dp)) { Meter((spent / top).toFloat().coerceIn(0.02f, 1f), ZColor.Accent) }
             }
             Spacer(Modifier.width(10.dp))
@@ -600,7 +601,10 @@ internal fun usualDays(rows: List<Row>): String {
                 Text(money(spent), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 if (total > 0) MutedText("${Math.round(spent / total * 100)}%", 12)
             }
-            if (g != null) Text(if (isOpen) " ⌄" else " ›", color = ZColor.Muted, fontSize = 18.sp, modifier = Unspoken)
+            // The same slot on every row, so amounts and bars line up whether or not the row opens.
+            Box(Modifier.width(18.dp), contentAlignment = Alignment.CenterEnd) {
+                if (g != null) Text(if (isOpen) "⌄" else "›", color = ZColor.Muted, fontSize = 18.sp, modifier = Unspoken)
+            }
         }
         // An open group: its parts, indented under it, each opening its own page.
         if (isOpen) Column(Modifier.padding(start = 28.dp, bottom = 6.dp)) {

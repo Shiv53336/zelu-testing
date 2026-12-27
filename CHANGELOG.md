@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.79 (internal) — 2026-12-27
+
+- Spend: no "New" tag on every category when there is no earlier period to compare (All time). Event rows keep one-line details and line up amounts whether or not they open.
+
 ## 1.5.78 (internal) — 2026-12-27
 
 - Events: on an event's page, tap ✕ or swipe a payment left to take it out of the event (with Undo). Picking payments in one event makes "Remove from event" the main button.
