@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.76 (internal) — 2026-12-27
+
+- Dues: settling a loan asks how it came back. Paid online: pick the payment (best match first) and it shows as a repayment, no longer income. Paid in cash: recorded with today's date. Spending is never changed.
+
 ## 1.5.75 (internal) — 2026-12-27
 
 - Spend: the category card has a Categories / Events switch. Events are plain rows with their own icon (trip, renovation, wedding), months and payment count, a share bar, Biggest / Recent sort, top 5 then Show all, and New event at the end.

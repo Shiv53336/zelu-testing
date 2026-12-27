@@ -633,8 +633,15 @@ import androidx.compose.ui.window.Dialog
 @Composable internal fun LendingDialog(
     person: String, lentRows: List<Row>, repaidSoFar: Double,
     onRowClick: (Row) -> Unit, onSave: (Double) -> Unit, onDismiss: () -> Unit,
-    youOwe: Boolean = false,
+    youOwe: Boolean = false, payments: List<Row> = emptyList(), onLinkPayment: (Row) -> Unit = {},
 ) {
+    var asking by remember { mutableStateOf<Double?>(null) }
+    asking?.let { amt ->
+        HowRepaidSheet(person, amt - repaidSoFar, youOwe, payments, onDismiss = { asking = null }) { picked ->
+            onSave(amt); picked?.let(onLinkPayment); asking = null; onDismiss()
+        }
+        return
+    }
     val total = lentRows.rupees()
     var text by remember { mutableStateOf(if (repaidSoFar > 0) fmtPlain(repaidSoFar) else "") }
     val entered = text.replace(",", "").toDoubleOrNull() ?: 0.0
@@ -687,7 +694,8 @@ import androidx.compose.ui.window.Dialog
                 Spacer(Modifier.width(8.dp))
                 Box(
                     Modifier.zFill(zRound(24.dp), ZColor.Accent)
-                        .clickable { onSave(entered); onDismiss() }.padding(horizontal = 22.dp, vertical = 14.dp),
+                        // More repaid than before: ask how it came back (a payment to link, or cash) before saving.
+                        .clickable { if (entered > repaidSoFar + 0.5) asking = entered else { onSave(entered); onDismiss() } }.padding(horizontal = 22.dp, vertical = 14.dp),
                 ) { Text(stringResource(R.string.save), color = ZColor.AccentInk, fontWeight = FontWeight.SemiBold) }
             }
         }
@@ -1227,5 +1235,57 @@ internal fun searchCond(c: String, r: Row): Boolean {
         "lt" -> r.amount < (v.toDoubleOrNull() ?: Double.MAX_VALUE)
         "eq" -> kotlin.math.abs(r.amount - (v.toDoubleOrNull() ?: -1.0)) < 0.5
         else -> true
+    }
+}
+
+/** How a repayment came back: a payment in the bank (picked, best match first) or cash. Spending is never changed by it. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable private fun HowRepaidSheet(person: String, amount: Double, youOwe: Boolean, payments: List<Row>, onDismiss: () -> Unit, onDone: (Row?) -> Unit) {
+    val who = niceName(person).substringBefore(' ')
+    val ranked = remember(payments, amount, person) {
+        val p = person.lowercase().filter { it.isLetter() }.take(5)
+        payments.sortedWith(compareBy<Row> { if (p.length >= 3 && (it.counterparty ?: "").lowercase().filter { c -> c.isLetter() }.contains(p)) 0 else 1 }
+            .thenBy { kotlin.math.abs(it.amount - amount) }.thenByDescending { it.date }).take(6)
+    }
+    var online by remember { mutableStateOf(ranked.isNotEmpty()) }
+    var pick by remember { mutableStateOf(ranked.firstOrNull()) }
+    ZSheet(onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+            Text(if (youOwe) "How did you pay $who back?" else "How did $who pay you back?", color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            MutedText(money(amount), 13)
+            @Composable fun opt(on: Boolean, icon: String, title: String, sub: String, click: () -> Unit) {
+                Row(Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 64.dp).clip(zRound(16.dp))
+                    .background(if (on) ZColor.Accent.copy(alpha = 0.07f) else ZColor.Card)
+                    .border(1.5.dp, if (on) ZColor.Accent else ZColor.Line, zRound(16.dp)).clickable { click() }.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(zRound(12.dp)).background(ZColor.Tile), contentAlignment = Alignment.Center) { Text(icon, fontSize = 18.sp) }
+                    Spacer(Modifier.width(12.dp))
+                    Column { Text(title, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold); MutedText(sub, 12) }
+                }
+            }
+            if (ranked.isNotEmpty()) opt(online, "📲", "Paid online", "Link the payment") { online = true }
+            if (online && ranked.isNotEmpty()) {
+                MutedText("Pick the payment", 12)
+                ranked.forEachIndexed { i, r ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(zRound(14.dp))
+                        .border(1.5.dp, if (pick?.id == r.id) ZColor.Accent else androidx.compose.ui.graphics.Color.Transparent, zRound(14.dp))
+                        .clickable { pick = r }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(rowTitle(r) + if (i == 0) "  · Best match" else "", color = ZColor.Ink, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            MutedText(prettyDate(r.date) + " · " + r.account, 12)
+                        }
+                        Text((if (youOwe) "−" else "+") + money(r.amount), fontFamily = ZStyle.num, color = if (youOwe) ZColor.Ink else ZColor.Income, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            opt(!online, "💵", "Paid in cash", "Record it with today's date") { online = false }
+            MutedText(if (online) "The linked payment shows as a repayment and stops counting as " + (if (youOwe) "spending." else "income.")
+                else "Saved as a cash repayment. No bank payment is changed.", 12)
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuietButton(stringResource(R.string.cancel), Modifier.weight(1f)) { onDismiss() }
+                PrimaryButton("Settle", true, Modifier.weight(1f)) { onDone(if (online) pick else null) }
+            }
+        }
     }
 }

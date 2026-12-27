@@ -239,6 +239,8 @@ internal fun PaymentDialogs(s: AppState, v: Filtered) {
                 onRowClick = { lendPerson = null; detailRow = it },
                 onSave = { amt -> setRepayment(person.lowercase().trim(), amt) },
                 onDismiss = { lendPerson = null },
+                payments = pRows.minOfOrNull { it.date }?.let { from -> rows.filter { it.direction == Dir.CREDIT && it.date >= from && (it.kind == Kind.INCOME || it.kind == Kind.TRANSFER && it.category != "Repayment") } } ?: emptyList(),
+                onLinkPayment = { r -> decide(r.id, Kind.TRANSFER, "Repayment", r.counterparty, false) },
             )
         }
 
@@ -252,6 +254,8 @@ internal fun PaymentDialogs(s: AppState, v: Filtered) {
                 onSave = { amt -> setRepayment("b:" + person.lowercase().trim(), amt) },
                 onDismiss = { borrowPerson = null },
                 youOwe = true,
+                payments = pRows.minOfOrNull { it.date }?.let { from -> rows.filter { it.direction == Dir.DEBIT && it.date >= from && it.kind == Kind.EXPENSE } } ?: emptyList(),
+                onLinkPayment = { r -> decide(r.id, Kind.TRANSFER, "Repayment", r.counterparty, false) },
             )
         }
 
