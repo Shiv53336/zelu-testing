@@ -4,6 +4,7 @@ Each release lists what users see. Newest first.
 
 ## 1.5.78 (internal) — 2026-12-27
 
+- Groceries: a payment named only by what was bought ("Vegetables", "Groundnut oil", "Poha") now goes to Groceries; shop names like "Poha Point" keep their category.
 - Events: the name box shows your group words as chips ("Trip – ") and a tip on grouping; ungrouped events of one kind get a one-time "Group your trips?" offer that renames them in one tap.
 
 ## 1.5.77 (internal) — 2026-12-27
