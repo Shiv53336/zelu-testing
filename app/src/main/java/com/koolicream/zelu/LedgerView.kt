@@ -151,7 +151,7 @@ internal fun rowTitle(t: Row): String = t.counterparty?.takeIf { it.isNotBlank()
                         modifier = Modifier.clip(zRound(10.dp)).background(ZColor.WarnSoft).clickable { onPickCategory?.invoke(t) }
                             .padding(horizontal = 8.dp, vertical = 2.dp))
                 } else
-                MutedText(whenText + lead + (if (nt != null) "📝 $nt" else if (t.category == "Bank charges") "⚠️ " + subtitleFor(t) else subtitleFor(t)) +
+                MutedText(whenText + lead + (if ((RefundFor.backById[t.id] ?: 0.0) > 0) "↩ refunded · " else "") + (if (nt != null) "📝 $nt" else if (t.category == "Bank charges") "⚠️ " + subtitleFor(t) else subtitleFor(t)) +
                     (if (whole != null) " · " + stringResource(R.string.yours_amount, money(t.amount)) else "") +
                     (if (fx != null) " · " + Fx.label(fx) else ""), 12)
             }
@@ -178,9 +178,17 @@ internal fun rowTitle(t: Row): String = t.counterparty?.takeIf { it.isNotBlank()
             textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough) else Text("—", color = ZColor.Muted, fontSize = 14.sp)
         Kind.INCOME, Kind.REFUND, Kind.BORROWED ->
             Text("+" + money(t.amount), fontFamily = ZStyle.num, color = ZColor.Income, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        else -> Text(money(t.amount), fontFamily = ZStyle.num,   // spending as a plain amount; only money in gets a +
-            color = if (highlight && t.kind == Kind.EXPENSE) ZColor.Accent else ZColor.Ink,   // spending is normal: not red
-            fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        else -> {
+            // A purchase with refunds tied to it: what you spent after them, with what was paid struck through below.
+            val back = RefundFor.backById[t.id] ?: 0.0
+            Column(horizontalAlignment = Alignment.End) {
+                Text(money(t.amount - back), fontFamily = ZStyle.num,   // spending as a plain amount; only money in gets a +
+                    color = if (highlight && t.kind == Kind.EXPENSE) ZColor.Accent else ZColor.Ink,   // spending is normal: not red
+                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                if (back > 0) Text(money(t.amount), color = ZColor.Muted, fontSize = 12.sp,
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+            }
+        }
     }
 }
 

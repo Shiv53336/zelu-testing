@@ -220,9 +220,11 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
         notSamePairs = withContext(Dispatchers.IO) { Storage.notSame(context) }
         Notes.byId = withContext(Dispatchers.IO) { Storage.notes(context) }
         Events.byId = withContext(Dispatchers.IO) { Storage.events(context) }
+        RefundFor.byId = withContext(Dispatchers.IO) { Storage.refundFor(context) }
         Events.ready = true
         Events.budgets = withContext(Dispatchers.IO) { Storage.eventBudgets(context) }
         rows = r
+        RefundFor.recompute(r)
         SplitMarks.update(r)
     }
 
@@ -275,6 +277,8 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
                 fixedPaid = withContext(Dispatchers.IO) { Storage.fixedPaid(context) }
                 Notes.byId = withContext(Dispatchers.IO) { Storage.notes(context) }
                 Events.byId = withContext(Dispatchers.IO) { Storage.events(context) }
+                RefundFor.byId = withContext(Dispatchers.IO) { Storage.refundFor(context) }
+                RefundFor.recompute(rows)
                 Events.budgets = withContext(Dispatchers.IO) { Storage.eventBudgets(context) }
                 notSamePairs = withContext(Dispatchers.IO) { Storage.notSame(context) }
             }
@@ -368,10 +372,10 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
         }
     }
 
-    fun answerRefund(refundId: String, yes: Boolean) {
+    fun answerRefund(refundId: String, yes: Boolean, purchaseId: String? = null) {
         scope.launch {
             val snap = withContext(Dispatchers.IO) { Storage.snapshot(context) }
-            withContext(Dispatchers.IO) { Storage.setRefundLink(context, refundId, yes) }
+            withContext(Dispatchers.IO) { Storage.setRefundLink(context, refundId, yes); Storage.setRefundFor(context, refundId, if (yes) purchaseId else null) }
             refreshRows()
             undo = (if (yes) "Refund matched to the spend" else "Refund kept separate") to snap
         }
@@ -451,9 +455,21 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
     fun linkRefund(refund: Row, purchase: Row) {
         scope.launch {
             val snap = withContext(Dispatchers.IO) { Storage.snapshot(context) }
-            withContext(Dispatchers.IO) { Storage.setOverride(context, refund.id, Kind.REFUND, purchase.category) }
+            withContext(Dispatchers.IO) { Storage.setOverride(context, refund.id, Kind.REFUND, purchase.category); Storage.setRefundFor(context, refund.id, purchase.id) }
             refreshRows()
             undo = context.getString(R.string.refund_linked, purchase.category) to snap
+        }
+    }
+
+    /** Unties a refund from its purchase: it is money in again, counted on its own. */
+    fun unlinkRefund(refund: Row) {
+        scope.launch {
+            val snap = withContext(Dispatchers.IO) { Storage.snapshot(context) }
+            withContext(Dispatchers.IO) {
+                Storage.setRefundFor(context, refund.id, null); Storage.clearOverride(context, refund.id); Storage.setRefundLink(context, refund.id, false)
+            }
+            refreshRows()
+            undo = "Refund unlinked" to snap
         }
     }
 

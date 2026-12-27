@@ -671,6 +671,7 @@ import androidx.compose.ui.window.Dialog
     onReclassifyOnly: ((Kind, String) -> Unit)? = null,
     onRetitle: (String) -> Unit = {}, onSplit: (() -> Unit)? = null, onRenameAll: ((String) -> Unit)? = null,
     refundOf: Row? = null, onRefundAnswer: (Boolean) -> Unit = {},
+    refunds: List<Row> = emptyList(), refundFor: Row? = null, onUnlinkRefund: () -> Unit = {}, onOpenRow: (Row) -> Unit = {},
     copyOf: Row? = null, onSameCopy: () -> Unit = {}, onTwoPayments: () -> Unit = {},
     visits: Int = 0, onOpenPayee: (() -> Unit)? = null, income: Boolean = false,
     sameSuggest: String? = null, sameAlso: List<String> = emptyList(), samePickList: List<Pair<String, Int>> = emptyList(), closeCount: Int = 0,
@@ -757,11 +758,20 @@ import androidx.compose.ui.window.Dialog
                         }
                     }
                     // A split with people shows the whole payment; your share is in the split card below.
-                    Text((if (moneyIn) "+" else "") + money(SplitMarks.wholeOf(t)?.let { it / 100.0 } ?: t.amount),
+                    val back = refunds.sumOf { it.amount }
+                    Text((if (moneyIn) "+" else "") + money((SplitMarks.wholeOf(t)?.let { it / 100.0 } ?: t.amount) - back),
                         color = if (t.kind == Kind.IGNORE) ZColor.Muted else if (moneyIn) ZColor.Income else ZColor.Ink, fontSize = 44.sp, fontWeight = FontWeight.SemiBold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                         // Not counted: the amount is struck through.
                         textDecoration = if (t.kind == Kind.IGNORE) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+                    // Refunds tied to this purchase: what was paid, struck through, then how much came back.
+                    if (back > 0) Text(money(t.amount) + " paid", color = ZColor.Muted, fontSize = 15.sp,
+                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
                     MutedText(prettyDate(t.date) + (TxnTime.label(t).let { if (it.isNotEmpty()) " · $it" else "" }), 13)
+                    if (back > 0) {
+                        Spacer(Modifier.height(6.dp))
+                        Text("↩ " + money(back) + " refunded", color = ZColor.Income, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clip(zRound(14.dp)).background(ZColor.Income.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 4.dp))
+                    }
                     // Paid in another currency: shown as charged ("🌐 $25.00"), the rupee figure above being Zelu's estimate.
                     Parser.foreign(t.raw)?.let { fx ->
                         Spacer(Modifier.height(4.dp))
@@ -986,6 +996,47 @@ import androidx.compose.ui.window.Dialog
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SettleButton(stringResource(R.string.same_payment), true, Modifier.weight(1f)) { onRefundAnswer(true) }
                         SettleButton(stringResource(R.string.not_related), false, Modifier.weight(1f)) { onRefundAnswer(false) }
+                    }
+                }
+                // A purchase's refunds, each one tappable, and what you spent after them.
+                if (refunds.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 10.dp).zCard(zRound(20.dp)).padding(14.dp)) {
+                    Text("Refunds", color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    refunds.forEach { f ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(zRound(12.dp)).clickable { onOpenRow(f) }, verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(34.dp).clip(CircleShape).background(ZColor.Income.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                                Text("↩", color = ZColor.Income, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(rowTitle(f), color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                MutedText(prettyDate(f.date), 12)
+                            }
+                            Text("−" + money(f.amount), fontFamily = ZStyle.num, color = ZColor.Income, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(ZColor.Line))
+                    Row(Modifier.fillMaxWidth()) {
+                        Text("You spent", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(money(t.amount - back), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (onLink != null) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(zRound(12.dp)).clickable { onLink("refund") }, contentAlignment = Alignment.Center) {
+                        Text("+ Link another refund", color = ZColor.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                // A refund tied to a purchase: which one, and a way to untie it.
+                if (refundFor != null) Column(Modifier.fillMaxWidth().padding(top = 10.dp).zCard(zRound(20.dp)).padding(14.dp)) {
+                    Text("Refund for", color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(zRound(12.dp)).clickable { onOpenRow(refundFor) }, verticalAlignment = Alignment.CenterVertically) {
+                        MerchantTile(refundFor.counterparty ?: refundFor.category, refundFor.category, 34.dp, kind = refundFor.kind)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(rowTitle(refundFor), color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            MutedText(prettyDate(refundFor.date) + " · " + refundFor.category, 12)
+                        }
+                        Text(money(refundFor.amount), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(zRound(12.dp)).clickable { onUnlinkRefund() }, contentAlignment = Alignment.Center) {
+                        Text("Unlink", color = ZColor.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 // The same message twice: the other one, and which it is.

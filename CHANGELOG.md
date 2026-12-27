@@ -2,6 +2,11 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.68 (internal) — 2026-12-27
+
+- Refund links: a refund is tied to the exact purchase. The purchase shows what you spent after refunds, the paid amount struck through, and a Refunds list; any number of refunds per purchase. A refund shows "Refund for" with Unlink.
+- Events: pick several payments, tap Event, then "Remove from <event>" to take them all out.
+
 ## 1.5.67 (internal) — 2026-12-26
 
 - Home: the "Looks like a trip" card no longer flashes on launch for a trip you already grouped as an event (it waited for nothing before checking your events).

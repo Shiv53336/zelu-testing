@@ -21,6 +21,7 @@ object Storage {
     private const val MANDATE_STATUS_FILE = "mandate_status.json"   // autopays you marked ended (or active again) yourself
     private const val FIXED_PAID_FILE = "fixed_paid.json"   // "<item id>|<YYYY-MM>" -> "yes": ticked as paid by you
     private const val NOT_FIXED_FILE = "not_fixed.json"   // payee -> "no": not to be offered for the fixed plan
+    private const val REFUND_FOR_FILE = "refund_for.json" // refund id -> the purchase id it came back for
     private const val EVENT_FILE = "events.json"   // payment id -> the event it belongs to ("Wedding")
     private const val EVENT_BUDGET_FILE = "event_budgets.json"   // event -> its budget in rupees
     private const val NOTE_FILE = "notes.json"   // payment id -> your note ("Tea and samosa with team")
@@ -299,7 +300,7 @@ object Storage {
         val renames = Rebuild.creditRenames(rows)
         if (renames.isEmpty()) return@synchronized
         fun <V> moved(m: Map<String, V>): Map<String, V> = m.mapKeys { Rebuild.renameKey(it.key, renames) }
-        for (name in listOf(OVERRIDE_FILE, TITLE_FILE, "dup_ok.json")) {
+        for (name in listOf(OVERRIDE_FILE, TITLE_FILE, "dup_ok.json", REFUND_FOR_FILE)) {
             val kv = readKv(context, name)
             if (kv.isNotEmpty()) writeKv(context, name, moved(kv))
         }
@@ -1126,6 +1127,11 @@ object Storage {
     fun setEvent(context: Context, id: String, event: String): Unit = synchronized(lock) {
         putKv(context, EVENT_FILE, id, event.trim().takeIf { it.isNotEmpty() }?.let { it to "" })
     }
+    fun refundFor(context: Context): Map<String, String> = synchronized(lock) { readKv(context, REFUND_FOR_FILE).mapValues { it.value.first } }
+    fun setRefundFor(context: Context, refundId: String, purchaseId: String?): Unit = synchronized(lock) {
+        putKv(context, REFUND_FOR_FILE, refundId, purchaseId?.let { it to "" })
+    }
+    fun clearOverride(context: Context, id: String): Unit = synchronized(lock) { putKv(context, OVERRIDE_FILE, id, null) }
     fun eventBudgets(context: Context): Map<String, Double> = synchronized(lock) {
         readKv(context, EVENT_BUDGET_FILE).mapNotNull { (k, v) -> v.first.toDoubleOrNull()?.let { k to it } }.toMap()
     }
@@ -1152,7 +1158,7 @@ object Storage {
     }
 
     // Undo support: a copy of everything a category / refund / rename decision can change.
-    private val UNDO_FILES = listOf(NOTE_FILE, EVENT_FILE, EVENT_BUDGET_FILE, "fixed_plan.json", NOT_FIXED_FILE, FIXED_PAID_FILE, OVERRIDE_FILE, RULE_FILE, ALIAS_FILE, TITLE_FILE, "refund_links.json", ACCOUNTS_FILE, APART_FILE, SPLIT_FILE, GROUP_OF_FILE, NOT_COUNTED_FILE)
+    private val UNDO_FILES = listOf(NOTE_FILE, EVENT_FILE, REFUND_FOR_FILE, EVENT_BUDGET_FILE, "fixed_plan.json", NOT_FIXED_FILE, FIXED_PAID_FILE, OVERRIDE_FILE, RULE_FILE, ALIAS_FILE, TITLE_FILE, "refund_links.json", ACCOUNTS_FILE, APART_FILE, SPLIT_FILE, GROUP_OF_FILE, NOT_COUNTED_FILE)
 
     fun snapshot(context: Context): Map<String, String?> = synchronized(lock) {
         UNDO_FILES.associateWith { n -> exportText(context, n) }
@@ -1240,7 +1246,7 @@ object Storage {
     // ---- your decisions, in the database (kv and doc tables, see Db.kt) ----
     // Files whose every entry is "key -> a|b": one row per key in the kv table.
     private val KV_FILES = setOf(OVERRIDE_FILE, RULE_FILE, ALIAS_FILE, ACCOUNTS_FILE, APART_FILE, TITLE_FILE, "card_networks.json",
-        "dup_ok.json", SENDER_FILE, SENDER_BANK_FILE, CLOSEDLOAN_FILE, CATOFF_FILE, HANDLED_FILE, GROUP_FILE, GROUP_OF_FILE, NOT_COUNTED_FILE, NOT_SAME_FILE, HIDDEN_ACCT_FILE, NOTE_FILE, MANDATE_STATUS_FILE, EVENT_FILE, EVENT_BUDGET_FILE, NOT_FIXED_FILE, FIXED_PAID_FILE)
+        "dup_ok.json", SENDER_FILE, SENDER_BANK_FILE, CLOSEDLOAN_FILE, CATOFF_FILE, HANDLED_FILE, GROUP_FILE, GROUP_OF_FILE, NOT_COUNTED_FILE, NOT_SAME_FILE, HIDDEN_ACCT_FILE, NOTE_FILE, MANDATE_STATUS_FILE, EVENT_FILE, REFUND_FOR_FILE, EVENT_BUDGET_FILE, NOT_FIXED_FILE, FIXED_PAID_FILE)
     // Every other file Zelu keeps, as its whole text in the doc table.
     private val DOC_FILES = setOf(SPLIT_FILE, MANDATE_FILE, MANUAL_TXN_FILE, MANUAL_FILE, REPAID_FILE, BUDGET_FILE, REM_DONE_FILE,
         REMINDER_FILE, "balances.json", "limits.json", "refund_links.json", "plan.json", "card_prefs.json", "monthly_budget.txt",

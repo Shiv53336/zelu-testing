@@ -305,7 +305,9 @@ internal fun PaymentDialogs(s: AppState, v: Filtered) {
                     if (other) drill = niceName(payee) to samePayee
                     else { drill = null; open(if (incoming) Page.Income(payee) else Page.Payee(payee)) }
                 }) else null,
-                refundOf = refundOf, onRefundAnswer = { yes -> answerRefund(r.id, yes) },
+                refundOf = refundOf, onRefundAnswer = { yes -> answerRefund(r.id, yes, refundOf?.id) },
+                refunds = RefundFor.refundsOf(r, rows), refundFor = RefundFor.purchaseOf(r, rows), onUnlinkRefund = { unlinkRefund(r) },
+                onOpenRow = { o -> detailRow = o },
                 copyOf = copyOf, onSameCopy = { hideDuplicate(r, copyOf!!) }, onTwoPayments = { keepBothDuplicates(r, copyOf!!) },
                 onReclassify = { kind, cat -> decide(r.id, kind, cat, r.counterparty, kind != Kind.INCOME && kind != Kind.IGNORE) },
                 onReclassifyOnly = { kind, cat -> decide(r.id, kind, cat, r.counterparty, false) },

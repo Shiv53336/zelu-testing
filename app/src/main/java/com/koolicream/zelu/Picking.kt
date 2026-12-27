@@ -115,7 +115,9 @@ object Picking {
     if (naming) TextForAll(stringResource(R.string.rename_n, rows.size), rows.first().counterparty?.let { niceName(it) } ?: "",
         rows.mapNotNull { it.counterparty?.let { c -> niceName(c) } }.distinct().take(6),
         onDismiss = { naming = false }) { naming = false; onRename(rows, it.trim()); Picking.clear() }
-    if (eventing) EventChooser(stringResource(R.string.add_n_to_event, rows.size), onDismiss = { eventing = false }) {
+    val inEvents = rows.mapNotNull { Events.of(it) }.distinct()
+    if (eventing) EventChooser(stringResource(R.string.add_n_to_event, rows.size), current = inEvents.singleOrNull(), onDismiss = { eventing = false },
+        removeLabel = when { inEvents.isEmpty() -> null; inEvents.size == 1 -> stringResource(R.string.remove_from_event, inEvents[0]); else -> "Remove from events" }) {
         eventing = false; onEvent(rows, it); Picking.clear()
     }
     if (choosing) {
@@ -242,7 +244,7 @@ object Picking {
 }
 
 /** Which event payments go in: the ones you have, most used first, or a new one by name. */
-@Composable internal fun EventChooser(title: String, current: String? = null, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+@Composable internal fun EventChooser(title: String, current: String? = null, onDismiss: () -> Unit, removeLabel: String? = null, onPick: (String) -> Unit) {
     var naming by remember { mutableStateOf(false) }
     if (naming) {
         TextForAll(stringResource(R.string.new_event), stringResource(R.string.new_event_hint), emptyList(), onDismiss = { naming = false }) { naming = false; onPick(it.trim()) }
@@ -252,8 +254,22 @@ object Picking {
         Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(18.dp)) {
             Text(title, color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
+            // Picked payments already in an event: taking them out comes first, in red. A blank name means no event.
+            if (removeLabel != null) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(zRound(12.dp)).clickable { onPick("") }.padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(30.dp).clip(zIconShape()).background(ZColor.WarnSoft), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, null, tint = ZColor.Warn, modifier = Modifier.size(17.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(removeLabel, color = ZColor.Warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(ZColor.Line))
+                MutedText("Move to another event", 12)
+                Spacer(Modifier.height(4.dp))
+            }
             Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                Events.names().forEach { (name, n) ->
+                Events.names().filter { removeLabel == null || it.first != current }.forEach { (name, n) ->
                     Row(Modifier.fillMaxWidth().clip(zRound(12.dp)).background(if (name == current) ZColor.Tile else ZColor.Card)
                         .clickable { onPick(name) }.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(30.dp).clip(zIconShape()).background(ZColor.Tile), contentAlignment = Alignment.Center) {
