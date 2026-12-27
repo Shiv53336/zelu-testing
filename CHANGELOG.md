@@ -4,6 +4,7 @@ Each release lists what users see. Newest first.
 
 ## 1.5.80 (internal) — 2026-12-27
 
+- Auto-pay (NACH) mandate setup messages ("received today for processing") are no longer read as money in.
 - Events: group words show as small chips under the name box (no grey strip), and New event and Rename event use the same one-line name box. Home: less empty space above Recent.
 
 ## 1.5.79 (internal) — 2026-12-27

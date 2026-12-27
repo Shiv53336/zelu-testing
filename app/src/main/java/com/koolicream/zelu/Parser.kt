@@ -165,7 +165,7 @@ object Parser {
             """wa\.me|shorturl|lottery|lucky winner|have won|claim your prize|withdraw process|""" +
             """account (blocked|suspended)|kyc (expired|update|suspend)|vvip|consult your astro|""" +
             """astro now|bodhi|you'?re blessed|get rs [\d,]+[ -]?code|txn declined|transaction (declined|failed|unsuccessful)|""" +
-            """\bdeclined\b|payment (failed|declined)|unable to confirm (txn|transaction)|could not be processed|was unsuccessful|usage disabled|""" +
+            """\bdeclined\b|payment (failed|declined)|unable to confirm (txn|transaction)|mandate\b.{0,120}(received today for processing|registered successfully|has been registered|is registered)|could not be processed|was unsuccessful|usage disabled|""" +
             // A loan just opened ("sanctioned loan account … installment will be of Rs …"): news, not money moving yet.
             """sanctioned loan|loan account[^.]{0,40}is opened|installment will be|instalment will be)\b""",
         RegexOption.IGNORE_CASE,
