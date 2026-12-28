@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.96 (internal) — 2026-12-28
+
+- First launch: the gold coin is now a 3D coin on the opening animation, the SMS step, the bill reminder screen and the bar while SMS are read. The month screen is unchanged.
+
 ## 1.5.95 (internal) — 2026-12-28
 
 - Home is back to the earlier layout while the new design is worked on. The four new themes stay in the theme list.
