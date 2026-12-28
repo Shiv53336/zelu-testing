@@ -186,7 +186,19 @@ private fun DrawScope.coinFace(c: Offset, r: Float, light: Float, turn: Float) {
 }
 
 /** The coin turning about its upright axis (spinV) or its flat axis (flip), with its milled edge showing as it turns. */
+/** Pre-rendered 3D frames, loaded once by FirstLaunchFlow: coin_spin (72 frames of a turn about the upright axis, 9 x 8 tiles
+ *  of 220 px, frame 0 face-on) and coin_rim (16 frames of the coin lying flat, turning by one ridge, 204 x 59 each). */
+internal object CoinArt { var spin: androidx.compose.ui.graphics.ImageBitmap? = null; var rim: androidx.compose.ui.graphics.ImageBitmap? = null }
+
 private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean = true, alpha: Float = 1f) {
+    val sp = CoinArt.spin
+    if (upright && sp != null) {
+        val n = 72; val i = ((Math.round(angle / (2f * PI.toFloat()) * n) % n) + n) % n; val s = (r * 260f / 120f).toInt()
+        drawImage(sp, androidx.compose.ui.unit.IntOffset((i % 9) * 220, (i / 9) * 220), androidx.compose.ui.unit.IntSize(220, 220),
+            androidx.compose.ui.unit.IntOffset((c.x - s / 2f).toInt(), (c.y - s / 2f).toInt()), androidx.compose.ui.unit.IntSize(s, s),
+            alpha = alpha, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+        return
+    }
     val co = cos(angle); val si = sin(angle); val s = max(.03f, abs(co)); val edge = abs(si) * r * .26f
     drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(c.x - r * 1.4f, c.y - r * 1.4f, c.x + r * 1.4f, c.y + r * 1.4f),
         androidx.compose.ui.graphics.Paint().apply { this.alpha = alpha })
@@ -206,12 +218,12 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
     drawContext.canvas.restore()
 }
 
-/** The splash coin, pre-rendered in 3D: 48 frames of one full flip about its flat axis, 8 x 6 tiles of 200 px
+/** The splash coin, pre-rendered in 3D: 72 frames of one full flip about its flat axis, 9 x 8 tiles of 220 px
  *  (res/drawable-nodpi/coin_atlas.webp). The coin is 120/260 of a tile's width. angle uses coin()'s convention: PI is face-on. */
 private fun DrawScope.coin3d(img: androidx.compose.ui.graphics.ImageBitmap, c: Offset, r: Float, angle: Float) {
-    val n = 48; val i = ((Math.round((angle - PI.toFloat()) / (2f * PI.toFloat()) * n) % n) + n) % n
+    val n = 72; val i = ((Math.round((angle - PI.toFloat()) / (2f * PI.toFloat()) * n) % n) + n) % n
     val s = (r * 260f / 120f).toInt()
-    drawImage(img, androidx.compose.ui.unit.IntOffset((i % 8) * 200, (i / 8) * 200), androidx.compose.ui.unit.IntSize(200, 200),
+    drawImage(img, androidx.compose.ui.unit.IntOffset((i % 9) * 220, (i / 9) * 220), androidx.compose.ui.unit.IntSize(220, 220),
         androidx.compose.ui.unit.IntOffset((c.x - s / 2f).toInt(), (c.y - s / 2f).toInt()), androidx.compose.ui.unit.IntSize(s, s),
         filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
 }
@@ -860,6 +872,13 @@ private val TIP_GOLD = Color(0xFFC9A253)
 /** The coin lying flat in the bar: only the front of its milled rim shows. A fixed highlight; the ridges roll under it. */
 private fun DrawScope.barCoin(px: Float, top: Float, R2: Float, hgt: Float, turn: Float) {
     val L = px - R2; val Rt = px + R2; val B = top + hgt; val u = density
+    CoinArt.rim?.let { img ->
+        val p = 2f * PI.toFloat() / 128f; val i = (((turn % p) + p) % p / p * 16).toInt() % 16; val dw = 2 * R2; val dh = dw * 59f / 204f
+        drawImage(img, androidx.compose.ui.unit.IntOffset(0, i * 59), androidx.compose.ui.unit.IntSize(204, 59),
+            androidx.compose.ui.unit.IntOffset((px - dw / 2).toInt(), (top + hgt / 2 - dh / 2).toInt()), androidx.compose.ui.unit.IntSize(dw.toInt(), dh.toInt()),
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+        return
+    }
     drawOval(Brush.verticalGradient(listOf(Color(0x59000000), Color.Transparent), B - u, B + 2.5f * u), Offset(px - R2 * .85f, B - 2.5f * u), Size(R2 * 1.7f, 5f * u))
     val shape = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(L, top, Rt, B, CornerRadius(5f * u, hgt / 2))) }
     clipPath(shape) {
@@ -1057,6 +1076,8 @@ private val INR = java.text.NumberFormat.getIntegerInstance(java.util.Locale("en
 
 /** The first-launch screens, one after another on a plain page. */
 @Composable internal fun FirstLaunchFlow(stage: Stage, content: @Composable (Stage) -> Unit) {
+    CoinArt.spin = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.coin_spin)
+    CoinArt.rim = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.coin_rim)
     val coinStages = setOf(Stage.MONTH, Stage.PERM, Stage.NOTIF, Stage.SCAN)
     androidx.compose.animation.AnimatedContent(stage, Modifier.fillMaxSize().background(Fl.page).systemBarsPadding().imePadding(), label = "firstLaunch",
         transitionSpec = {
