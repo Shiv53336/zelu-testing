@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.95 (internal) — 2026-12-28
+
+- Home is back to the earlier layout while the new design is worked on. The four new themes stay in the theme list.
+
 ## 1.5.94 (internal) — 2026-12-28
 
 - New Home: how much is safe to spend until payday, a ring for how much of the month is used, this week's spending by day, next bills and recent payments.
