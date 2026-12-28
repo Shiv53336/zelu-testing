@@ -242,7 +242,7 @@ private fun homeNumbers(rows: List<Row>, month: String, bankAccts: List<String>,
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 BigAmount(safe?.coerceAtLeast(0.0) ?: n.spent, look.onHero)
-                Text(if (safe != null) stringResource(R.string.home_per_day, money(n.perDay), n.payday) else stringResource(R.string.home_payments_n, n.count),
+                Text(if (safe != null) stringResource(R.string.home_per_day, money(n.perDay), n.payday) else plural(n.count, "payment", "payments"),
                     color = look.onHero.copy(alpha = 0.7f), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
             }
             if (safe != null) Ring(n.usedPct, look)
@@ -306,7 +306,7 @@ private fun homeNumbers(rows: List<Row>, month: String, bankAccts: List<String>,
     HeroCard(look, modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.home_spent_month), color = look.onHero.copy(alpha = 0.9f), fontSize = 14.sp, modifier = Modifier.weight(1f))
-            if (n.count > 0) Tag(stringResource(R.string.home_payments_n, n.count), look)
+            if (n.count > 0) Tag(plural(n.count, "payment", "payments"), look)
         }
         Spacer(Modifier.height(8.dp))
         BigAmount(n.spent, look.onHero)
@@ -322,14 +322,12 @@ private fun homeNumbers(rows: List<Row>, month: String, bankAccts: List<String>,
                     modifier = Modifier.fillMaxWidth().buttonLabel(stringResource(R.string.home_type_label)))
             }
             val on = parsed != null
-            val a by animateFloatAsState(if (on) 1f else 0.4f, tween(150), label = "add")
-            Text(stringResource(R.string.home_add), color = look.onTag, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.graphicsLayer { alpha = a }.clip(CircleShape).background(look.tag)
+            Text(stringResource(R.string.home_add), color = if (on) look.onTag else look.onHero.copy(alpha = 0.5f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(CircleShape).background(if (on) look.tag else look.heroBox)
                     .clickable(enabled = on) { save() }.padding(horizontal = 16.dp, vertical = 10.dp))
         }
         // What Zelu understood, before you add it.
-        Row(Modifier.padding(top = 8.dp).heightIn(min = 26.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            parsed?.let { p ->
+        parsed?.let { p -> Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(money(p.amount), p.category?.let { catName(it) } ?: stringResource(R.string.home_auto_cat), cash, stringResource(R.string.home_today)).forEach {
                     Text(it, color = look.onHero, fontSize = 12.sp, modifier = Modifier.background(look.heroBox, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
                 }
