@@ -324,7 +324,7 @@ fun ZeluApp() {
                 return@LaunchedEffect
             }
             if (hasPerm()) { stage = Stage.APP; rescan() } else if (rows.isNotEmpty()) { stage = Stage.APP; smsOk = false }
-            else { stage = if (Profile.needsAsk(context)) Stage.NAME else Stage.MONTH }
+            else { stage = Stage.NAME }
         }
 
         val accounts = remember(rows) {
@@ -386,7 +386,7 @@ fun ZeluApp() {
                     onRestore = { restoreLauncher?.launch(arrayOf("*/*")) },
                     onDemo = { Demo.set(context, true) },
                     onNext = { stage = when (stage) {
-                        Stage.SPLASH, Stage.WELCOME, Stage.PRIVACY -> if (Profile.needsAsk(context)) Stage.NAME else Stage.MONTH
+                        Stage.SPLASH, Stage.WELCOME, Stage.PRIVACY -> Stage.NAME
                         Stage.NAME -> Stage.MONTH
                         Stage.MONTH -> Stage.PERM
                         Stage.PERM -> if (onbSms && !Notifier.enabled(context)) Stage.NOTIF else Stage.SCAN
