@@ -54,6 +54,19 @@ class PalSet(
 class Pal(val name: String, val light: PalSet, val dark: PalSet, val style: String = "classic")
 
 val PALETTES: List<Pal> = listOf(
+    // The new Home themes: an ink hero card with one highlight colour, or a deep blue card. Same layout in all.
+    Pal("Ink + Amber",
+        PalSet(0xFFF1F2F2, 0xFFFFFFFF, 0xFF1C1E1D, 0xFF6F7372, 0xFFE9EAEA, 0xFF1C1E1D, 0xFFFFFFFF, 0xFF1F8A4C, 0xFFC4501E),
+        PalSet(0xFF0F0F10, 0xFF1A1A1C, 0xFFEDEDED, 0xFF9A9D9C, 0xFF2A2A2D, 0xFFEDEDED, 0xFF0F0F10, 0xFF4CC38A, 0xFFE8864A)),
+    Pal("Ink + Lime",
+        PalSet(0xFFF1F2F2, 0xFFFFFFFF, 0xFF1C1E1D, 0xFF6F7372, 0xFFE9EAEA, 0xFF1C1E1D, 0xFFFFFFFF, 0xFF1F8A4C, 0xFFC4501E),
+        PalSet(0xFF0F0F10, 0xFF1A1A1C, 0xFFEDEDED, 0xFF9A9D9C, 0xFF2A2A2D, 0xFFEDEDED, 0xFF0F0F10, 0xFF4CC38A, 0xFFE8864A)),
+    Pal("Ink + Mint",
+        PalSet(0xFFF1F2F2, 0xFFFFFFFF, 0xFF1C1E1D, 0xFF6F7372, 0xFFE9EAEA, 0xFF1C1E1D, 0xFFFFFFFF, 0xFF1F8A4C, 0xFFC4501E),
+        PalSet(0xFF0F0F10, 0xFF1A1A1C, 0xFFEDEDED, 0xFF9A9D9C, 0xFF2A2A2D, 0xFFEDEDED, 0xFF0F0F10, 0xFF4CC38A, 0xFFE8864A)),
+    Pal("Midnight blue",
+        PalSet(0xFFEFF5FB, 0xFFFFFFFF, 0xFF12142B, 0xFF5E6A80, 0xFFE3EAF3, 0xFF1C2364, 0xFFFFFFFF, 0xFF1F8A4C, 0xFFC4501E),
+        PalSet(0xFF0A0C1A, 0xFF141830, 0xFFE8ECF6, 0xFF97A0B5, 0xFF1E2340, 0xFF6E80F0, 0xFF0A0C1A, 0xFF4CC38A, 0xFFE8864A)),
     // The bolder themes: one strong accent, tinted page and cards. No gradients.
     Pal("Aurora",
         PalSet(0xFFF4F2FF, 0xFFFFFFFF, 0xFF1B1740, 0xFF545078, 0xFFE0DCF7, 0xFF5B3DF5, 0xFFFFFFFF, 0xFF0C875E, 0xFFD9344F),
@@ -205,7 +218,7 @@ fun paletteIndex(sp: android.content.SharedPreferences): Int {
     // Themes that are gone move to the closest one left. A new install (nothing saved yet) and anything unknown open on
     // Aurora; people who already picked a colour keep it.
     val old = if (sp.contains("palette")) OLD_PALETTES.getOrNull(sp.getInt("palette", 0)) else null
-    val saved = sp.getString("colours", null) ?: old ?: "Aurora"
+    val saved = sp.getString("colours", null) ?: old ?: "Ink + Amber"
     val name = REMOVED_PALETTES[saved] ?: saved
     val i = PALETTES.indexOfFirst { it.name == name }
     return if (i >= 0) i else PALETTES.indexOfFirst { it.name == "Aurora" }.coerceAtLeast(0)
