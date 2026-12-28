@@ -1238,4 +1238,17 @@
     <string name="perm_sub">Zelu reads your bank messages and turns them into payments. Nothing leaves this phone.</string>
     <string name="spent_in">Spent in %1$s</string>
     <string name="fixed_only_monthly">Only your monthly payments</string>
+    <string name="fl_call_you">Zelu should\ncall you</string>
+    <string name="fl_month_day">My month\nstarts on day</string>
+    <string name="fl_month_wd">My month\nstarts on the</string>
+    <string name="fl_working_day">working day</string>
+    <string name="fl_wd_instead">Last working day instead</string>
+    <string name="fl_date_instead">A date instead</string>
+    <string name="fl_sat_off">Saturdays off · change</string>
+    <string name="fl_sat_on">Saturdays working · change</string>
+    <string name="fl_resets_first">Your budget resets on the 1st of each month.</string>
+    <string name="fl_resets_day">Your budget resets on the %1$s and runs to the %2$s.</string>
+    <string name="fl_resets_wd">Your budget resets %1$s, then %2$s. Weekends move it.</string>
+    <string name="fl_sms_head">Your spending,\nwritten down for you</string>
+    <string name="fl_sms_trust">Reads bank SMS only. Skips chats and OTPs.\nNothing leaves this phone.</string>
 </resources>

@@ -96,7 +96,23 @@ import kotlinx.coroutines.launch
     onBack: () -> Unit, onNext: () -> Unit, onAllow: (sms: Boolean, notif: Boolean) -> Unit, onRestore: () -> Unit = {}, onDemo: () -> Unit = {}, onSavePassword: (String) -> Unit = {},
     smsGiven: Boolean = false, notifGiven: Boolean = false, onSettings: () -> Unit = {},
 ) {
-    // First launch is one screen (messages), then reading, then Home: no step bar or back arrow is needed.
+    // First launch: the coin carries you through name, month, messages and reminders on a plain page.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val fresh = stage == Stage.SPLASH && androidx.core.content.ContextCompat.checkSelfPermission(ctx,
+        android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+    if (fresh || stage in FIRST_LAUNCH) {
+        FirstLaunchFlow(stage) { s ->
+            when (s) {
+                Stage.SPLASH -> FlIntro { }
+                Stage.NAME -> FlName(onNext)
+                Stage.MONTH -> FlMonth(onNext)
+                Stage.PERM -> FlSms(denied, smsGiven, { onAllow(true, false) }, onSettings, onNext, onDemo, onRestore)
+                Stage.NOTIF -> FlNudge(notifGiven, { onAllow(false, true) }, onNext)
+                else -> Box(Modifier.fillMaxSize())
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().zPage().systemBarsPadding().imePadding().padding(horizontal = 24.dp)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
         if (stage == Stage.SCAN) SettingUp(scanDone, scanTotal, notifGiven) { onAllow(false, true) }

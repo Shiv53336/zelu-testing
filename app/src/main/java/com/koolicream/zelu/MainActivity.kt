@@ -263,7 +263,9 @@ fun ZeluApp() {
             // Messages granted moves on to the nudges; answering the nudges (either way) starts the reading.
             // Messages granted: start reading at once; reminders are asked on the reading screen. A reminders answer
             // (either way) just updates that screen.
-            if (askedSms && smsOk) scope.launch { delay(400); stage = Stage.SCAN }
+            // Messages allowed: the reminders step comes next (Android before 13 has them on already, so it is skipped).
+            if (askedSms && smsOk) scope.launch { delay(400); stage = if (Notifier.enabled(context)) Stage.SCAN else Stage.NOTIF }
+            else if (!askedSms && stage == Stage.NOTIF) stage = Stage.SCAN
             else if (askedSms) permDenied = true
         }
 
@@ -286,7 +288,7 @@ fun ZeluApp() {
                     checkNotif()
                     smsOk = hasPerm()
                     // Allowed in Android settings: carry on instead of leaving them on "Open settings".
-                    if (stage == Stage.PERM && smsOk) { onbSms = true; stage = Stage.SCAN }
+                    if (stage == Stage.PERM && smsOk) { onbSms = true; stage = if (Notifier.enabled(context)) Stage.SCAN else Stage.NOTIF }
                     // Catch up on anything the phone held back while Zelu was closed.
                     if (stage == Stage.APP && hasPerm() && System.currentTimeMillis() - lastScan > 60_000L) rescan(quick = true)
                 }
@@ -318,9 +320,10 @@ fun ZeluApp() {
             // phone's own launch screen covers the load.
             if (!hasPerm() && rows.isEmpty()) {
                 stage = Stage.SPLASH
-                delay(1500)                                  // the start animation takes about 1.5 s, then it is held to be read
+                delay(4600)                                  // the launch mark turns into the coin, is tossed and lands back
             }
-            if (hasPerm()) { stage = Stage.APP; rescan() } else if (rows.isNotEmpty()) { stage = Stage.APP; smsOk = false } else { stage = Stage.PERM }
+            if (hasPerm()) { stage = Stage.APP; rescan() } else if (rows.isNotEmpty()) { stage = Stage.APP; smsOk = false }
+            else { stage = if (Profile.needsAsk(context)) Stage.NAME else Stage.MONTH }
         }
 
         val accounts = remember(rows) {
@@ -351,7 +354,11 @@ fun ZeluApp() {
             if (stage == Stage.DONE) stage = if (acctConfirmed) Stage.APP else Stage.ACCOUNTS
         }
         // An older install saved on the screen that has gone: carry on from the privacy picture.
-        LaunchedEffect(Unit) { if (stage == Stage.WELCOME || stage == Stage.PRIVACY || stage == Stage.NAME || stage == Stage.MONTH) stage = Stage.PERM }
+        LaunchedEffect(Unit) { if (stage == Stage.WELCOME || stage == Stage.PRIVACY) stage = Stage.NAME }
+        // Back goes one step at a time through the first-launch questions.
+        androidx.activity.compose.BackHandler(enabled = stage == Stage.MONTH || stage == Stage.PERM) {
+            stage = if (stage == Stage.MONTH) Stage.NAME else Stage.MONTH
+        }
         // The first read starts when Setting up opens, and starts again if Android closed the app while it ran.
         LaunchedEffect(stage) { if (stage == Stage.SCAN && !loading && hasPerm()) rescan() }
         // Working out the accounts reads every payment, so it is done off the main thread.
@@ -377,7 +384,12 @@ fun ZeluApp() {
                     onBack = { },
                     onRestore = { restoreLauncher?.launch(arrayOf("*/*")) },
                     onDemo = { Demo.set(context, true) },
-                    onNext = { stage = when (stage) { Stage.PERM, Stage.NOTIF, Stage.BACKUP -> Stage.SCAN; else -> Stage.PERM } },
+                    onNext = { stage = when (stage) {
+                        Stage.SPLASH, Stage.WELCOME, Stage.PRIVACY -> Stage.NAME
+                        Stage.NAME -> Stage.MONTH
+                        Stage.MONTH -> Stage.PERM
+                        Stage.PERM -> if (onbSms && !Notifier.enabled(context)) Stage.NOTIF else Stage.SCAN
+                        else -> Stage.SCAN } },
                     onSavePassword = { pw -> Backup.setPassword(context, pw); stage = Stage.SCAN },
                     onSettings = {
                         // After "don't ask again" only the app's settings page can give messages access.
