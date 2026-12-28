@@ -92,7 +92,7 @@ import kotlinx.coroutines.launch
 
 @Suppress("UNUSED_PARAMETER")
 @Composable internal fun OnboardFlow(
-    stage: Stage, denied: Boolean, scanDone: Int, scanTotal: Int,
+    stage: Stage, denied: Boolean, scanDone: Int, scanTotal: Int, scanFound: Int,
     onBack: () -> Unit, onNext: () -> Unit, onAllow: (sms: Boolean, notif: Boolean) -> Unit, onRestore: () -> Unit = {}, onDemo: () -> Unit = {}, onSavePassword: (String) -> Unit = {},
     smsGiven: Boolean = false, notifGiven: Boolean = false, onSettings: () -> Unit = {},
 ) {
@@ -108,6 +108,7 @@ import kotlinx.coroutines.launch
                 Stage.MONTH -> FlMonth(onNext)
                 Stage.PERM -> FlSms(denied, smsGiven, { onAllow(true, false) }, onSettings, onNext, onDemo, onRestore)
                 Stage.NOTIF -> FlNudge(notifGiven, { onAllow(false, true) }, onNext)
+                Stage.SCAN -> FlScan(scanDone, scanTotal, scanFound)
                 else -> Box(Modifier.fillMaxSize())
             }
         }

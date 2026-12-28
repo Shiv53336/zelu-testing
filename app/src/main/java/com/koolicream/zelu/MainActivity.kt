@@ -380,7 +380,7 @@ fun ZeluApp() {
                 }
             }
             stage != Stage.APP -> {
-                OnboardFlow(stage, permDenied, scanDone, scanTotal,
+                OnboardFlow(stage, permDenied, scanDone, scanTotal, scanFound,
                     smsGiven = onbSms, notifGiven = onbNotif,
                     onBack = { },
                     onRestore = { restoreLauncher?.launch(arrayOf("*/*")) },

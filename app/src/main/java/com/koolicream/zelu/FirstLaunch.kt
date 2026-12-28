@@ -56,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -130,6 +131,13 @@ private fun io(t: Float) = if (t < .5f) 4f * t * t * t else 1f - (-2f * t + 2f).
     val t = remember(key) { Animatable(0f) }
     LaunchedEffect(key) { if (off) t.snapTo(total) else t.animateTo(total, tween(total.toInt(), easing = LinearEasing)) }
     return t.value
+}
+
+/** Where the last screen left the coin, in window pixels, so the next screen picks up the same coin.
+ *  edge: standing on its edge (the working-day wheel); otherwise facing you. */
+internal object FlCoin {
+    var x = Float.NaN; var y = 0f; var r = 0f; var edge = false
+    fun set(x: Float, y: Float, r: Float, edge: Boolean = false) { this.x = x; this.y = y; this.r = r; this.edge = edge }
 }
 
 // ---- the coin ----------------------------------------------------------------------------------------------------
@@ -366,6 +374,7 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
     val day = remember { Animatable(if (start.payday && start.fixed) start.day.toFloat() else 1f) }
     val wdi = remember { Animatable(if (start.payday && !start.fixed) WD.indexOf(start.fromEnd to start.n).coerceAtLeast(0).toFloat() else 2f) }
     val enter = sceneClock(2400f)
+    val exit = remember { Animatable(0f) }
     val morph = remember { Animatable(if (wd) 1f else 0f) }
     val off = motionOff()
     LaunchedEffect(wd) { if (off) morph.snapTo(if (wd) 1f else 0f) else morph.animateTo(if (wd) 1f else 0f, tween(1600, easing = LinearEasing)) }
@@ -398,7 +407,7 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
                     setProgress { v -> scope.launch { wdi.snapTo(v.roundToInt().coerceIn(0, 5).toFloat()) }; true } }
                 else { stateDescription = "Day $d"; progressBarRangeInfo = ProgressBarRangeInfo(d.toFloat(), 1f..31f, 29)
                     setProgress { v -> scope.launch { day.snapTo(v.roundToInt().coerceIn(1, 31).toFloat()) }; true } }
-            }) { MonthWheel(day, wdi, mv, wd, enter, 108f - (wheelTop - colTop) / dens) }
+            }) { MonthWheel(day, wdi, mv, wd, enter, 108f - (wheelTop - colTop) / dens, exit.value) }
         if (wd) Text(stringResource(R.string.fl_working_day), color = Fl.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium,
             letterSpacing = (-.5).sp, modifier = Modifier.graphicsLayer { alpha = textIn })
         Spacer(Modifier.height(if (wd) 16.dp else 0.dp))
@@ -429,7 +438,12 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
         Spacer(Modifier.weight(1f))
         FlSecondary(stringResource(if (wd) R.string.fl_use_date else R.string.fl_use_wd), textIn) { wd = !wd }
         Spacer(Modifier.height(12.dp))
-        Box(Modifier.padding(horizontal = 24.dp)) { FlButton(stringResource(R.string.continue_label), textIn) { MonthCycle.save(context, rule()); onNext() } }
+        Box(Modifier.padding(horizontal = 24.dp)) { FlButton(stringResource(R.string.continue_label), textIn * (1f - exit.value)) {
+            if (exit.value > 0f) return@FlButton
+            MonthCycle.save(context, rule())
+            // the crown shrinks back into the coin, which turns to face you; the next screen carries it on
+            scope.launch { if (!wd && !off) exit.animateTo(1f, tween(900, easing = LinearEasing)); onNext() }
+        } }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -555,14 +569,15 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
 /** The month wheel: the gold crown for a date, or the same crown stood on its edge (the coin) for a working day.
  *  morph 0..1 turns one into the other: it shrinks to coin size, turns upright and slides left, then grows. */
 @Composable private fun MonthWheel(day: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
-                                   wdi: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, morph: Float, wd: Boolean, enter: Float, iconY: Float) {
+                                   wdi: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, morph: Float, wd: Boolean, enter: Float, iconY: Float, exit: Float = 0f) {
     val m = rememberTextMeasurer()
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val ink = Fl.ink; val dark = Fl.dark
     var lastD by remember { mutableIntStateOf(day.value.roundToInt()) }
     var lastW by remember { mutableIntStateOf(wdi.value.roundToInt()) }
-    Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    Canvas(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
         .pointerInput(wd) {
             val vt = VelocityTracker(); val u = density
             if (!wd) {
@@ -590,7 +605,16 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
             val fo = CR * CSN + CRIM / 2
             val s0 = 48f / CR                                  // crown scale at which it matches the coin
             val vcy = H / 2; val axV = EX0 + EK * (CR * ESN + ERIM / 2)
-            if (morph <= 0f) {
+            if (morph <= 0f && exit > 0f) {
+                // leaving: the crown shrinks into the coin around the front of its rim, then the coin turns up to face you
+                val A = io(cl(exit / .75f)); val U = io(cl((exit - .75f) / .25f)); val sc = lerp(1f, s0, A)
+                if (U <= 0f) translate(W / 2, ay - sc * fo) { scale(sc, sc, Offset.Zero) { crown(m, 0f, 0f, day.value, numK = 1f - cl(A * 4f), dark = dark) } }
+                val fa = 1f - cl((sc * CR - 48f) / 60f)
+                if (fa > 0f) translate(W / 2, ay - sc * fo) { scale(1f, lerp(CSN, 1f, U), Offset.Zero) { coinFace(Offset.Zero, sc * CR, 1f, 0f) } }
+                if (U <= 0f) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), 0f, H * .22f), Offset.Zero, Size(W, H * .22f),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+                FlCoin.set(origin.x + W / 2 * u, origin.y + (ay - s0 * fo) * u, 48f * u)
+            } else if (morph <= 0f) {
                 // entering: the coin drops in flipping, lands on its edge at the rim's front, and the crown grows from it
                 // It starts as the icon left at the top by the launch (or name) screen: the icon turns into the coin there,
                 // then the coin drops, flipping, so it is one object all the way.
@@ -625,6 +649,7 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
                     scale(sc, sc, Offset.Zero) { crown(m, 0f, 0f, v, rm, sn, vert = B > 0f || A > .2f, numK = 1f - cl(A * 5f), dark = dark) } } } }
                 if (C <= 0f && B <= 0f) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), 0f, H * .22f), Offset.Zero, Size(W, H * .22f),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+                if (q >= 1f) FlCoin.set(origin.x + axV * u, origin.y + vcy * u, 150f * u, edge = true)
                 if (C > 0f) {
                     // top and bottom of the standing coin fade into the page
                     drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), 0f, 56f), Offset(-10f, 0f), Size(W + 20f, 56f),
@@ -666,8 +691,12 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
 
 @Composable internal fun FlSms(denied: Boolean, smsGiven: Boolean, onAllow: () -> Unit, onSettings: () -> Unit, onNext: () -> Unit,
                                onDemo: () -> Unit, onRestore: () -> Unit) {
-    val P = 1700f; val S0 = 300f; val end = S0 + SMS_ROWS.size * P
+    // the coin the month screen left behind moves to its resting place at the left edge before the first message
+    val from = remember { if (FlCoin.x.isNaN()) null else floatArrayOf(FlCoin.x, FlCoin.y, FlCoin.r, if (FlCoin.edge) 1f else 0f) }
+    val IN = if (from != null) 800f else 0f
+    val P = 1700f; val S0 = 300f + IN; val end = S0 + SMS_ROWS.size * P
     val ms = sceneClock(end + 600f)
+    var origin by remember { mutableStateOf(Offset.Zero) }
     val m = rememberTextMeasurer()
     val head = out(cl(ms / 450f)); val tail = out(cl((ms - end) / 400f))
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -677,7 +706,7 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
             textAlign = TextAlign.Center, modifier = Modifier.graphicsLayer { alpha = head; translationY = (1 - head) * 12.dp.toPx() })
         Spacer(Modifier.height(24.dp))
         val ink = Fl.ink; val soft = Fl.soft; val bub = if (Fl.dark) Color(0xFF141416) else Color(0xFFF7F7F7); val inc = Fl.income; val dark = Fl.dark
-        Canvas(Modifier.fillMaxWidth().height(208.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(208.dp).onGloballyPositioned { origin = it.positionInWindow() }) {
             val w = size.width; val rowH = 64.dp.toPx(); val gap = 72.dp.toPx(); val R = 32.dp.toPx(); val x0 = -24.dp.toPx() - R * .6f
             val y0 = rowH / 2; var drawn = false
             SMS_ROWS.forEachIndexed { i, d ->
@@ -716,8 +745,15 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
                     val p = io(back); for (g in 3 downTo 0) { val pg = max(0f, p - g * .03f)
                         coin(Offset(lerp(w + R + 44.dp.toPx(), x0, pg), y0), R, (1 - pg) * 7f * PI.toFloat(), alpha = if (g == 0) 1f else .12f * (4 - g) / 4) } }
             }
-            // after the last swing the coin flips once more and rolls out to the left
-            if (!drawn) { val e = io(cl((ms - end - 150f) / 650f)); if (e < 1f) coin(Offset(lerp(x0, -24.dp.toPx() - R * 2.4f, e), y0), R, -e * 3f * PI.toFloat(), alpha = out(cl(ms / 400f))) }
+            // between swings, and after the last, the coin rests half past the left edge; the next screen picks it up there
+            if (!drawn) {
+                if (from != null && ms < IN) {
+                    val k = io(cl(ms / IN))
+                    coin(Offset(lerp(from[0] - origin.x, x0, k), lerp(from[1] - origin.y, y0, k)), lerp(from[2], R, k),
+                        if (from[3] > 0f) lerp(PI.toFloat() / 2f * .97f, 0f, k) else 0f)
+                } else coin(Offset(x0, y0), R, 0f, alpha = if (from != null) 1f else out(cl(ms / 400f)))
+                FlCoin.set(origin.x + x0, origin.y + y0, R)
+            }
         }
         Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.fl_sms_trust), color = Fl.soft, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp,
@@ -736,70 +772,287 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
     }
 }
 
-// ---- 5. reminders: a small lock screen; the coin lands on it like a bell and rings once for each nudge ---------------
+// ---- 5. reminders: the same coin rolls to the middle and rings like a bell, once for each nudge -----------------------
 
 @Composable internal fun FlNudge(notifGiven: Boolean, onAllow: () -> Unit, onNext: () -> Unit) {
-    val P = 1100f; val S0 = 900f
     val rows = listOf(
-        Triple(stringResource(R.string.nudge_bill), stringResource(R.string.nudge_bill_sub), stringResource(R.string.nudge_now)),
+        Triple(stringResource(R.string.nudge_bill), stringResource(R.string.nudge_bill_sub), "9:00"),
         Triple(stringResource(R.string.nudge_card), stringResource(R.string.nudge_card_sub), "9:00"),
         Triple(stringResource(R.string.nudge_safe), stringResource(R.string.nudge_safe_sub), "8:30"))
-    val end = S0 + rows.size * P
-    val ms = sceneClock(end + 600f)
-    val m = rememberTextMeasurer()
+    val IN = 900f; val rings = floatArrayOf(1150f, 1850f, 2550f); val end = 3050f
+    val ms = sceneClock(end + 500f)
     val head = out(cl(ms / 450f)); val tail = out(cl((ms - end) / 400f))
-    val now = remember { java.util.Date() }
-    val clock = remember { java.text.SimpleDateFormat("h:mm", java.util.Locale.getDefault()).format(now) }
-    val date = remember { java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(now) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(48.dp))
-        Text(stringResource(R.string.nudge_headline), color = Fl.ink, fontSize = 30.sp, fontWeight = FontWeight.Medium, lineHeight = 33.sp,
-            textAlign = TextAlign.Center, modifier = Modifier.graphicsLayer { alpha = head; translationY = (1 - head) * 12.dp.toPx() })
-        val ink = Fl.ink; val soft = Fl.soft; val card = Fl.card; val dark = Fl.dark
-        Canvas(Modifier.fillMaxWidth().height(380.dp)) {
-            val w = size.width; val py = 56.dp.toPx(); val ph = 318.dp.toPx()
-            val pin = out(cl((ms - 100f) / 450f))
-            translate(top = (1 - pin) * 12.dp.toPx()) {
-                drawRoundRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF1C1C1E), Color(0xFF111113)) else listOf(Color(0xFFF4F1EC), Color(0xFFECE7DF)), py, py + ph),
-                    Offset(0f, py), Size(w, ph), CornerRadius(28.dp.toPx()), alpha = pin)
-                text(m, clock, w / 2, py + 62.dp.toPx(), 52f, ink, FontWeight.Light, alpha = pin, center = true)
-                text(m, date, w / 2, py + 100.dp.toPx(), 13f, soft, alpha = pin, center = true)
-                rows.forEachIndexed { i, (t1, t2, t3) ->
-                    val t = ms - S0 - i * P; if (t < 0) return@forEachIndexed
-                    val a = out(cl(t / 380f)); var down = 0f
-                    for (j in i + 1 until rows.size) down += io(cl((ms - S0 - j * P) / 320f))
-                    val y = py + 124.dp.toPx() + down * 62.dp.toPx() - (1 - a) * 24.dp.toPx()
-                    drawRoundRect(card, Offset(12.dp.toPx(), y), Size(w - 24.dp.toPx(), 54.dp.toPx()), CornerRadius(16.dp.toPx()), alpha = a)
-                    if (!dark) drawRoundRect(Color(0x14281C0A), Offset(12.dp.toPx(), y + 2), Size(w - 24.dp.toPx(), 54.dp.toPx()), CornerRadius(16.dp.toPx()),
-                        alpha = a, style = Stroke(1f))
-                    zeluTile(Offset(36.dp.toPx(), y + 27.dp.toPx()), 28.dp.toPx(), a)
-                    text(m, t1, 60.dp.toPx(), y + 20.dp.toPx(), 14f, ink, FontWeight.SemiBold, alpha = a, maxW = (w - 120.dp.toPx()).toInt())
-                    text(m, t2, 60.dp.toPx(), y + 38.dp.toPx(), 12f, soft, alpha = a)
-                    text(m, t3, w - 26.dp.toPx(), y + 20.dp.toPx(), 11f, soft, right = true, alpha = a)
+    val from = remember { if (FlCoin.x.isNaN()) null else floatArrayOf(FlCoin.x, FlCoin.y, FlCoin.r) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val rowBg = if (Fl.dark) Color(0xFF141416) else Color(0xFFF6F6F6)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(80.dp))
+            Text(stringResource(R.string.nudge_headline), color = Fl.ink, fontSize = 31.sp, fontWeight = FontWeight.Medium, lineHeight = 36.sp,
+                letterSpacing = (-.6).sp, maxLines = 2, textAlign = TextAlign.Center,
+                modifier = Modifier.graphicsLayer { alpha = head; translationY = (1 - head) * 12.dp.toPx() })
+            Spacer(Modifier.height(156.dp))   // the coin rings here
+            rows.forEachIndexed { i, (t1, t2, t3) ->
+                val a = out(cl((ms - rings[i] - 120f) / 300f))
+                androidx.compose.foundation.layout.Row(Modifier.padding(top = if (i > 0) 8.dp else 0.dp).fillMaxWidth().height(64.dp)
+                    .graphicsLayer { alpha = a; translationY = -(1 - a) * 12.dp.toPx() }
+                    .background(rowBg, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Canvas(Modifier.size(36.dp)) { zeluTile(center, size.width) }
+                    Spacer(Modifier.size(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(t1, color = Fl.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(t2, color = Fl.soft, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1)
+                    }
+                    Text(t3, color = Fl.soft, fontSize = 12.sp, modifier = Modifier.align(Alignment.Top).padding(top = 14.dp, start = 8.dp))
                 }
             }
-            // the coin falls in, bounces on the top edge, then swings like a bell at each nudge
-            val r = 22.dp.toPx(); val fall = cl((ms - 350f) / 420f); val land = py - 2
-            var cy = lerp(-60f, land, fall * fall)
-            if (fall >= 1f) { val b = cl((ms - 770f) / 260f); cy = land - sin(b * PI.toFloat()) * 10.dp.toPx() * (1 - b) }
-            var sw = 0f
-            rows.indices.forEach { i -> val t = (ms - S0 - i * P) / 1000f; if (t > 0 && t < 1.2f) sw += sin(t * 22f) * exp(-t * 4.5f) * .45f }
-            if (ms > 350f) rotate(sw * 180f / PI.toFloat(), Offset(w / 2, cy - r)) { coin(Offset(w / 2, cy), r, 0f) }
+            Spacer(Modifier.height(24.dp))
+            Text(stringResource(R.string.setup_nudge_s), color = Fl.soft, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.graphicsLayer { alpha = tail })
+            Spacer(Modifier.weight(1f))
+            FlButton(stringResource(if (notifGiven) R.string.continue_label else R.string.setup_nudge_on), tail) { if (notifGiven) onNext() else onAllow() }
+            Spacer(Modifier.height(4.dp))
+            FlQuiet(stringResource(R.string.not_now), tail) { onNext() }
+            Spacer(Modifier.height(24.dp))
         }
-        Spacer(Modifier.weight(1f))
-        Text(stringResource(R.string.setup_nudge_s), color = Fl.soft, fontSize = 14.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.graphicsLayer { alpha = tail })
-        Spacer(Modifier.height(16.dp))
-        FlButton(stringResource(if (notifGiven) R.string.continue_label else R.string.setup_nudge_on), tail) { if (notifGiven) onNext() else onAllow() }
-        FlQuiet(stringResource(R.string.not_now), tail) { onNext() }
-        Spacer(Modifier.height(16.dp))
+        Canvas(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
+            val R = 40.dp.toPx(); val cx = size.width / 2; val cy = 230.dp.toPx()
+            val k = out(cl(ms / IN))
+            // it rolls out from where the messages screen left it, and stops upright
+            val sx = from?.let { it[0] - origin.x } ?: (size.width + R); val sy = from?.let { it[1] - origin.y } ?: cy
+            val x = lerp(sx, cx, k); val y = lerp(sy, cy, k); val r = lerp(from?.get(2) ?: R, R, k)
+            var sw = 0f
+            rings.forEach { t ->
+                val u = (ms - t) / 600f
+                if (u > 0f && u < 1f) {
+                    sw += sin(u * PI.toFloat() * 3f) * (1 - u) * .32f
+                    val rr = R + 8.dp.toPx() + u * 18.dp.toPx()
+                    listOf(144f, -36f).forEach { st -> drawArc(Color(0xFFC9A253), st, 72f, false, Offset(cx - rr, cy - rr), Size(rr * 2, rr * 2),
+                        alpha = (1 - u) * .5f, style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)) }
+                }
+            }
+            drawOval(Color.Black.copy(alpha = if (Fl.dark) .3f else .1f), Offset(x - r * .8f, y + r + 10.dp.toPx()), Size(r * 1.6f, 8.dp.toPx()))
+            rotate(sw * 180f / PI.toFloat(), Offset(x, y - r)) { rotate(k * 360f, Offset(x, y)) { coin(Offset(x, y), r, 0f) } }
+            if (k >= 1f) FlCoin.set(origin.x + cx, origin.y + cy, R)
+        }
     }
 }
 
-/** The first-launch screens, one after another on a plain page; each fades out as the next rises in. */
+// ---- 6. reading the messages: the coin tips back flat into the progress bar and rolls along it ----------------------
+
+private val GOLD_EDGE = listOf(0f to Color(0xFF3A2406), .16f to Color(0xFF9C6B22), .38f to Color(0xFFF3D48C), .55f to Color(0xFFD2A550),
+    .84f to Color(0xFF9C6B22), 1f to Color(0xFF3A2406))
+private val TIP_GOLD = Color(0xFFC9A253)
+
+/** The coin lying flat in the bar: only the front of its milled rim shows. A fixed highlight; the ridges roll under it. */
+private fun DrawScope.barCoin(px: Float, top: Float, R2: Float, hgt: Float, turn: Float) {
+    val L = px - R2; val Rt = px + R2; val B = top + hgt; val u = density
+    drawOval(Brush.verticalGradient(listOf(Color(0x59000000), Color.Transparent), B - u, B + 2.5f * u), Offset(px - R2 * .85f, B - 2.5f * u), Size(R2 * 1.7f, 5f * u))
+    val shape = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(L, top, Rt, B, CornerRadius(5f * u, hgt / 2))) }
+    clipPath(shape) {
+        drawRect(Brush.horizontalGradient(*GOLD_EDGE.toTypedArray(), startX = L, endX = Rt), Offset(L, top), Size(2 * R2, hgt))
+        for (k in 0 until 64) {
+            val ang = turn + k * 2f * PI.toFloat() / 64f; val c3 = cos(ang); if (c3 <= .05f) continue
+            val xx = px + R2 * sin(ang); val w = (.25f + .75f * c3) * u
+            drawRect(Color(58, 36, 6, ((.2f + .45f * c3) * 255).toInt()), Offset(xx - w / 2, top), Size(w, hgt))
+            drawRect(Color(255, 240, 200, (.25f * c3 * 255).toInt()), Offset(xx + w / 2, top), Size(.4f * c3 * u, hgt))
+        }
+        drawRect(Brush.horizontalGradient(0f to Color(0xBF1E1203), .18f to Color.Transparent, .82f to Color.Transparent, 1f to Color(0xBF1E1203), startX = L, endX = Rt),
+            Offset(L, top), Size(2 * R2, hgt))
+        drawRect(Brush.verticalGradient(0f to Color(0x8CFFF6D6), .22f to Color.Transparent, .72f to Color.Transparent, 1f to Color(0x661E1203), startY = top, endY = B),
+            Offset(L, top), Size(2 * R2, hgt))
+        val hx = L + 2 * R2 * .36f
+        drawRect(Brush.radialGradient(0f to Color(0xBFFFFAE4), .45f to Color(0x40FFF0C8), 1f to Color.Transparent, center = Offset(hx, top + 2 * u), radius = R2 * .55f),
+            Offset(L, top), Size(2 * R2, hgt))
+        for (k in 0 until 64) {
+            val ang = turn + k * 2f * PI.toFloat() / 64f; val c3 = cos(ang); if (c3 <= .05f) continue
+            val xx = px + R2 * sin(ang); val d = abs(xx - hx) / (R2 * .45f); if (d > 1f) continue
+            drawRect(Color(255, 252, 236, (.55f * (1 - d) * c3 * 255).toInt()), Offset(xx + .2f * u, top), Size((.6f + .5f * c3) * u, hgt))
+        }
+    }
+}
+
+private val INR = java.text.NumberFormat.getIntegerInstance(java.util.Locale("en", "IN"))
+
+@Composable internal fun FlScan(done: Int, total: Int, found: Int) {
+    val finished = total > 0 && done >= total
+    val from = remember { if (FlCoin.x.isNaN()) null else floatArrayOf(FlCoin.x, FlCoin.y, FlCoin.r) }
+    val IN = if (from != null) 900f else 0f
+    val ms = sceneClock(IN + 400f)
+    val off = motionOff()
+    val p by androidx.compose.animation.core.animateFloatAsState(if (total > 0) done / total.toFloat() else 0f, tween(300), label = "p")
+    val n by androidx.compose.animation.core.animateFloatAsState(found.toFloat(), tween(300), label = "n")
+    var tip by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(3200); tip = (tip + 1) % 3 } }
+    var root by remember { mutableStateOf(Offset.Zero) }; var bar by remember { mutableStateOf(Offset.Zero) }
+    val ink = Fl.ink; val dark = Fl.dark
+    Box(Modifier.fillMaxSize().onGloballyPositioned { root = it.positionInWindow() }) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(60.dp))
+            Text(stringResource(if (finished) R.string.fl_scan_done else R.string.fl_scan_head), color = ink, fontSize = 26.sp, fontWeight = FontWeight.Medium,
+                lineHeight = 32.sp, letterSpacing = (-.4).sp, textAlign = TextAlign.Center, maxLines = 2)
+            Spacer(Modifier.height(8.dp))
+            Text(INR.format(n.roundToInt()), color = ink, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, lineHeight = 36.sp,
+                style = TextStyle(fontFamily = FlFont, fontFeatureSettings = "tnum"))
+            Text(stringResource(R.string.fl_scan_found), color = Fl.soft, fontSize = 13.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(36.dp))
+            Canvas(Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(20.dp).onGloballyPositioned { bar = it.positionInWindow() }
+                .semantics { progressBarRangeInfo = ProgressBarRangeInfo(p, 0f..1f) }) {
+                val h = size.height; val w = size.width; val rad = CornerRadius(h / 2)
+                val ch = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, rad)) }
+                val R2 = 34.dp.toPx(); val px = R2 + 2.dp.toPx() + (w - 2 * R2 - 4.dp.toPx()) * p
+                clipPath(ch) {
+                    drawRect(if (dark) Color(0xFF151517) else Color(0xFFE4E4E7))
+                    drawRect(if (dark) Color(0xFFF5F5F5) else Color(0xFF111111), Offset.Zero, Size(px, h))
+                    drawRect(Brush.verticalGradient(0f to Color(0x59000000), .35f to Color(0x0D000000), .7f to Color.Transparent, 1f to Color(0x1F000000)))
+                    drawRect(if (dark) Color(0x1AFFFFFF) else Color(0x1A000000), Offset.Zero, Size(w, 1f))
+                    drawRect(if (dark) Color(0xE6000000) else Color(0xB3FFFFFF), Offset(0f, h - 1f), Size(w, 1f))
+                }
+                if (ms >= IN) barCoin(px, (h - 13.dp.toPx()) / 2, R2, 13.dp.toPx(), if (off) 0f else 3f * px / R2)
+            }
+            Spacer(Modifier.height(28.dp))
+            Text(stringResource(R.string.fl_scan_msgs, INR.format(done), INR.format(total)), color = Fl.soft, fontSize = 13.sp,
+                style = TextStyle(fontFamily = FlFont, fontFeatureSettings = "tnum"))
+            Spacer(Modifier.height(28.dp))
+            Box(Modifier.fillMaxWidth().height(316.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x12808080))) {
+                androidx.compose.animation.Crossfade(tip, animationSpec = tween(300), label = "tip") { t -> FlTip(t) }
+            }
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (i in 0..2) Box(Modifier.height(6.dp).size(width = if (i == tip) 18.dp else 6.dp, height = 6.dp).clip(RoundedCornerShape(3.dp))
+                    .background(if (i == tip) ink else if (dark) Color(0xFF1C1C1E) else Color(0xFFEFEFEF)))
+            }
+        }
+        // the coin left on the reminders (or messages) screen tips back flat and slides into the start of the bar
+        if (from != null && ms < IN) Canvas(Modifier.fillMaxSize()) {
+            val k = out(cl(ms / IN)); val R2 = 34.dp.toPx()
+            val tx = bar.x - root.x + R2 + 2.dp.toPx(); val ty = bar.y - root.y + 10.dp.toPx()
+            val c = Offset(lerp(from[0] - root.x, tx, k), lerp(from[1] - root.y, ty, k)); val r = lerp(from[2], R2, k)
+            scale(1f, lerp(1f, .19f, k), c) { coinFace(c, r, lerp(1f, .8f, k), 0f) }
+        }
+    }
+}
+
+/** One of the three tips under the bar, with a small chart that draws itself in. */
+@Composable private fun FlTip(t: Int) {
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(1f, tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    val ink = Fl.ink; val soft = Fl.soft; val dark = Fl.dark; val v = a.value
+    val cardBg = if (dark) Color(0xFF1A1A1C) else Color.White
+    val s3 = if (dark) Color(0xFF6E6E73) else Color(0xFF9A9A9A); val s4 = if (dark) Color(0xFF3A3A3C) else Color(0xFFD4D4D4)
+    val track = if (dark) Color(0xFF1C1C1E) else Color(0xFFEFEFEF)
+    Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(176.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().then(if (dark) Modifier else Modifier.shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color(0x14000000), spotColor = Color(0x14000000)))
+                .clip(RoundedCornerShape(16.dp)).background(cardBg).padding(16.dp)) {
+                when (t) {
+                    0 -> androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(110.dp), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val st = 9.dp.toPx(); val o = Offset(st / 2, st / 2); val sz = Size(size.width - st, size.height - st)
+                                drawArc(track, 0f, 360f, false, o, sz, style = Stroke(st))
+                                drawArc(TIP_GOLD, -90f, 360f * .62f * v, false, o, sz, style = Stroke(st, cap = StrokeCap.Round))
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(stringResource(R.string.fl_tip_safe), color = soft, fontSize = 11.sp, fontWeight = FontWeight.Medium, lineHeight = 14.sp)
+                                Text("₹" + INR.format((1240 * v).roundToInt()), color = ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
+                                    style = TextStyle(fontFamily = FlFont, fontFeatureSettings = "tnum"))
+                            }
+                        }
+                        Spacer(Modifier.size(16.dp))
+                        Column {
+                            Text(stringResource(R.string.fl_tip_left), color = soft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text("₹18,600", color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(14.dp))
+                            Text(stringResource(R.string.fl_tip_payday), color = soft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text("15", color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    1 -> Column {
+                        val today = remember { java.util.Calendar.getInstance() }
+                        val letter = remember { java.text.SimpleDateFormat("EEEEE", java.util.Locale.getDefault()) }
+                        val pulse = remember { Animatable(0f) }
+                        LaunchedEffect(Unit) { while (true) { pulse.animateTo(1f, tween(800)); pulse.animateTo(0f, tween(800)) } }
+                        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            for (i in -1..5) {
+                                val c = (today.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_MONTH, i) }
+                                val due = i == 2; val now = i == 0
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                                    .background(when { due -> TIP_GOLD; now -> track; else -> Color.Transparent })
+                                    .then(if (due) Modifier.border((4 * pulse.value).dp, TIP_GOLD.copy(alpha = .25f), RoundedCornerShape(10.dp)) else Modifier)
+                                    .padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(letter.format(c.time), color = if (due) Color(0xFF5A4310) else soft, fontSize = 11.sp, lineHeight = 14.sp)
+                                    Text(c.get(java.util.Calendar.DAY_OF_MONTH).toString(), color = if (due) Color(0xFF1A1204) else ink, fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x24808080)))
+                        Spacer(Modifier.height(12.dp))
+                        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2F6FDE)), contentAlignment = Alignment.Center) {
+                                Text("A", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Spacer(Modifier.size(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.fl_tip_bill), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                val day = remember { java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault())
+                                    .format((today.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_MONTH, 2) }.time) }
+                                Text(stringResource(R.string.fl_tip_due, day), color = Color(0xFFB45309), fontSize = 13.sp)
+                            }
+                            Text("₹599", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    else -> androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                        val parts = listOf(Triple(R.string.fl_cat_food, 34, ink), Triple(R.string.fl_cat_shopping, 22, TIP_GOLD),
+                            Triple(R.string.fl_cat_bills, 18, s3), Triple(R.string.fl_cat_travel, 14, s4))
+                        Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val st = 12.dp.toPx(); val o = Offset(st / 2, st / 2); val sz = Size(size.width - st, size.height - st)
+                                var start = -90f
+                                parts.forEach { (_, pc, col) -> val sweep = pc * 3.6f; drawArc(col, start, max(0f, sweep * v - 1.5f), false, o, sz, style = Stroke(st)); start += sweep }
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("₹42,800", color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.fl_tip_month), color = soft, fontSize = 9.sp, lineHeight = 12.sp)
+                            }
+                        }
+                        Spacer(Modifier.size(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            parts.forEach { (name, pc, col) ->
+                                androidx.compose.foundation.layout.Row(Modifier.height(26.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(col))
+                                    Spacer(Modifier.size(6.dp))
+                                    Text(stringResource(name), color = ink, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                    Text("$pc%", color = soft, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        val (tt, ts) = when (t) { 0 -> R.string.setup_tip1_title to R.string.setup_tip1_sub; 1 -> R.string.setup_tip2_title to R.string.setup_tip2_sub
+            else -> R.string.setup_tip3_title to R.string.setup_tip3_sub }
+        Text(stringResource(tt), color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(ts), color = soft, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+    }
+}
+
+/** The first-launch screens, one after another on a plain page. */
 @Composable internal fun FirstLaunchFlow(stage: Stage, content: @Composable (Stage) -> Unit) {
-    androidx.compose.animation.Crossfade(stage, Modifier.fillMaxSize().background(Fl.page).systemBarsPadding().imePadding(),
-        animationSpec = tween(350), label = "firstLaunch") { s ->
+    val coinStages = setOf(Stage.MONTH, Stage.PERM, Stage.NOTIF, Stage.SCAN)
+    androidx.compose.animation.AnimatedContent(stage, Modifier.fillMaxSize().background(Fl.page).systemBarsPadding().imePadding(), label = "firstLaunch",
+        transitionSpec = {
+            // the coin carries on from screen to screen, so these cut; the new screen's words fade in around it
+            if (initialState in coinStages && targetState in coinStages && targetState != Stage.MONTH)
+                androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+            else androidx.compose.animation.fadeIn(tween(350)) togetherWith androidx.compose.animation.fadeOut(tween(350))
+        }) { s ->
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = FlFont, letterSpacing = 0.sp)) {
             Box(Modifier.fillMaxSize()) { content(s) }
         }
@@ -814,4 +1067,4 @@ internal val FlFont = androidx.compose.ui.text.font.FontFamily(
     androidx.compose.ui.text.font.Font(R.font.inter_semibold, FontWeight.Bold),
 )
 
-internal val FIRST_LAUNCH = setOf(Stage.NAME, Stage.MONTH, Stage.PERM, Stage.NOTIF)
+internal val FIRST_LAUNCH = setOf(Stage.NAME, Stage.MONTH, Stage.PERM, Stage.NOTIF, Stage.SCAN)

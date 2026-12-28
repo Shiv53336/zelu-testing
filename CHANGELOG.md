@@ -2,6 +2,12 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.92 (internal) — 2026-12-28
+
+- One gold coin carries through first launch: the month crown shrinks into it, it rests beside your messages, rolls out to ring for reminders, then tips into the progress bar.
+- New reminders screen: the coin rings once for each sample reminder.
+- New reading screen: the payment count climbs as the coin rolls along the bar, with tips on safe to spend, bills and where money goes.
+
 ## 1.5.91 (internal) — 2026-12-28
 
 - SMS step: the two links stay on one line, the privacy line breaks after the first sentence, and first-launch text no longer has wide letter spacing.

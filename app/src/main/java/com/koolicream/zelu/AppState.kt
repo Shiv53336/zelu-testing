@@ -130,6 +130,7 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
     // First-run reading: how many messages are read so far, and how many there are. The Setting up screen shows them.
     var scanDone by mutableStateOf(0)
     var scanTotal by mutableStateOf(0)
+    var scanFound by mutableStateOf(0)
     // False while the app is in the background, so a long first read can say it is finished with a notification.
     var inForeground = true
     // True from the end of the first read until Home has finished rising into view.
@@ -560,8 +561,8 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
                     }
                 }
                 val firstRun = stage == Stage.SCAN
-                val onProgress: ((Int, Int) -> Unit)? = if (firstRun) ({ done, total -> scanDone = done; scanTotal = total }) else null
-                if (firstRun) { scanDone = 0; scanTotal = inbox.size }
+                val onProgress: ((Int, Int, Int) -> Unit)? = if (firstRun) ({ done, total, found -> scanDone = done; scanTotal = total; scanFound = found }) else null
+                if (firstRun) { scanDone = 0; scanTotal = inbox.size; scanFound = 0 }
                 added = (if (fresh) Ingest.rebuild(context, inbox, onProgress) else Ingest.ingest(context, inbox, onProgress)).added
                 Storage.setDataVersion(context, Storage.PARSER_VERSION)
                 Storage.setReadStamp(context, System.currentTimeMillis(), inbox.filter { Parser.isFinancialSender(it.address) }.maxOfOrNull { it.date } ?: 0L)
@@ -583,9 +584,10 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
     // opens. If the person left the app while it read, a notification says it is ready.
     private fun finishFirstRun() {
         scanDone = scanTotal
+        scanFound = rows.size
         homeIntro = true
         scope.launch {
-            if (inForeground) delay(700) else if (Notifier.enabled(context)) Notifier.notifyReady(context, rows.size)
+            if (inForeground) delay(1800) else if (Notifier.enabled(context)) Notifier.notifyReady(context, rows.size)
             confirmAccounts()
         }
     }

@@ -20,7 +20,7 @@ object Ingest {
 
     // Parses and classifies raw SMS, then stores the new transactions.
     @Synchronized
-    fun ingest(context: Context, raw: List<RawSms>, onProgress: ((done: Int, total: Int) -> Unit)? = null): Result =
+    fun ingest(context: Context, raw: List<RawSms>, onProgress: ((done: Int, total: Int, found: Int) -> Unit)? = null): Result =
         store(context, read(context, raw, onProgress), replace = false)
 
     /**
@@ -29,7 +29,7 @@ object Ingest {
      * stored list is replaced in one save, so nothing is lost if the phone stops halfway.
      */
     @Synchronized
-    fun rebuild(context: Context, inbox: List<RawSms>, onProgress: ((done: Int, total: Int) -> Unit)? = null): Result {
+    fun rebuild(context: Context, inbox: List<RawSms>, onProgress: ((done: Int, total: Int, found: Int) -> Unit)? = null): Result {
         val stored = Storage.storedRows(context)
         val plan = Rebuild.plan(inbox, stored, Storage.loadMandates(context), Storage.storedReminders(context))
         Storage.migrateCreditIds(context, stored)
@@ -50,7 +50,7 @@ object Ingest {
     /** How many messages are read between two reports of progress: often enough to look alive, rarely enough to cost nothing. */
     private const val PROGRESS_STEP = 100
 
-    private fun read(context: Context, raw: List<RawSms>, onProgress: ((done: Int, total: Int) -> Unit)? = null): Parsed {
+    private fun read(context: Context, raw: List<RawSms>, onProgress: ((done: Int, total: Int, found: Int) -> Unit)? = null): Parsed {
         Storage.loadTrust(context)
         val settings = Storage.loadSettings(context)
         val own = Storage.splitList(settings.ownAccounts)
@@ -64,7 +64,7 @@ object Ingest {
         val limits = p.limits
         val balanceHits = p.balanceHits
         for ((i, msg) in raw.withIndex()) {
-            if (onProgress != null && i % PROGRESS_STEP == 0) onProgress(i, raw.size)
+            if (onProgress != null && i % PROGRESS_STEP == 0) onProgress(i, raw.size, rows.size)
             // 1) Trust the sender first: accept only bank/financial sender IDs
             //    (HDFCBK, ICICIB, SBIINB…). Personal numbers, astrology apps,
             //    lottery and fake-KYC senders are not banks — drop before parsing.
