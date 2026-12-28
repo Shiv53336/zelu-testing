@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.88 (internal) — 2026-12-28
+
+- First launch, SMS step: after its last swing the coin rolls away instead of stopping half off the screen. Lighter rows that show just the bank, a soft green Salary badge, the privacy line right under the rows as one sentence, and "Try sample data" and "Restore a backup" side by side.
+
 ## 1.5.87 (internal) — 2026-12-28
 
 - First launch always shows the name step after the coin lands, filled in if a name is already saved.

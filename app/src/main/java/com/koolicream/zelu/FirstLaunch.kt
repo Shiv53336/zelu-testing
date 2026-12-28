@@ -213,6 +213,11 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
     }
 }
 
+@Composable private fun FlLink(text: String, alpha: Float = 1f, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 44.dp).graphicsLayer { this.alpha = alpha }.clickable(enabled = alpha > .5f) { onClick() }.padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center) { Text(text, color = Fl.soft, fontSize = 15.sp) }
+}
+
 @Composable private fun FlQuiet(text: String, alpha: Float = 1f, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).graphicsLayer { this.alpha = alpha }.clickable(enabled = alpha > .5f) { onClick() },
         contentAlignment = Alignment.Center) { Text(text, color = Fl.soft, fontSize = 15.sp) }
@@ -646,9 +651,9 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
 private class FlRow(val from: String, val raw: String, val name: String, val sub: String, val amt: String, val badge: Color, val letter: String)
 
 private val SMS_ROWS = listOf(
-    FlRow("HDFC Bank", "Rs.450 spent on card at SWIGGY on 27-12", "Swiggy", "Food · HDFC Bank", "−₹450", Color(0xFFFC8019), "S"),
-    FlRow("SBI", "INR 52,000 credited to a/c XX21 by NEFT", "Salary", "Income · SBI", "+₹52,000", Color(0xFF1E9E5A), "S"),
-    FlRow("Paytm", "Rs.212 paid to UBER INDIA via UPI", "Uber", "Travel · UPI", "−₹212", Color(0xFF111111), "U"),
+    FlRow("HDFC Bank", "Rs.450 spent on card at SWIGGY on 27-12", "Swiggy", "HDFC Bank", "−₹450", Color(0xFFFC8019), "S"),
+    FlRow("SBI", "INR 52,000 credited to a/c XX21 by NEFT", "Salary", "SBI", "+₹52,000", Color(0xFF1E9E5A), "S"),
+    FlRow("ICICI Bank", "Rs.212 debited from a/c XX45 to UBER INDIA via UPI", "Uber", "ICICI Bank", "−₹212", Color(0xFF111111), "U"),
 )
 
 private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size: Float, color: Color, weight: FontWeight = FontWeight.Normal,
@@ -665,13 +670,14 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
     val m = rememberTextMeasurer()
     val head = out(cl(ms / 450f)); val tail = out(cl((ms - end) / 400f))
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(48.dp))
-        Text(stringResource(R.string.fl_sms_head), color = Fl.ink, fontSize = 30.sp, fontWeight = FontWeight.Medium, lineHeight = 33.sp,
+        Spacer(Modifier.height(80.dp))
+        Text(stringResource(R.string.fl_sms_head), color = Fl.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium, lineHeight = 37.sp,
+            letterSpacing = (-.5).sp, maxLines = 2,
             textAlign = TextAlign.Center, modifier = Modifier.graphicsLayer { alpha = head; translationY = (1 - head) * 12.dp.toPx() })
-        Spacer(Modifier.height(16.dp))
-        val ink = Fl.ink; val soft = Fl.soft; val bub = Fl.bubble; val inc = Fl.income; val dark = Fl.dark
-        Canvas(Modifier.fillMaxWidth().height(250.dp).padding(0.dp)) {
-            val w = size.width; val rowH = 66.dp.toPx(); val gap = 80.dp.toPx(); val R = 32.dp.toPx(); val x0 = -24.dp.toPx() - R * .6f
+        Spacer(Modifier.height(24.dp))
+        val ink = Fl.ink; val soft = Fl.soft; val bub = if (Fl.dark) Color(0xFF141416) else Color(0xFFF7F7F7); val inc = Fl.income; val dark = Fl.dark
+        Canvas(Modifier.fillMaxWidth().height(208.dp)) {
+            val w = size.width; val rowH = 64.dp.toPx(); val gap = 72.dp.toPx(); val R = 32.dp.toPx(); val x0 = -24.dp.toPx() - R * .6f
             val y0 = rowH / 2; var drawn = false
             SMS_ROWS.forEachIndexed { i, d ->
                 val t = ms - S0 - i * P; if (t < 0) return@forEachIndexed
@@ -689,14 +695,15 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
                         drawRoundRect(Color(0x66E9BE6A), Offset(0f, y), Size(w, rowH), CornerRadius(18.dp.toPx()))
                     }
                 } else {
-                    drawRoundRect(bub, Offset(0f, y), Size(w, rowH), CornerRadius(18.dp.toPx()), alpha = k)
-                    text(m, d.name, 56.dp.toPx(), y + 24.dp.toPx(), 16f, ink, FontWeight.SemiBold, alpha = k)
-                    text(m, d.sub, 56.dp.toPx(), y + 44.dp.toPx(), 13f, soft, alpha = k)
-                    text(m, d.amt, w - 16.dp.toPx(), y + 33.dp.toPx(), 17f, if (d.amt.startsWith("+")) inc else ink, FontWeight.SemiBold, right = true, alpha = k)
+                    drawRoundRect(bub, Offset(0f, y), Size(w, rowH), CornerRadius(16.dp.toPx()), alpha = k)
+                    text(m, d.name, 56.dp.toPx(), y + 23.dp.toPx(), 16f, ink, FontWeight.Medium, alpha = k)
+                    text(m, d.sub, 56.dp.toPx(), y + 43.dp.toPx(), 13f, soft, alpha = k)
+                    text(m, d.amt, w - 16.dp.toPx(), y + 32.dp.toPx(), 16f, if (d.amt.startsWith("+")) inc else ink, FontWeight.SemiBold, right = true, alpha = k)
                     val sc = lerp(.4f, 1f, k); val bc = Offset(28.dp.toPx(), y + rowH / 2)
                     scale(sc, sc, bc) {
-                        drawCircle(if (dark && d.letter == "U") Color(0xFF3A3A3C) else d.badge, 18.dp.toPx(), bc, alpha = k)
-                        text(m, d.letter, bc.x, bc.y, 17f, Color.White, FontWeight.Bold, alpha = k, center = true)
+                        val incRow = d.amt.startsWith("+")
+                        drawCircle(when { incRow -> if (dark) Color(0xFF123322) else Color(0xFFDCF5E5); dark && d.letter == "U" -> Color(0xFF2C2C2E); else -> d.badge }, 18.dp.toPx(), bc, alpha = k)
+                        text(m, d.letter, bc.x, bc.y, 17f, if (incRow) inc else Color.White, FontWeight.Bold, alpha = k, center = true)
                     }
                 }
                 val trail = { p: Float, from: Float, to: Float, spin: Float, n: Int ->
@@ -708,20 +715,21 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
                     val p = io(back); for (g in 3 downTo 0) { val pg = max(0f, p - g * .03f)
                         coin(Offset(lerp(w + R + 44.dp.toPx(), x0, pg), y0), R, (1 - pg) * 7f * PI.toFloat(), alpha = if (g == 0) 1f else .12f * (4 - g) / 4) } }
             }
-            if (!drawn) coin(Offset(x0, y0), R, 0f, alpha = out(cl(ms / 400f)))
+            // after the last swing the coin flips once more and rolls out to the left
+            if (!drawn) { val e = io(cl((ms - end - 150f) / 650f)); if (e < 1f) coin(Offset(lerp(x0, -24.dp.toPx() - R * 2.4f, e), y0), R, -e * 3f * PI.toFloat(), alpha = out(cl(ms / 400f))) }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.fl_sms_trust), color = Fl.soft, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 20.sp,
-            modifier = Modifier.graphicsLayer { alpha = tail })
+            modifier = Modifier.padding(horizontal = 8.dp).graphicsLayer { alpha = tail })
         if (denied) Text(stringResource(R.string.sms_is_needed_to_read), color = ZColor.Warn, fontSize = 13.sp, textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp))
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.weight(1f))
         FlButton(stringResource(when { smsGiven -> R.string.continue_label; denied -> R.string.open_settings; else -> R.string.allow_sms_access }), tail) {
             when { smsGiven -> onNext(); denied -> onSettings(); else -> onAllow() }
         }
-        if (!smsGiven) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            FlQuiet(stringResource(R.string.try_sample_data), tail) { onDemo() }
-            FlQuiet(stringResource(R.string.restore_from_backup), tail) { onRestore() }
+        if (!smsGiven) androidx.compose.foundation.layout.Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlLink(stringResource(R.string.fl_try_sample), tail) { onDemo() }
+            FlLink(stringResource(R.string.fl_restore), tail) { onRestore() }
         }
         Spacer(Modifier.height(16.dp))
     }

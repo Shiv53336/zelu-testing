@@ -1256,5 +1256,7 @@
     <string name="fl_resets_day">Your budget resets on the %1$s and runs to the %2$s.</string>
     <string name="fl_resets_wd">Your budget resets %1$s, then %2$s. Weekends move it.</string>
     <string name="fl_sms_head">Your spending,\nwritten down for you</string>
-    <string name="fl_sms_trust">Reads bank SMS only. Skips chats and OTPs.\nNothing leaves this phone.</string>
+    <string name="fl_sms_trust">Zelu reads only bank SMS, never chats or OTPs, and nothing leaves this phone.</string>
+    <string name="fl_try_sample">Try sample data</string>
+    <string name="fl_restore">Restore a backup</string>
 </resources>
