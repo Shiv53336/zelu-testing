@@ -103,7 +103,7 @@ import kotlinx.coroutines.launch
     if (fresh || stage in FIRST_LAUNCH) {
         FirstLaunchFlow(stage) { s ->
             when (s) {
-                Stage.SPLASH -> FlIntro { }
+                Stage.SPLASH -> FlIntro(onNext)
                 Stage.NAME -> FlName(onNext)
                 Stage.MONTH -> FlMonth(onNext)
                 Stage.PERM -> FlSms(denied, smsGiven, { onAllow(true, false) }, onSettings, onNext, onDemo, onRestore)

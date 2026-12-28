@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -192,18 +193,35 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
 // ---- 1. launch: mark draws in, turns into the coin, is tossed and lands back as the icon ---------------------------
 
 @Composable internal fun FlIntro(onDone: () -> Unit) {
-    val ms = sceneClock(4500f)
-    LaunchedEffect(ms >= 4500f) { if (ms >= 4500f) onDone() }
+    // Timeline (ms): mark draws in 0-1900, turns into the coin 1900-2350, one real toss 2350-FLY_END, spring landing,
+    // then it flips back into the icon. A tap anywhere runs the rest at four times the speed, from where it is.
+    val FLIP = 1900f; val TOSS = 2350f; val FLY = 1500f; val LAND = TOSS + FLY; val SETTLE = 420f; val TURN = 300f
+    val total = LAND + SETTLE + TURN
+    val off = motionOff()
+    val clock = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(Unit) {
+        if (off) clock.snapTo(total) else clock.animateTo(total, tween(total.toInt(), easing = LinearEasing))
+        onDone()
+    }
+    val ms = clock.value
+    LaunchedEffect(ms >= LAND) { if (ms >= LAND && !off) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val gold = if (Fl.dark) Color(0xFFF2C27A) else Color(0xFFC98E3F)
     val measurer = rememberTextMeasurer()
-    Canvas(Modifier.fillMaxSize().background(Fl.page)) {
-        fun part(s: Float, l: Float) = androidx.compose.animation.core.FastOutSlowInEasing.transform(cl((ms - s) / l))
+    Canvas(Modifier.fillMaxSize().background(Fl.page).pointerInput(Unit) {
+        detectTapGestures {
+            val left = total - clock.value
+            if (left > 0f) scope.launch { clock.animateTo(total, tween((left / 4f).toInt(), easing = LinearEasing)) }
+        }
+    }) {
+        fun part(st: Float, l: Float) = androidx.compose.animation.core.FastOutSlowInEasing.transform(cl((ms - st) / l))
         val mid = Offset(size.width / 2, size.height / 2 - 30.dp.toPx())
         val mark = 92.dp.toPx(); val k = mark / 72f
         val home = Offset(size.width / 2, 108.dp.toPx())                // where the name screen's icon sits (Skip row 44, gap 32, half the icon 32)
-        val tileIn = part(820f, 460f)
-        val flip1 = io(cl((ms - 1900f) / 450f))                          // tile turns over into the coin
-        if (ms < 1900f) {
+        val small = 32.dp.toPx()
+        if (ms < FLIP) {
+            val tileIn = part(820f, 460f)
             if (tileIn > 0f) drawRoundRect(Brush.verticalGradient(listOf(Color(ZeluMark.TOP), Color(ZeluMark.BOTTOM)), mid.y - mark / 2, mid.y + mark / 2),
                 Offset(mid.x - mark / 2, mid.y - mark / 2), Size(mark, mark), CornerRadius(mark * .24f), alpha = tileIn)
             val from = listOf(Offset(-1.1f, .55f), Offset(1.15f, -.45f), Offset(.95f, 1f))
@@ -212,22 +230,30 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
                 drawPath(markPath(k, mid.x, mid.y, p, from[i].x * mark * (1 - a), from[i].y * mark * (1 - a)), Color(col),
                     alpha = min(1f, a * 2.2f), style = Stroke(ZeluMark.STROKE * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
-        } else if (ms < 2450f) {
-            val a = flip1 * PI.toFloat(); val s = max(.03f, abs(cos(a)))
-            if (a < PI / 2) scale(1f, s, mid) { zeluTile(mid, mark) } else coin(mid, mark / 2, a, upright = false)
-        } else if (ms < 3500f) {
-            // tossed up and out of sight, flipping fast
-            val up = cl((ms - 2450f) / 700f); val y = lerp(mid.y, -mark, up * up)
-            coin(Offset(mid.x, y), mark / 2, PI.toFloat() + up * 8f * PI.toFloat(), upright = false)
+        } else if (ms < TOSS) {
+            val a = io(cl((ms - FLIP) / (TOSS - FLIP))) * PI.toFloat(); val sy = max(.03f, abs(cos(a)))
+            if (a < PI / 2) scale(1f, sy, mid) { zeluTile(mid, mark) } else coin(mid, mark / 2, a, upright = false)
+        } else if (ms < LAND) {
+            // One throw under gravity: up past the top of the screen, slowing, then down onto the icon's spot.
+            // Rise h above the start, fall d from the top; g is chosen so the whole flight takes FLY ms.
+            val h = mid.y + mark * 1.2f; val d = h + (home.y - mid.y)
+            val tUp = FLY * kotlin.math.sqrt(h) / (kotlin.math.sqrt(h) + kotlin.math.sqrt(d))
+            val g = 2f * h / (tUp * tUp); val v0 = g * tUp
+            val t = ms - TOSS; val y = mid.y - (v0 * t - g * t * t / 2f)
+            val u = t / FLY
+            val r = lerp(mark / 2, small, cl((t - tUp) / (FLY - tUp)))
+            val spin = PI.toFloat() + 8f * PI.toFloat() * (1f - (1f - u) * (1f - u))      // fast off the hand, slower as it falls
+            coin(Offset(mid.x, y), r, spin, upright = false)
         } else {
-            // falls back to where the name screen's icon sits, lands, and turns back into the icon
-            val down = cl((ms - 3500f) / 550f); val land = io(cl((ms - 4050f) / 400f))
-            val y = lerp(-mark, home.y, out(down)); val r = lerp(mark / 2, 32.dp.toPx(), out(down))
-            val a = PI.toFloat() + out(down) * 8f * PI.toFloat() + land * PI.toFloat()
-            val s = max(.03f, abs(cos(a)))
-            if (land > .5f) scale(1f, s, Offset(home.x, y)) { zeluTile(Offset(home.x, y), r * 2) } else coin(Offset(home.x, y), r, a, upright = false)
+            // Lands on a spring (a small bounce), then turns back into the icon.
+            val t = (ms - LAND) / 1000f; val w = 22f; val z = .8f
+            val bounce = if (ms < LAND + SETTLE) -small * .35f * exp(-z * w * t) * sin(w * kotlin.math.sqrt(1 - z * z) * t) else 0f
+            val c = Offset(home.x, home.y + bounce)
+            val turn = io(cl((ms - LAND - SETTLE) / TURN))
+            val a = PI.toFloat() + turn * PI.toFloat(); val sy = max(.03f, abs(cos(a)))
+            if (turn > .5f) scale(1f, sy, c) { zeluTile(c, small * 2) } else coin(c, small, a, upright = false)
         }
-        val n = part(1150f, 460f) * (1f - cl((ms - 1850f) / 200f))
+        val n = part(1150f, 460f) * (1f - cl((ms - FLIP + 50f) / 200f))
         if (n > 0f) {
             val ze = measurer.measure("Ze", TextStyle(fontSize = 40.sp, fontWeight = FontWeight.SemiBold, color = Fl.ink))
             val lu = measurer.measure("lu", TextStyle(fontSize = 40.sp, fontWeight = FontWeight.SemiBold, color = gold))

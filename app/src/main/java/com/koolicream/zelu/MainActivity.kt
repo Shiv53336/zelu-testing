@@ -319,8 +319,9 @@ fun ZeluApp() {
             // The animated start screen plays once, on a fresh install. After that Zelu opens straight to your money; the
             // phone's own launch screen covers the load.
             if (!hasPerm() && rows.isEmpty()) {
+                // The launch coin moves on by itself once it has landed (or when tapped): see FlIntro.
                 stage = Stage.SPLASH
-                delay(4600)                                  // the launch mark turns into the coin, is tossed and lands back
+                return@LaunchedEffect
             }
             if (hasPerm()) { stage = Stage.APP; rescan() } else if (rows.isNotEmpty()) { stage = Stage.APP; smsOk = false }
             else { stage = if (Profile.needsAsk(context)) Stage.NAME else Stage.MONTH }
@@ -385,7 +386,7 @@ fun ZeluApp() {
                     onRestore = { restoreLauncher?.launch(arrayOf("*/*")) },
                     onDemo = { Demo.set(context, true) },
                     onNext = { stage = when (stage) {
-                        Stage.SPLASH, Stage.WELCOME, Stage.PRIVACY -> Stage.NAME
+                        Stage.SPLASH, Stage.WELCOME, Stage.PRIVACY -> if (Profile.needsAsk(context)) Stage.NAME else Stage.MONTH
                         Stage.NAME -> Stage.MONTH
                         Stage.MONTH -> Stage.PERM
                         Stage.PERM -> if (onbSms && !Notifier.enabled(context)) Stage.NOTIF else Stage.SCAN
