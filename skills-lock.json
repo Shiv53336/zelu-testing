@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "animate-3d-construction": {
+      "commit": "e822e1e038c94172ed35ecf986c81249795bb7a8",
+      "computedHash": "6349ebcfb8eb1c4e37e1c38e798dfbf43ba76e1b859523408c6929dcb8b19ba3",
+      "skillPath": "agent-skills/game-development/animate-3d-construction/SKILL.md",
+      "source": "MengTo/Skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
