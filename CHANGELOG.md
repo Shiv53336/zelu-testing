@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.87 (internal) — 2026-12-28
+
+- First launch always shows the name step after the coin lands, filled in if a name is already saved.
+
 ## 1.5.86 (internal) — 2026-12-28
 
 - First launch, month step: headline and crown sit lower with more room between them; soft brown shadow under the crown; TalkBack reads the day and changes it with a swipe.
