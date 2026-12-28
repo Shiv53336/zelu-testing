@@ -729,7 +729,7 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
             when { smsGiven -> onNext(); denied -> onSettings(); else -> onAllow() }
         }
         if (!smsGiven) androidx.compose.foundation.layout.Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            FlLink(stringResource(R.string.fl_try_sample), tail) { onDemo() }
+            FlLink(stringResource(R.string.fl_add_myself), tail) { onNext() }
             FlLink(stringResource(R.string.fl_restore), tail) { onRestore() }
         }
         Spacer(Modifier.height(16.dp))

@@ -1257,6 +1257,6 @@
     <string name="fl_sms_head">Your spending,\nwritten down for you</string>
     <string name="fl_sms_trust">Only your bank SMS are read.
 Nothing leaves this phone.</string>
-    <string name="fl_try_sample">Try sample data</string>
+    <string name="fl_add_myself">I\'ll add them myself</string>
     <string name="fl_restore">Restore a backup</string>
 </resources>

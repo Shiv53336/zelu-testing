@@ -2,6 +2,12 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.90 (internal) — 2026-12-28
+
+- First launch uses the Inter font.
+- Name step: the line under the name is gone, and the keyboard opens once the screen has settled.
+- SMS step: shorter privacy line on two lines; "Try sample data" is replaced by "I'll add them myself", which moves on without SMS access.
+
 ## 1.5.89 (internal) — 2026-12-28
 
 - First launch, month step: always opens on a date (the working day is one tap away), and the working-day coin fades into the page at its top and bottom instead of being cut off.
