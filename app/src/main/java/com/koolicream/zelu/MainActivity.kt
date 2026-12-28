@@ -361,7 +361,11 @@ fun ZeluApp() {
             stage = if (stage == Stage.MONTH) Stage.NAME else Stage.MONTH
         }
         // The first read starts when Setting up opens, and starts again if Android closed the app while it ran.
-        LaunchedEffect(stage) { if (stage == Stage.SCAN && !loading && hasPerm()) rescan() }
+        LaunchedEffect(stage) {
+            // Without messages access there is nothing to read, so skip the reading screen and open the app.
+            if (stage == Stage.SCAN && !hasPerm()) stage = Stage.APP
+            else if (stage == Stage.SCAN && !loading) rescan()
+        }
         // Working out the accounts reads every payment, so it is done off the main thread.
         val accountBook by androidx.compose.runtime.produceState<List<AccountBook.Acct>?>(null, rows, balances, limits, registry) {
             value = withContext(Dispatchers.IO) { Storage.accountBook(context) }

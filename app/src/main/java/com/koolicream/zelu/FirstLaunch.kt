@@ -912,7 +912,7 @@ private val INR = java.text.NumberFormat.getIntegerInstance(java.util.Locale("en
                 if (ms >= IN) barCoin(px, (h - 13.dp.toPx()) / 2, R2, 13.dp.toPx(), if (off) 0f else 3f * px / R2)
             }
             Spacer(Modifier.height(28.dp))
-            Text(stringResource(R.string.fl_scan_msgs, INR.format(done), INR.format(total)), color = Fl.soft, fontSize = 13.sp,
+            Text(if (total == 0) stringResource(R.string.fl_scan_opening) else stringResource(R.string.fl_scan_msgs, INR.format(done), INR.format(total)), color = Fl.soft, fontSize = 13.sp,
                 style = TextStyle(fontFamily = FlFont, fontFeatureSettings = "tnum"))
             Spacer(Modifier.height(28.dp))
             Box(Modifier.fillMaxWidth().height(316.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x12808080))) {
@@ -1006,8 +1006,8 @@ private val INR = java.text.NumberFormat.getIntegerInstance(java.util.Locale("en
                         }
                     }
                     else -> androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                        val parts = listOf(Triple(R.string.fl_cat_food, 34, ink), Triple(R.string.fl_cat_shopping, 22, TIP_GOLD),
-                            Triple(R.string.fl_cat_bills, 18, s3), Triple(R.string.fl_cat_travel, 14, s4))
+                        val parts = listOf(Triple(R.string.fl_cat_food, 34, ink), Triple(R.string.fl_cat_shopping, 26, TIP_GOLD),
+                            Triple(R.string.fl_cat_bills, 22, s3), Triple(R.string.fl_cat_travel, 18, s4))
                         Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
                             Canvas(Modifier.fillMaxSize()) {
                                 val st = 12.dp.toPx(); val o = Offset(st / 2, st / 2); val sz = Size(size.width - st, size.height - st)

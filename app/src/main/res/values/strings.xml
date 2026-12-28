@@ -1257,6 +1257,7 @@
     <string name="fl_scan_head">Reading your\nbank SMS</string>
     <string name="fl_scan_done">All done</string>
     <string name="fl_scan_found">payments found</string>
+    <string name="fl_scan_opening">Opening your messages…</string>
     <string name="fl_scan_msgs">%1$s of %2$s messages</string>
     <string name="fl_tip_safe">Safe today</string>
     <string name="fl_tip_left">Left this month</string>

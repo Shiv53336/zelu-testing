@@ -560,9 +560,9 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
                         sp.edit().putLong("older_from", from).apply(); olderSkippedFrom = from
                     }
                 }
-                val firstRun = stage == Stage.SCAN
-                val onProgress: ((Int, Int, Int) -> Unit)? = if (firstRun) ({ done, total, found -> scanDone = done; scanTotal = total; scanFound = found }) else null
-                if (firstRun) { scanDone = 0; scanTotal = inbox.size; scanFound = 0 }
+                // Progress feeds the first-launch reading screen, also when that screen opens while a read is already running.
+                val onProgress: (Int, Int, Int) -> Unit = { done, total, found -> if (stage == Stage.SCAN) { scanDone = done; scanTotal = total; scanFound = found } }
+                if (stage == Stage.SCAN) { scanDone = 0; scanTotal = inbox.size; scanFound = 0 }
                 added = (if (fresh) Ingest.rebuild(context, inbox, onProgress) else Ingest.ingest(context, inbox, onProgress)).added
                 Storage.setDataVersion(context, Storage.PARSER_VERSION)
                 Storage.setReadStamp(context, System.currentTimeMillis(), inbox.filter { Parser.isFinancialSender(it.address) }.maxOfOrNull { it.date } ?: 0L)
