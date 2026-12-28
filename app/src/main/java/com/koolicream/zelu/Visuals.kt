@@ -218,7 +218,7 @@ fun paletteIndex(sp: android.content.SharedPreferences): Int {
     // Themes that are gone move to the closest one left. A new install (nothing saved yet) and anything unknown open on
     // Aurora; people who already picked a colour keep it.
     val old = if (sp.contains("palette")) OLD_PALETTES.getOrNull(sp.getInt("palette", 0)) else null
-    val saved = sp.getString("colours", null) ?: old ?: "Ink + Amber"
+    val saved = sp.getString("colours", null) ?: old ?: "Aurora"
     val name = REMOVED_PALETTES[saved] ?: saved
     val i = PALETTES.indexOfFirst { it.name == name }
     return if (i >= 0) i else PALETTES.indexOfFirst { it.name == "Aurora" }.coerceAtLeast(0)

@@ -497,7 +497,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
             ) {
                 val advActiveTop = type != "all" || cat != "All" || query.isNotBlank() || account != "All" || excludeEmi
                 var calcOpen by remember { mutableStateOf(false) }
-                if (view != Tab.LEDGER) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { BrandBar(Profile.name(screen)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -525,7 +525,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                         Text(stringResource(R.string.review), color = ZColor.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp))
                     }
                 }
-                if (!smsOk && view != Tab.LEDGER) {
+                if (!smsOk) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).zCard(zRound(20.dp)).border(1.dp, ZColor.Warn, zRound(20.dp))
                         .clickable {
                             try {
@@ -551,7 +551,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 val advActive = type != "all" || cat != "All" || query.isNotBlank()
                 val summary = rangeLabel
                 // Dues always shows the next 30 days, so the month picker would only confuse there.
-                if (view != Tab.DUES && view != Tab.LEDGER) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                if (view != Tab.DUES) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (period == "month") NavButton("‹", "Previous month") { month = Dates.shiftMonth(month, -1); daySel = 0 }
                     Row(
@@ -758,7 +758,19 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                         .clickable { dismissOlder() }.padding(10.dp))
                 }
                 when (pageView) {
-                    Tab.LEDGER -> HomeV2(s, v)
+                    Tab.LEDGER -> LedgerView(rows, shown, f, accounts, month, account, daySel,
+                        { daySel = if (daySel == it) 0 else it },
+                        { detailRow = it }, { title, r -> drill = title to r }, excludeEmi,
+                        repaid, { lendPerson = it }, { borrowPerson = it }, fixed, { budgetsOpen = true }, balances, limits, reminders, { open(Page.Card(it)) }, { excludeEmi = !excludeEmi }, { budgetDlg = true }, { view = Tab.DUES }, reminderState, attention, budgets = budgets, onMarkReminder = s::markReminder, onOpenLoans = { open(Page.Loans) },
+                        onChangeType = { a -> acctFocus = a; stage = Stage.ACCOUNTS },
+                        onDeclineAccount = { a -> declineAcct(a, AccountBook.guessType(a)) },
+                        onSetBudget = { amt, noEmi ->
+                            scope.launch { withContext(Dispatchers.IO) { Storage.saveMonthlyBudget(context, amt) }; monthlyBudget = amt }
+                            if (noEmi) excludeEmi = true
+                        },
+                        onOpenSpend = { view = Tab.SPEND }, monthlyBudget = monthlyBudget, onAdd = { addNew = true },
+                        onOpenPeople = { duesTab = 2; view = Tab.DUES },
+                        onOpenAccount = { open(Page.Account(it)) })
                     Tab.SPEND -> {
                         // Last month, compared fairly: only up to today's date while this month is running, and without EMI
                         // when this month's view leaves it out. (Comparing part of this month with all of last month showed
