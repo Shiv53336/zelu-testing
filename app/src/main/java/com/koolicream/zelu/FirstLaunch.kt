@@ -188,7 +188,7 @@ private fun DrawScope.coinFace(c: Offset, r: Float, light: Float, turn: Float) {
 /** The coin turning about its upright axis (spinV) or its flat axis (flip), with its milled edge showing as it turns. */
 /** Pre-rendered 3D frames, loaded once by FirstLaunchFlow: coin_spin (72 frames of a turn about the upright axis, 9 x 8 tiles
  *  of 220 px, frame 0 face-on) and coin_rim (16 frames of the coin lying flat, turning by one ridge, 204 x 59 each). */
-internal object CoinArt { var spin: androidx.compose.ui.graphics.ImageBitmap? = null; var rim: androidx.compose.ui.graphics.ImageBitmap? = null }
+internal object CoinArt { var flip: androidx.compose.ui.graphics.ImageBitmap? = null; var spin: androidx.compose.ui.graphics.ImageBitmap? = null; var rim: androidx.compose.ui.graphics.ImageBitmap? = null }
 
 private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean = true, alpha: Float = 1f) {
     val sp = CoinArt.spin
@@ -960,7 +960,7 @@ private val INR = java.text.NumberFormat.getIntegerInstance(java.util.Locale("en
             val k = out(cl(ms / IN)); val R2 = 34.dp.toPx()
             val tx = bar.x - root.x + R2 + 2.dp.toPx(); val ty = bar.y - root.y + 10.dp.toPx()
             val c = Offset(lerp(from[0] - root.x, tx, k), lerp(from[1] - root.y, ty, k)); val r = lerp(from[2], R2, k)
-            scale(1f, lerp(1f, .19f, k), c) { coinFace(c, r, lerp(1f, .8f, k), 0f) }
+            CoinArt.flip?.let { coin3d(it, c, r, PI.toFloat() - k * 1.32f) } ?: scale(1f, lerp(1f, .19f, k), c) { coinFace(c, r, lerp(1f, .8f, k), 0f) }
         }
     }
 }
@@ -1076,6 +1076,7 @@ private val INR = java.text.NumberFormat.getIntegerInstance(java.util.Locale("en
 
 /** The first-launch screens, one after another on a plain page. */
 @Composable internal fun FirstLaunchFlow(stage: Stage, content: @Composable (Stage) -> Unit) {
+    CoinArt.flip = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.coin_atlas)
     CoinArt.spin = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.coin_spin)
     CoinArt.rim = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.coin_rim)
     val coinStages = setOf(Stage.MONTH, Stage.PERM, Stage.NOTIF, Stage.SCAN)
