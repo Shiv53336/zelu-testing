@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -205,6 +206,16 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
     drawContext.canvas.restore()
 }
 
+/** The splash coin, pre-rendered in 3D: 48 frames of one full flip about its flat axis, 8 x 6 tiles of 200 px
+ *  (res/drawable-nodpi/coin_atlas.webp). The coin is 120/260 of a tile's width. angle uses coin()'s convention: PI is face-on. */
+private fun DrawScope.coin3d(img: androidx.compose.ui.graphics.ImageBitmap, c: Offset, r: Float, angle: Float) {
+    val n = 48; val i = ((Math.round((angle - PI.toFloat()) / (2f * PI.toFloat()) * n) % n) + n) % n
+    val s = (r * 260f / 120f).toInt()
+    drawImage(img, androidx.compose.ui.unit.IntOffset((i % 8) * 200, (i / 8) * 200), androidx.compose.ui.unit.IntSize(200, 200),
+        androidx.compose.ui.unit.IntOffset((c.x - s / 2f).toInt(), (c.y - s / 2f).toInt()), androidx.compose.ui.unit.IntSize(s, s),
+        filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+}
+
 @Composable private fun FlButton(text: String, alpha: Float = 1f, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(52.dp).graphicsLayer { this.alpha = alpha }.clip(RoundedCornerShape(26.dp))
         .background(Fl.ink).clickable(enabled = alpha > .5f) { onClick() }, contentAlignment = Alignment.Center) {
@@ -250,6 +261,7 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
     LaunchedEffect(ms >= LAND) { if (ms >= LAND && !off) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val gold = if (Fl.dark) Color(0xFFF2C27A) else Color(0xFFC98E3F)
     val measurer = rememberTextMeasurer()
+    val coinImg = androidx.compose.ui.graphics.ImageBitmap.imageResource(R.drawable.coin_atlas)
     Canvas(Modifier.fillMaxSize().background(Fl.page).pointerInput(Unit) {
         detectTapGestures {
             val left = total - clock.value
@@ -273,7 +285,7 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
             }
         } else if (ms < TOSS) {
             val a = io(cl((ms - FLIP) / (TOSS - FLIP))) * PI.toFloat(); val sy = max(.03f, abs(cos(a)))
-            if (a < PI / 2) scale(1f, sy, mid) { zeluTile(mid, mark) } else coin(mid, mark / 2, a, upright = false)
+            if (a < PI / 2) scale(1f, sy, mid) { zeluTile(mid, mark) } else coin3d(coinImg, mid, mark / 2, a)
         } else if (ms < LAND) {
             // One throw under gravity: up past the top of the screen, slowing, then down onto the icon's spot.
             // Rise h above the start, fall d from the top; g is chosen so the whole flight takes FLY ms.
@@ -284,7 +296,7 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
             val u = t / FLY
             val r = lerp(mark / 2, small, cl((t - tUp) / (FLY - tUp)))
             val spin = PI.toFloat() + 8f * PI.toFloat() * (1f - (1f - u) * (1f - u))      // fast off the hand, slower as it falls
-            coin(Offset(mid.x, y), r, spin, upright = false)
+            coin3d(coinImg, Offset(mid.x, y), r, spin)
         } else {
             // Lands on a spring (a small bounce), then turns back into the icon.
             val t = (ms - LAND) / 1000f; val w = 22f; val z = .8f
@@ -292,7 +304,7 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
             val c = Offset(home.x, home.y + bounce)
             val turn = io(cl((ms - LAND - SETTLE) / TURN))
             val a = PI.toFloat() + turn * PI.toFloat(); val sy = max(.03f, abs(cos(a)))
-            if (turn > .5f) scale(1f, sy, c) { zeluTile(c, small * 2) } else coin(c, small, a, upright = false)
+            if (turn > .5f) scale(1f, sy, c) { zeluTile(c, small * 2) } else coin3d(coinImg, c, small, a)
         }
         val n = part(1150f, 460f) * (1f - cl((ms - FLIP + 50f) / 200f))
         if (n > 0f) {
