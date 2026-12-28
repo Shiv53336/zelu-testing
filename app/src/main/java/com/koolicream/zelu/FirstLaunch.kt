@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -324,9 +325,10 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
     var sat by remember { mutableStateOf(start.sat) }
     val day = remember { Animatable(if (start.payday && start.fixed) start.day.toFloat() else 1f) }
     val wdi = remember { Animatable(if (start.payday && !start.fixed) WD.indexOf(start.fromEnd to start.n).coerceAtLeast(0).toFloat() else 2f) }
-    val enter = sceneClock(1300f)
-    val swap = remember { Animatable(if (wd) 1f else 0f) }
-    LaunchedEffect(wd) { swap.animateTo(if (wd) 1f else 0f, tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    val enter = sceneClock(2400f)
+    val morph = remember { Animatable(if (wd) 1f else 0f) }
+    val off = motionOff()
+    LaunchedEffect(wd) { if (off) morph.snapTo(if (wd) 1f else 0f) else morph.animateTo(if (wd) 1f else 0f, tween(1600, easing = LinearEasing)) }
     val d = day.value.roundToInt().coerceIn(1, 31)
     val w = wdi.value.roundToInt().coerceIn(0, 5)
     fun rule() = if (wd) MonthCycle.Rule(payday = true, fixed = false, fromEnd = WD[w].first, n = WD[w].second, sat = sat)
@@ -334,29 +336,27 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
     val note = remember(wd, d, w, sat) {
         if (wd) {
             val now = java.util.Calendar.getInstance(); val y = now.get(java.util.Calendar.YEAR); val m = now.get(java.util.Calendar.MONTH)
-            val today = Dates.today()
             var a = MonthCycle.payday(rule(), y, m); var nm = m
-            if (a < today) { nm = m + 1; a = MonthCycle.payday(rule(), y, nm) }
-            val b = MonthCycle.payday(rule(), y, nm + 1)
-            context.getString(R.string.fl_resets_wd, flPretty(a), flPretty(b))
+            if (a < Dates.today()) { nm = m + 1; a = MonthCycle.payday(rule(), y, nm) }
+            context.getString(R.string.fl_resets_wd, flPretty(a), flPretty(MonthCycle.payday(rule(), y, nm + 1)))
         } else if (d == 1) context.getString(R.string.fl_resets_first)
         else context.getString(R.string.fl_resets_day, MonthCycle.ord(d), MonthCycle.ord(d - 1))
     }
-    val textIn = out(cl((enter - 800f) / 400f))
+    // the words follow the wheel in: they rise once the crown has grown, and fade while it changes shape
+    val mv = morph.value; val changing = if (mv > 0f && mv < 1f) 1f - cl(minOf(mv, 1f - mv) * 8f) else 1f
+    val textIn = out(cl((enter - 1900f) / 400f)) * changing
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.CenterEnd) { FlSkip { onNext() } }
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(if (wd) R.string.fl_month_wd else R.string.fl_month_day), color = Fl.ink, fontSize = 34.sp,
-            fontWeight = FontWeight.Medium, lineHeight = 38.sp, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer { alpha = textIn; translationY = (1 - textIn) * 10.dp.toPx() })
-        Box(Modifier.fillMaxWidth().height(if (wd) 260.dp else 170.dp)) {
-            if (swap.value < 1f) Crown(day, enter, 1f - swap.value)
-            if (swap.value > 0f) EdgeCoin(wdi, swap.value)
-        }
-        if (wd) Text(stringResource(R.string.fl_working_day), color = Fl.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
-        Text(note, color = Fl.soft, fontSize = 14.sp, textAlign = TextAlign.Center,
-            lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer { alpha = textIn })
+        Text(stringResource(if (wd) R.string.fl_month_wd else R.string.fl_month_day), color = Fl.ink, fontSize = 34.sp,
+            fontWeight = FontWeight.Medium, lineHeight = 37.sp, letterSpacing = (-.5).sp, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer { alpha = textIn; translationY = (1 - textIn) * 10.dp.toPx() })
+        Box(Modifier.fillMaxWidth().height(if (wd) 260.dp else 236.dp)) { MonthWheel(day, wdi, mv, wd, enter) }
+        if (wd) Text(stringResource(R.string.fl_working_day), color = Fl.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium,
+            letterSpacing = (-.5).sp, modifier = Modifier.graphicsLayer { alpha = textIn })
+        Spacer(Modifier.height(8.dp))
+        Text(note, color = Fl.soft, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 20.sp,
+            modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer { alpha = textIn })
         Spacer(Modifier.height(8.dp))
         FlQuiet(stringResource(if (wd) R.string.fl_date_instead else R.string.fl_wd_instead), textIn) { wd = !wd }
         if (wd) FlQuiet(stringResource(if (sat) R.string.fl_sat_on else R.string.fl_sat_off), textIn) { sat = !sat }
@@ -374,104 +374,191 @@ private suspend fun settle(f: Animatable<Float, androidx.compose.animation.core.
 
 private fun rubber(v: Float, lo: Float, hi: Float) = when { v < lo -> lo - (lo - v) * .45f; v > hi -> hi + (v - hi) * .45f; else -> v }
 
-@Composable private fun Crown(day: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, enter: Float, alpha: Float) {
-    val measurer = rememberTextMeasurer()
-    val haptic = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    var last by remember { mutableIntStateOf(day.value.roundToInt()) }
-    val step = 13f * PI.toFloat() / 180f
-    var raw by remember { mutableStateOf(day.value) }
-    Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.pointerInput(Unit) {
-        val vt = VelocityTracker(); val stepPx = size.width * .78f * step
-        detectHorizontalDragGestures(onDragStart = { raw = day.value; vt.resetTracking() },
-            onDragEnd = { val v = -vt.calculateVelocity().x / stepPx; scope.launch { settle(day, v, 1f, 31f) } }) { ch, dx ->
-            vt.addPosition(ch.uptimeMillis, ch.position); raw -= dx / stepPx
-            scope.launch { day.snapTo(rubber(raw, 1f, 31f)) }
-            val r = day.value.roundToInt().coerceIn(1, 31); if (r != last) { last = r; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-        }
-    }) {
-        val cx = size.width / 2; val R = size.width * .78f
-        val grow = io(cl((enter - 300f) / 700f))
-        val bandH = 64.dp.toPx(); val top = 46.dp.toPx(); val faceH = 30.dp.toPx()
-        // the coin drops in on its edge, then its rim stretches into the crown
-        if (grow < 1f && enter < 1000f) {
-            val drop = cl(enter / 300f)
-            coin(Offset(cx, lerp(-40f, top + bandH / 2, out(drop))), 34.dp.toPx(), (1 - drop) * 3f * PI.toFloat() + PI.toFloat() / 2 - .4f, upright = false,
-                alpha = 1f - grow)
-        }
-        val half = lerp(34.dp.toPx(), size.width / 2 + 40f, grow)
-        clipRect(cx - half, 0f, cx + half, size.height) {
-            drawOval(Color(0x331E1408), Offset(cx - R * .7f, top + bandH + 4.dp.toPx()), Size(R * 1.4f, 14.dp.toPx()))
-            // top face: black, tilted toward you, with dial marks that turn with the crown
-            drawRect(Brush.verticalGradient(listOf(Color(0x00111111), Color(0xFF151515), Color(0xFF2A2A2A)), top - faceH, top), Offset(0f, top - faceH), Size(size.width, faceH))
-            // milled band, brightest in the middle where it faces you
-            drawRect(Brush.horizontalGradient(listOf(Color(0xFF3A2406), Color(0xFFB07A2E), Color(0xFFFFF1C2), Color(0xFFE3B55E), Color(0xFFB07A2E), Color(0xFF3A2406)),
-                cx - R, cx + R), Offset(0f, top), Size(size.width, bandH))
-            drawRect(Brush.verticalGradient(listOf(Color(0x55FFFFFF), Color.Transparent, Color(0x66000000)), top, top + bandH), Offset(0f, top), Size(size.width, bandH))
-            val p = day.value
-            for (i in -120..120) {
-                val th = (i / 4f - (p * 4 % 4) / 4f) * step
-                if (abs(th) > 1.45f) continue
-                val x = cx + R * sin(th); val c = cos(th)
-                drawLine(Color(0x66402606), Offset(x, top + 2), Offset(x, top + 9.dp.toPx()), max(1f, 2.2f * c))
-                drawLine(Color(0x66402606), Offset(x, top + bandH - 9.dp.toPx()), Offset(x, top + bandH - 2), max(1f, 2.2f * c))
-                if (i % 4 == 0) drawLine(Color(0x99F6DA92), Offset(x, top - faceH * .55f), Offset(x, top - 3), max(.8f, 1.6f * c), alpha = c)
-            }
-            for (n in 1..31) {
-                val th = (n - p) * step; if (abs(th) > 1.35f) continue
-                val x = cx + R * sin(th); val c = cos(th); val near = cl(1f - abs(n - p))
-                val tl = measurer.measure("$n", TextStyle(fontSize = lerp(26f, 34f, near).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF2A1A04)))
-                scale(c, 1f, Offset(x, top + bandH / 2)) {
-                    drawText(tl, topLeft = Offset(x - tl.size.width / 2, top + bandH / 2 - tl.size.height / 2), alpha = .35f + .65f * c)
-                }
-            }
-            // the marker: two thin lines either side of the chosen day
-            drawLine(Color(0xAA2A1A04), Offset(cx - 26.dp.toPx(), top + 8.dp.toPx()), Offset(cx - 26.dp.toPx(), top + bandH - 8.dp.toPx()), 1.5f)
-            drawLine(Color(0xAA2A1A04), Offset(cx + 26.dp.toPx(), top + 8.dp.toPx()), Offset(cx + 26.dp.toPx(), top + bandH - 8.dp.toPx()), 1.5f)
-        }
-    }
+// The crown, as in the approved mock: a big gold crown seen slightly from above (R 400, tilted 30°, rim 104 tall), its
+// brushed top face with turning minute marks, the knurled rim with the days engraved in it. Sizes are in dp.
+private const val CR = 400f; private val CSN = sin(30f * PI.toFloat() / 180f); private const val CRIM = 104f; private const val CFRONT = 96f
+private val CSTEP = 13f * PI.toFloat() / 180f
+private const val EK = .8f; private const val ESN = .36f; private const val ERIM = 120f; private const val EVIS = 118f; private const val EX0 = -100f; private const val EGAP = 46f
+
+private fun stops(vararg p: Pair<Float, Long>) = p.map { it.first to Color(it.second) }.toTypedArray()
+private val RIM_STOPS = stops(0f to 0xFF2A1A06, .2f to 0xFF6B4512, .33f to 0xFFA8752A, .37f to 0xFFF3D48A, .385f to 0xFFFFF1C8, .40f to 0xFFC99542,
+    .47f to 0xFF8A5C1E, .58f to 0xFFA67430, .66f to 0xFFE2B866, .68f to 0xFF9A6A26, .82f to 0xFF5A3A10, 1f to 0xFF2A1A06)
+private val FACE_STOPS = stops(0f to 0xFF5A3A10, .08f to 0xFFC08A3A, .13f to 0xFFFFE7A8, .18f to 0xFFB07A30, .3f to 0xFF6A4514, .5f to 0xFF4A300C,
+    .58f to 0xFFA87430, .63f to 0xFFE8C070, .68f to 0xFF8A5C1E, .8f to 0xFF5A3A10, 1f to 0xFF5A3A10)
+private val BEVEL = stops(0f to 0xFF6A4514, .3f to 0xFFFFF4D0, .45f to 0xFFB88838, .7f to 0xFFF0D088, 1f to 0xFF4A300C)
+
+private fun mixRgb(a: IntArray, b: IntArray, t: Float) = Color((a[0] + (b[0] - a[0]) * t) / 255f, (a[1] + (b[1] - a[1]) * t) / 255f, (a[2] + (b[2] - a[2]) * t) / 255f)
+
+/** Front half of the rim: top-face ellipse's lower arc, down the side, back along the lower ellipse. */
+private fun rimPath(cx: Float, ty: Float, ry: Float, rm: Float) = Path().apply {
+    arcTo(androidx.compose.ui.geometry.Rect(cx - CR, ty - ry, cx + CR, ty + ry), 0f, 180f, true)
+    lineTo(cx - CR, ty + rm)
+    arcTo(androidx.compose.ui.geometry.Rect(cx - CR, ty + rm - ry, cx + CR, ty + rm + ry), 180f, -180f, false)
+    close()
 }
 
-@Composable private fun EdgeCoin(wdi: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, alpha: Float) {
-    val measurer = rememberTextMeasurer()
+/** Draws the crown with its top-face centre at (cx, ty). v is the day under the pointer. vert: no shadows, days or pointer. */
+private fun DrawScope.crown(m: TextMeasurer, cx: Float, ty: Float, v: Float, rm: Float = CRIM, sn: Float = CSN, vert: Boolean = false, numK: Float = 1f) {
+    val ry = CR * sn; val rot = -v * CSTEP; val tau = 2f * PI.toFloat()
+    if (!vert) {
+        drawOval(Brush.radialGradient(listOf(Color(0x4D140E08), Color.Transparent), Offset(cx + 18f, ty + rm + ry * .2f + 22f), CR),
+            Offset(cx + 18f - CR, ty + rm + ry * .2f - ry * .3f), Size(2 * CR, ry * 1.2f))
+        drawArc(Color(0x80000000), 3f, 174f, false, Offset(cx + 4f - CR * .99f, ty + rm + 4f - ry), Size(CR * 1.98f, ry * 2f), style = Stroke(6f))
+    }
+    val body = rimPath(cx, ty, ry, rm)
+    drawPath(body, Brush.horizontalGradient(*RIM_STOPS, startX = cx - CR * .8f, endX = cx + CR * .8f))
+    clipPath(body) {
+        drawRect(Brush.verticalGradient(0f to Color(0x1AFFFFFF), .5f to Color.Transparent, 1f to Color(0x73000000), startY = ty + ry, endY = ty + ry + rm),
+            Offset(cx - CR - 10f, ty - ry - 10f), Size(2 * CR + 20f, 2 * ry + rm + 20f))
+        // knurling: each ridge a tiny prism, lit on the side facing the light
+        val n = 260
+        for (i in 0 until n) {
+            val a = i * tau / n + rot; val c = cos(a); if (c <= .03f) continue
+            val sa = sin(a); val x = cx + CR * sa; val yT = ty + ry * c; val w = max(.5f, (tau * CR / n) * c * .5f)
+            val lit = cl(.55f - .6f * sa) * Math.pow(c.toDouble(), .6).toFloat()
+            val lc = mixRgb(intArrayOf(120, 80, 30), intArrayOf(255, 225, 150), lit); val dc = mixRgb(intArrayOf(60, 38, 10), intArrayOf(90, 58, 18), c)
+            for (y0 in floatArrayOf(yT, yT + rm - 18f)) {
+                drawRect(lc, Offset(x - w, y0), Size(w, 18f)); drawRect(dc, Offset(x, y0), Size(w, 18f))
+                if (lit > .8f) drawRect(Color(0xFFFFFAE6), Offset(x - w, y0 + 1f), Size(w, 3f), alpha = (lit - .8f) * 4f)
+            }
+        }
+        // grooves between the knurl bands and the number band
+        for (gy in floatArrayOf(18f, rm - 20f)) drawPath(Path().apply {
+            arcTo(androidx.compose.ui.geometry.Rect(cx - CR, ty + gy - ry, cx + CR, ty + gy + ry), 0f, 180f, true)
+            arcTo(androidx.compose.ui.geometry.Rect(cx - CR, ty + gy + 2f - ry, cx + CR, ty + gy + 2f + ry), 180f, -180f, false); close()
+        }, Color(0x99000000))
+        // engraved days
+        if (!vert && numK > 0f) for (dd in 1..31) {
+            val a = (dd - v) * CSTEP; if (abs(a) > 1.4f) continue
+            val c = cos(a); val x = cx + CR * sin(a); val y = ty + ry * c + rm / 2
+            val on = abs(dd - v) < .5f; val k = if (on) 1f else .35f + .5f * c
+            val st = TextStyle(fontSize = (52f / (density * fontScale)).sp, fontWeight = FontWeight.SemiBold)
+            val hi = m.measure("$dd", st.copy(color = Color(0xFFFFF0C8)))
+            val lo = m.measure("$dd", st.copy(color = if (on) Color(0xFF281804) else Color(0xFF462E0E)))
+            scale(c, 1f, Offset(x, y)) {
+                drawText(hi, topLeft = Offset(x - hi.size.width / 2f, y - hi.size.height / 2f + 4f), alpha = .5f * k * numK)
+                drawText(lo, topLeft = Offset(x - lo.size.width / 2f, y - lo.size.height / 2f + 2f), alpha = (if (on) 1f else .45f + .45f * c) * numK)
+            }
+        }
+    }
+    // bloom: the light's reflection glows on the metal
+    clipPath(body) {
+        listOf(floatArrayOf(cx - CR * .8f + CR * 1.6f * .385f, ty + ry + rm * .3f, 80f, .32f), floatArrayOf(cx - CR * .8f + CR * 1.6f * .665f, ty + ry + rm * .4f, 55f, .16f)).forEach { (hx, hy, r2, al) ->
+            drawOval(Brush.radialGradient(listOf(Color(0xFFFFECB4).copy(alpha = al), Color.Transparent), Offset(hx, hy), r2),
+                Offset(hx - r2 * .6f, hy - r2), Size(r2 * 1.2f, r2 * 2f), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
+        }
+    }
+    // pointer: two thin dark lines either side of the chosen day
+    if (!vert && numK > 0f) for (o in floatArrayOf(-52f, 50f))
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF4A2E08), Color(0xFF2A1A04)), ty + ry + 22f, ty + ry + rm - 22f), Offset(cx + o, ty + ry + 24f), Size(2f, rm - 48f), alpha = numK)
+    // top face: radially brushed gold, a recessed dial with minute marks that turn, a bright bevel
+    translate(cx, ty) {
+        scale(1f, sn, Offset.Zero) {
+            val circle = Path().apply { addOval(androidx.compose.ui.geometry.Rect(-CR, -CR, CR, CR)) }
+            clipPath(circle) {
+                rotate(-.6f * 180f / PI.toFloat(), Offset.Zero) { drawRect(Brush.sweepGradient(*FACE_STOPS, center = Offset.Zero), Offset(-CR, -CR), Size(2 * CR, 2 * CR)) }
+                var k = .1f; while (k < .9f) { drawCircle(Color(0x38000000), CR * k, Offset.Zero, style = Stroke(1f)); k += .006f }
+                drawCircle(Color(0x2E281804), CR * .86f, Offset.Zero)
+                for (i in 0 until 120) {
+                    val a = i * tau / 120 + rot; val big = i % 5 == 0; val r1 = CR * .85f; val r2 = CR * (if (big) .78f else .81f)
+                    drawLine(Color(0xFF3C2408).copy(alpha = if (big) .9f else .5f), Offset(r1 * sin(a), r1 * cos(a)), Offset(r2 * sin(a), r2 * cos(a)), if (big) 3f else 1.4f)
+                }
+            }
+            drawCircle(Brush.horizontalGradient(*BEVEL, startX = -CR, endX = CR), CR * .98f, Offset.Zero, style = Stroke(CR * .035f))
+        }
+    }
+    drawArc(Color(0xCCFFF6D7), 0f, 180f, false, Offset(cx - CR + .5f, ty - ry + .2f), Size(2 * CR - 1f, 2 * ry - .4f), style = Stroke(2f))
+    drawOval(Brush.radialGradient(listOf(Color(0xB3FFF5D2), Color.Transparent), Offset(cx - CR * .42f, ty + ry * .9f), 70f),
+        Offset(cx - CR * .42f - 90f, ty + ry * .9f - 22f), Size(180f, 44f), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
+    drawArc(Color(0xE6000000), 0f, 180f, false, Offset(cx - CR, ty + rm - ry), Size(2 * CR, 2 * ry), style = Stroke(1f))
+}
+
+private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1f, abs(dy) / rk); return cx + EK * (CR * ESN * kotlin.math.sqrt(1 - t * t) + ERIM) }
+
+/** The month wheel: the gold crown for a date, or the same crown stood on its edge (the coin) for a working day.
+ *  morph 0..1 turns one into the other: it shrinks to coin size, turns upright and slides left, then grows. */
+@Composable private fun MonthWheel(day: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+                                   wdi: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, morph: Float, wd: Boolean, enter: Float) {
+    val m = rememberTextMeasurer()
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    var last by remember { mutableIntStateOf(wdi.value.roundToInt()) }
-    var raw by remember { mutableStateOf(wdi.value) }
-    val step = 24f * PI.toFloat() / 180f
-    val ink = Fl.ink; val soft = Fl.soft
-    Canvas(Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.pointerInput(Unit) {
-        val vt = VelocityTracker(); val stepPx = size.height * .55f * step
-        detectVerticalDragGestures(onDragStart = { raw = wdi.value; vt.resetTracking() },
-            onDragEnd = { val v = -vt.calculateVelocity().y / stepPx; scope.launch { settle(wdi, v, 0f, 5f) } }) { ch, dy ->
-            vt.addPosition(ch.uptimeMillis, ch.position); raw -= dy / stepPx
-            scope.launch { wdi.snapTo(rubber(raw, 0f, 5f)) }
-            val r = wdi.value.roundToInt().coerceIn(0, 5); if (r != last) { last = r; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-        }
-    }) {
-        val cy = size.height / 2; val R = size.height * .55f; val thick = 46.dp.toPx()
-        val edgeX = 44.dp.toPx()                      // the coin stands on its edge, mostly past the left side
-        val slide = out(alpha)
-        translate(left = (1 - slide) * -60f) {
-            drawRect(Brush.verticalGradient(listOf(Color(0x00000000), Color(0xFF3A2406), Color(0xFFB07A2E), Color(0xFFFFF1C2), Color(0xFFE3B55E),
-                Color(0xFFB07A2E), Color(0xFF3A2406), Color(0x00000000)), cy - R, cy + R), Offset(edgeX - thick, cy - R), Size(thick, 2 * R))
-            drawRect(Brush.horizontalGradient(listOf(Color(0x55FFFFFF), Color.Transparent, Color(0x66000000)), edgeX - thick, edgeX), Offset(edgeX - thick, cy - R), Size(thick, 2 * R))
-            drawRect(Brush.verticalGradient(listOf(Color(0x00151515), Color(0xFF1A1A1A), Color(0x00151515)), cy - R, cy + R), Offset(0f, cy - R), Size(edgeX - thick, 2 * R))
-            val p = wdi.value
-            for (i in -60..60) {
-                val th = (i / 3f - (p * 3 % 3) / 3f) * step; if (abs(th) > 1.45f) continue
-                val y = cy + R * sin(th); val c = cos(th)
-                drawLine(Color(0x66402606), Offset(edgeX - thick + 2, y), Offset(edgeX - thick + 9.dp.toPx(), y), max(1f, 2.2f * c))
-                drawLine(Color(0x66402606), Offset(edgeX - 9.dp.toPx(), y), Offset(edgeX - 2, y), max(1f, 2.2f * c))
+    val ink = Fl.ink
+    var lastD by remember { mutableIntStateOf(day.value.roundToInt()) }
+    var lastW by remember { mutableIntStateOf(wdi.value.roundToInt()) }
+    Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .pointerInput(wd) {
+            val vt = VelocityTracker(); val u = density
+            if (!wd) {
+                var raw = 0f; val stepPx = CR * CSTEP * u
+                detectHorizontalDragGestures(onDragStart = { raw = day.value; vt.resetTracking() },
+                    onDragEnd = { scope.launch { settle(day, -vt.calculateVelocity().x / stepPx, 1f, 31f) } }) { ch, dx ->
+                    vt.addPosition(ch.uptimeMillis, ch.position); raw -= dx / stepPx
+                    scope.launch { day.snapTo(rubber(raw, 1f, 31f)) }
+                    val r = rubber(raw, 1f, 31f).roundToInt().coerceIn(1, 31); if (r != lastD) { lastD = r; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                }
+            } else {
+                var raw = 0f; val stepPx = EGAP * u
+                detectVerticalDragGestures(onDragStart = { raw = wdi.value; vt.resetTracking() },
+                    onDragEnd = { scope.launch { settle(wdi, -vt.calculateVelocity().y / stepPx, 0f, 5f) } }) { ch, dy ->
+                    vt.addPosition(ch.uptimeMillis, ch.position); raw -= dy / stepPx
+                    scope.launch { wdi.snapTo(rubber(raw, 0f, 5f)) }
+                    val r = rubber(raw, 0f, 5f).roundToInt().coerceIn(0, 5); if (r != lastW) { lastW = r; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                }
             }
-            for (n in 0..5) {
-                val th = (n - p) * step; if (abs(th) > 1.3f) continue
-                val y = cy + R * sin(th); val c = cos(th); val near = cl(1f - abs(n - p))
-                val tl = measurer.measure(wdLabel(n), TextStyle(fontSize = lerp(18f, 26f, near).sp, fontWeight = if (near > .5f) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (near > .5f) ink else soft))
-                drawText(tl, topLeft = Offset(edgeX + 20.dp.toPx() + (1 - c) * 30f, y - tl.size.height / 2), alpha = c * c)
+        }) {
+        val u = density
+        scale(u, u, Offset.Zero) {
+            val W = size.width / u; val H = size.height / u
+            val ay = CFRONT + CRIM / 2                         // front of the rim, where the coin lands and the crown grows from
+            val fo = CR * CSN + CRIM / 2
+            val s0 = 48f / CR                                  // crown scale at which it matches the coin
+            val vcy = H / 2; val axV = EX0 + EK * (CR * ESN + ERIM / 2)
+            if (morph <= 0f) {
+                // entering: the coin drops in flipping, lands on its edge at the rim's front, and the crown grows from it
+                val dr = cl((enter - 200f) / 800f); val gr = cl((enter - 1000f) / 950f); val gk = io(cl(gr / .75f))
+                if (gr <= 0f) {
+                    val a = out(dr) * (PI.toFloat() * 3f + PI.toFloat() / 2f - .52f)
+                    if (enter > 200f) coin(Offset(W / 2, lerp(-60f, ay - (48f / CR) * fo, dr * dr * .6f + out(dr) * .4f)), 48f, a, upright = false)
+                } else {
+                    val sc = lerp(s0, 1f, gk)
+                    translate(W / 2, ay - sc * fo) { scale(sc, sc, Offset.Zero) { crown(m, 0f, 0f, day.value, numK = cl((gk - .5f) * 2f)) } }
+                    val fa = 1f - cl((sc * CR - 48f) / 60f)
+                    if (fa > 0f) translate(W / 2, ay - sc * fo) { scale(1f, CSN, Offset.Zero) { coinFace(Offset.Zero, sc * CR, 1f, 0f) } }.also { }
+                }
+                // its top face fades into the page, as in the mock
+                drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), 0f, H * .22f), Offset.Zero, Size(W, H * .22f),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+            } else {
+                // shrink to the coin, turn upright and slide to the left edge, then grow as the coin on its edge
+                val q = morph
+                val A = io(cl(q / .38f)); val B = io(cl((q - .38f) / .22f)); val C = io(cl((q - .6f) / .4f))
+                val sc = if (C > 0f) lerp(s0, EK, C) else lerp(1f, s0, A)
+                val turn = B * PI.toFloat() / 2f
+                val sn = lerp(CSN, ESN, B); val rm = lerp(CRIM, ERIM, B)
+                val ax = lerp(W / 2, axV, B); val ayy = lerp(ay, vcy, B)
+                val v = if (B > 0f) (wdi.value + 1f) * 1.4f else day.value
+                translate(ax, ayy) { rotate(-turn * 180f / PI.toFloat(), Offset.Zero) { translate(0f, -sc * (CR * sn + rm / 2)) {
+                    scale(sc, sc, Offset.Zero) { crown(m, 0f, 0f, v, rm, sn, vert = B > 0f || A > .2f, numK = 1f - cl(A * 5f)) } } } }
+                if (C <= 0f && B <= 0f) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), 0f, H * .22f), Offset.Zero, Size(W, H * .22f),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+                if (C > 0f) {
+                    // top and bottom of the standing coin fade into the page
+                    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), vcy - EVIS - 34f, vcy - EVIS + 44f), Offset(-10f, 0f), Size(W + 20f, vcy - EVIS + 44f),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), vcy + EVIS - 44f, vcy + EVIS + 34f), Offset(-10f, vcy + EVIS - 44f), Size(W + 20f, H),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+                    // the options beside the rim, rolling with it, and a slim gold index
+                    val lab = cl((q - .85f) / .15f); val v1 = wdi.value + 1f
+                    for (dd in 1..6) {
+                        val dy = (dd - v1) * EGAP; if (abs(dy) > EVIS * .95f) continue
+                        val on = abs(dd - v1) < .5f; val t = abs(dy) / (EVIS * .95f)
+                        val l = m.measure(wdLabel(dd - 1), TextStyle(fontSize = ((if (on) 34f else 22f) / (density * fontScale)).sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = ink))
+                        drawText(l, topLeft = Offset(edgeX(EX0, dy) + 24f, vcy + dy - l.size.height / 2f), alpha = lab * (if (on) 1f else max(0f, .7f - .65f * t)))
+                    }
+                    drawRect(Brush.verticalGradient(listOf(Color(0xFFFFE7A6), Color(0xFF9A6A24)), vcy - 3f, vcy + 3f), Offset(edgeX(EX0, 0f) + 8f, vcy - 1.5f), Size(12f, 3f), alpha = lab)
+                }
             }
-            drawLine(ink, Offset(edgeX + 6.dp.toPx(), cy), Offset(edgeX + 14.dp.toPx(), cy), 2f)
         }
     }
 }

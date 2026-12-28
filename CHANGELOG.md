@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.83 (internal) — 2026-12-28
+
+- First launch, month step: the crown and the working-day coin now match the approved design (gold crown seen from above with knurled rim and engraved days; coin stood on its edge with options beside it), and the coin drops in and grows into the crown.
+
 ## 1.5.82 (internal) — 2026-12-28
 
 - New first launch: the launch mark turns into a gold coin that is tossed and lands as the icon (tap to hurry). Then your name, the day your month starts (a gold crown for a date, or the coin on its edge for a working day), SMS access (the coin swings across bank messages and turns them into clean payments) and reminders (a small lock screen). Plain white or black pages; Back steps through the questions.
