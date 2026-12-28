@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.85 (internal) — 2026-12-28
+
+- First launch: on the month step the coin starts as the icon the launch left at the top, turns into the coin there and drops onto the crown, instead of the icon fading out while a second coin falls in.
+
 ## 1.5.84 (internal) — 2026-12-28
 
 - First launch, month step: under the crown, your current month shows as big dates ("25 Dec – 24 Jan") that change as you turn it. "Use the last working day" / "Use a date" is a clear button above Continue, and Saturday is a switch.
