@@ -1242,6 +1242,11 @@
     <string name="fl_month_day">My month\nstarts on day</string>
     <string name="fl_month_wd">My month\nstarts on the</string>
     <string name="fl_working_day">working day</string>
+    <string name="fl_this_month">This month</string>
+    <string name="fl_weekends_move">Weekends move it</string>
+    <string name="fl_sat_working">Saturday is a working day</string>
+    <string name="fl_use_wd">Use the last working day</string>
+    <string name="fl_use_date">Use a date</string>
     <string name="fl_wd_instead">Last working day instead</string>
     <string name="fl_date_instead">A date instead</string>
     <string name="fl_sat_off">Saturdays off · change</string>

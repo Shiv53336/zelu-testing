@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.84 (internal) — 2026-12-28
+
+- First launch, month step: under the crown, your current month shows as big dates ("25 Dec – 24 Jan") that change as you turn it. "Use the last working day" / "Use a date" is a clear button above Continue, and Saturday is a switch.
+
 ## 1.5.83 (internal) — 2026-12-28
 
 - First launch, month step: the crown and the working-day coin now match the approved design (gold crown seen from above with knurled rim and engraved days; coin stood on its edge with options beside it), and the coin drops in and grows into the crown.

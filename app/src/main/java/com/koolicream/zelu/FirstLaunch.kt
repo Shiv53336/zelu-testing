@@ -9,6 +9,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.animation.togetherWith
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -186,6 +191,15 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
     }
 }
 
+/** Secondary action: outlined pill, ink text, under the primary's weight. */
+@Composable private fun FlSecondary(text: String, alpha: Float = 1f, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 48.dp).graphicsLayer { this.alpha = alpha }.clip(RoundedCornerShape(24.dp))
+        .border(1.dp, Fl.ink.copy(alpha = if (Fl.dark) .20f else .14f), RoundedCornerShape(24.dp))
+        .clickable(enabled = alpha > .5f) { onClick() }.padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = Fl.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
 @Composable private fun FlQuiet(text: String, alpha: Float = 1f, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).graphicsLayer { this.alpha = alpha }.clickable(enabled = alpha > .5f) { onClick() },
         contentAlignment = Alignment.Center) { Text(text, color = Fl.soft, fontSize = 15.sp) }
@@ -316,6 +330,9 @@ private val WD = listOf(true to 3, true to 2, true to 1, false to 1, false to 2,
 private fun flPretty(ymd: String): String = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.getDefault())
     .format(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(ymd)!!)
 
+private fun flShort(ymd: String): String = java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault())
+    .format(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(ymd)!!)
+
 private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd", "3rd")[i]
 
 @Composable internal fun FlMonth(onNext: () -> Unit) {
@@ -333,14 +350,10 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
     val w = wdi.value.roundToInt().coerceIn(0, 5)
     fun rule() = if (wd) MonthCycle.Rule(payday = true, fixed = false, fromEnd = WD[w].first, n = WD[w].second, sat = sat)
         else if (d == 1) MonthCycle.Rule() else MonthCycle.Rule(payday = true, fixed = true, day = d)
-    val note = remember(wd, d, w, sat) {
-        if (wd) {
-            val now = java.util.Calendar.getInstance(); val y = now.get(java.util.Calendar.YEAR); val m = now.get(java.util.Calendar.MONTH)
-            var a = MonthCycle.payday(rule(), y, m); var nm = m
-            if (a < Dates.today()) { nm = m + 1; a = MonthCycle.payday(rule(), y, nm) }
-            context.getString(R.string.fl_resets_wd, flPretty(a), flPretty(MonthCycle.payday(rule(), y, nm + 1)))
-        } else if (d == 1) context.getString(R.string.fl_resets_first)
-        else context.getString(R.string.fl_resets_day, MonthCycle.ord(d), MonthCycle.ord(d - 1))
+    // the budget month that holds today, under the rule being chosen, e.g. "25 Dec – 24 Jan"
+    val span = remember(wd, d, w, sat) {
+        val r = rule(); val (from, to) = MonthCycle.rangeFor(r, MonthCycle.monthOfFor(r, Dates.today()))
+        "${flShort(from)} – ${flShort(to)}"
     }
     // the words follow the wheel in: they rise once the crown has grown, and fade while it changes shape
     val mv = morph.value; val changing = if (mv > 0f && mv < 1f) 1f - cl(minOf(mv, 1f - mv) * 8f) else 1f
@@ -351,16 +364,37 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
         Text(stringResource(if (wd) R.string.fl_month_wd else R.string.fl_month_day), color = Fl.ink, fontSize = 34.sp,
             fontWeight = FontWeight.Medium, lineHeight = 37.sp, letterSpacing = (-.5).sp, textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer { alpha = textIn; translationY = (1 - textIn) * 10.dp.toPx() })
-        Box(Modifier.fillMaxWidth().height(if (wd) 260.dp else 236.dp)) { MonthWheel(day, wdi, mv, wd, enter) }
+        Box(Modifier.fillMaxWidth().height(if (wd) 244.dp else 236.dp)) { MonthWheel(day, wdi, mv, wd, enter) }
         if (wd) Text(stringResource(R.string.fl_working_day), color = Fl.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium,
             letterSpacing = (-.5).sp, modifier = Modifier.graphicsLayer { alpha = textIn })
-        Spacer(Modifier.height(8.dp))
-        Text(note, color = Fl.soft, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 20.sp,
-            modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer { alpha = textIn })
-        Spacer(Modifier.height(8.dp))
-        FlQuiet(stringResource(if (wd) R.string.fl_date_instead else R.string.fl_wd_instead), textIn) { wd = !wd }
-        if (wd) FlQuiet(stringResource(if (sat) R.string.fl_sat_on else R.string.fl_sat_off), textIn) { sat = !sat }
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.graphicsLayer { alpha = textIn }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.fl_this_month), color = Fl.soft, fontSize = 13.sp, lineHeight = 16.sp)
+            Spacer(Modifier.height(4.dp))
+            // the dates change as the crown turns: they roll in briefly, unless motion is off
+            androidx.compose.animation.AnimatedContent(span, label = "span", transitionSpec = {
+                if (off) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                else (androidx.compose.animation.fadeIn(tween(140)) + androidx.compose.animation.slideInVertically(tween(140)) { it / 8 }) togetherWith
+                    androidx.compose.animation.fadeOut(tween(90))
+            }) { t ->
+                Text(t, color = Fl.ink, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, letterSpacing = (-.5).sp,
+                    style = TextStyle(fontFeatureSettings = "tnum"))
+            }
+            if (wd) { Spacer(Modifier.height(4.dp)); Text(stringResource(R.string.fl_weekends_move), color = Fl.soft, fontSize = 13.sp, lineHeight = 16.sp) }
+        }
+        if (wd) {
+            Spacer(Modifier.height(8.dp))
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 24.dp).graphicsLayer { alpha = textIn }
+                .toggleable(value = sat, enabled = textIn > .5f, role = androidx.compose.ui.semantics.Role.Switch) { sat = it },
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.fl_sat_working), color = Fl.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Switch(sat, null, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFC98E3F), checkedThumbColor = Color.White,
+                    uncheckedTrackColor = Fl.bubble, uncheckedBorderColor = Color.Transparent, uncheckedThumbColor = Color.White))
+            }
+        }
         Spacer(Modifier.weight(1f))
+        FlSecondary(stringResource(if (wd) R.string.fl_use_date else R.string.fl_use_wd), textIn) { wd = !wd }
+        Spacer(Modifier.height(12.dp))
         Box(Modifier.padding(horizontal = 24.dp)) { FlButton(stringResource(R.string.continue_label), textIn) { MonthCycle.save(context, rule()); onNext() } }
         Spacer(Modifier.height(24.dp))
     }
