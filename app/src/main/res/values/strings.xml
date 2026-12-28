@@ -1239,7 +1239,6 @@
     <string name="spent_in">Spent in %1$s</string>
     <string name="fixed_only_monthly">Only your monthly payments</string>
     <string name="fl_call_you">What should Zelu\ncall you?</string>
-    <string name="fl_name_why">Only used here. Stays on this phone.</string>
     <string name="fl_month_day">My month\nstarts on day</string>
     <string name="fl_month_wd">My month\nstarts on the</string>
     <string name="fl_working_day">working day</string>

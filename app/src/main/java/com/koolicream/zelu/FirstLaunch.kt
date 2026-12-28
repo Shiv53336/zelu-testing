@@ -304,7 +304,9 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
     var name by remember { mutableStateOf(Profile.name(context)) }
     val go = { Profile.save(context, name.trim()); Profile.markAsked(context); onNext() }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(350); runCatching { focus.requestFocus() } }   // keyboard opens with the screen
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    // keyboard opens with the screen: wait for the screen change to finish, focus the field, then ask for the keyboard
+    LaunchedEffect(Unit) { delay(500); runCatching { focus.requestFocus() }; delay(50); kb?.show() }
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.graphicsLayer { alpha = if (name.isBlank()) 1f else 0f }) { if (name.isBlank()) FlSkip { Profile.markAsked(context); onNext() } else Spacer(Modifier.height(44.dp)) }
@@ -331,8 +333,7 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
                     Box(Modifier.fillMaxWidth(if (name.isEmpty()) .1f else 1f).height(1.5.dp).background(Color(0xFFC98E3F)))
                 }
             })
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.fl_name_why), color = Fl.soft, fontSize = 13.sp, lineHeight = 16.sp)
+
         Spacer(Modifier.weight(1f))
         FlButton(stringResource(R.string.continue_label), if (name.isBlank()) 0f else 1f) { go() }
         Spacer(Modifier.height(24.dp))
