@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.91 (internal) — 2026-12-28
+
+- SMS step: the two links stay on one line, the privacy line breaks after the first sentence, and first-launch text no longer has wide letter spacing.
+
 ## 1.5.90 (internal) — 2026-12-28
 
 - First launch uses the Inter font.
