@@ -10,6 +10,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Switch
@@ -358,13 +361,15 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
     // the words follow the wheel in: they rise once the crown has grown, and fade while it changes shape
     val mv = morph.value; val changing = if (mv > 0f && mv < 1f) 1f - cl(minOf(mv, 1f - mv) * 8f) else 1f
     val textIn = out(cl((enter - 1900f) / 400f)) * changing
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    var colTop by remember { mutableFloatStateOf(0f) }; var wheelTop by remember { mutableFloatStateOf(0f) }
+    val dens = androidx.compose.ui.platform.LocalDensity.current.density
+    Column(Modifier.fillMaxSize().onGloballyPositioned { colTop = it.positionInWindow().y }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.CenterEnd) { FlSkip { onNext() } }
         Spacer(Modifier.height(8.dp))
         Text(stringResource(if (wd) R.string.fl_month_wd else R.string.fl_month_day), color = Fl.ink, fontSize = 34.sp,
             fontWeight = FontWeight.Medium, lineHeight = 37.sp, letterSpacing = (-.5).sp, textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer { alpha = textIn; translationY = (1 - textIn) * 10.dp.toPx() })
-        Box(Modifier.fillMaxWidth().height(if (wd) 244.dp else 236.dp)) { MonthWheel(day, wdi, mv, wd, enter) }
+        Box(Modifier.fillMaxWidth().height(if (wd) 244.dp else 236.dp).onGloballyPositioned { wheelTop = it.positionInWindow().y }) { MonthWheel(day, wdi, mv, wd, enter, 108f - (wheelTop - colTop) / dens) }
         if (wd) Text(stringResource(R.string.fl_working_day), color = Fl.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium,
             letterSpacing = (-.5).sp, modifier = Modifier.graphicsLayer { alpha = textIn })
         Spacer(Modifier.height(16.dp))
@@ -512,7 +517,7 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
 /** The month wheel: the gold crown for a date, or the same crown stood on its edge (the coin) for a working day.
  *  morph 0..1 turns one into the other: it shrinks to coin size, turns upright and slides left, then grows. */
 @Composable private fun MonthWheel(day: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
-                                   wdi: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, morph: Float, wd: Boolean, enter: Float) {
+                                   wdi: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, morph: Float, wd: Boolean, enter: Float, iconY: Float) {
     val m = rememberTextMeasurer()
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -549,10 +554,17 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
             val vcy = H / 2; val axV = EX0 + EK * (CR * ESN + ERIM / 2)
             if (morph <= 0f) {
                 // entering: the coin drops in flipping, lands on its edge at the rim's front, and the crown grows from it
-                val dr = cl((enter - 200f) / 800f); val gr = cl((enter - 1000f) / 950f); val gk = io(cl(gr / .75f))
+                // It starts as the icon left at the top by the launch (or name) screen: the icon turns into the coin there,
+                // then the coin drops, flipping, so it is one object all the way.
+                val fl = io(cl(enter / 400f)); val dr = cl((enter - 400f) / 600f); val gr = cl((enter - 1000f) / 950f); val gk = io(cl(gr / .75f))
                 if (gr <= 0f) {
-                    val a = out(dr) * (PI.toFloat() * 3f + PI.toFloat() / 2f - .52f)
-                    if (enter > 200f) coin(Offset(W / 2, lerp(-60f, ay - (48f / CR) * fo, dr * dr * .6f + out(dr) * .4f)), 48f, a, upright = false)
+                    if (dr <= 0f) {
+                        val a = fl * PI.toFloat(); val sy = max(.03f, abs(cos(a))); val c = Offset(W / 2, iconY)
+                        if (a < PI / 2) scale(1f, sy, c) { zeluTile(c, 64f) } else coin(c, 32f, a, upright = false)
+                    } else {
+                        val a = PI.toFloat() + out(dr) * (PI.toFloat() * 3f + PI.toFloat() / 2f - .52f)
+                        coin(Offset(W / 2, lerp(iconY, ay - (48f / CR) * fo, dr * dr * .6f + out(dr) * .4f)), lerp(32f, 48f, dr), a, upright = false)
+                    }
                 } else {
                     val sc = lerp(s0, 1f, gk)
                     translate(W / 2, ay - sc * fo) { scale(sc, sc, Offset.Zero) { crown(m, 0f, 0f, day.value, numK = cl((gk - .5f) * 2f)) } }
