@@ -10,6 +10,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.border
+import kotlinx.coroutines.delay
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.runtime.mutableFloatStateOf
@@ -288,21 +298,23 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
     val context = LocalContext.current
     var name by remember { mutableStateOf(Profile.name(context)) }
     val go = { Profile.save(context, name.trim()); Profile.markAsked(context); onNext() }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { delay(350); runCatching { focus.requestFocus() } }   // keyboard opens with the screen
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            FlSkip { Profile.markAsked(context); onNext() }
+            Box(Modifier.graphicsLayer { alpha = if (name.isBlank()) 1f else 0f }) { if (name.isBlank()) FlSkip { Profile.markAsked(context); onNext() } else Spacer(Modifier.height(44.dp)) }
         }
         Canvas(Modifier.padding(top = 32.dp).size(64.dp)) { zeluTile(center, size.width) }
         Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.fl_call_you), color = Fl.ink, fontSize = 36.sp, fontWeight = FontWeight.Medium,
-            lineHeight = 40.sp, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.fl_call_you), color = Fl.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium,
+            lineHeight = 37.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
         BasicTextField(name, { name = it.take(40) }, singleLine = true,
             textStyle = TextStyle(color = Fl.ink, fontSize = 36.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
             cursorBrush = SolidColor(Color(0xFFC98E3F)),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) go() }),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
             decorationBox = { inner ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -314,6 +326,8 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
                     Box(Modifier.fillMaxWidth(if (name.isEmpty()) .1f else 1f).height(1.5.dp).background(Color(0xFFC98E3F)))
                 }
             })
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.fl_name_why), color = Fl.soft, fontSize = 13.sp, lineHeight = 16.sp)
         Spacer(Modifier.weight(1f))
         FlButton(stringResource(R.string.continue_label), if (name.isBlank()) 0f else 1f) { go() }
         Spacer(Modifier.height(24.dp))
@@ -365,14 +379,23 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
     val dens = androidx.compose.ui.platform.LocalDensity.current.density
     Column(Modifier.fillMaxSize().onGloballyPositioned { colTop = it.positionInWindow().y }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.CenterEnd) { FlSkip { onNext() } }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(40.dp))
         Text(stringResource(if (wd) R.string.fl_month_wd else R.string.fl_month_day), color = Fl.ink, fontSize = 34.sp,
             fontWeight = FontWeight.Medium, lineHeight = 37.sp, letterSpacing = (-.5).sp, textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 24.dp).graphicsLayer { alpha = textIn; translationY = (1 - textIn) * 10.dp.toPx() })
-        Box(Modifier.fillMaxWidth().height(if (wd) 244.dp else 236.dp).onGloballyPositioned { wheelTop = it.positionInWindow().y }) { MonthWheel(day, wdi, mv, wd, enter, 108f - (wheelTop - colTop) / dens) }
+        Spacer(Modifier.height(16.dp))
+        val scope = rememberCoroutineScope()
+        Box(Modifier.fillMaxWidth().height(if (wd) 244.dp else 260.dp).onGloballyPositioned { wheelTop = it.positionInWindow().y }
+            .semantics {
+                // TalkBack: read the choice, swipe up or down to change it
+                if (wd) { stateDescription = "${wdLabel(w)} working day"; progressBarRangeInfo = ProgressBarRangeInfo(w.toFloat(), 0f..5f, 4)
+                    setProgress { v -> scope.launch { wdi.snapTo(v.roundToInt().coerceIn(0, 5).toFloat()) }; true } }
+                else { stateDescription = "Day $d"; progressBarRangeInfo = ProgressBarRangeInfo(d.toFloat(), 1f..31f, 29)
+                    setProgress { v -> scope.launch { day.snapTo(v.roundToInt().coerceIn(1, 31).toFloat()) }; true } }
+            }) { MonthWheel(day, wdi, mv, wd, enter, 108f - (wheelTop - colTop) / dens) }
         if (wd) Text(stringResource(R.string.fl_working_day), color = Fl.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium,
             letterSpacing = (-.5).sp, modifier = Modifier.graphicsLayer { alpha = textIn })
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (wd) 16.dp else 0.dp))
         Column(Modifier.graphicsLayer { alpha = textIn }, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.fl_this_month), color = Fl.soft, fontSize = 13.sp, lineHeight = 16.sp)
             Spacer(Modifier.height(4.dp))
@@ -437,12 +460,21 @@ private fun rimPath(cx: Float, ty: Float, ry: Float, rm: Float) = Path().apply {
 }
 
 /** Draws the crown with its top-face centre at (cx, ty). v is the day under the pointer. vert: no shadows, days or pointer. */
-private fun DrawScope.crown(m: TextMeasurer, cx: Float, ty: Float, v: Float, rm: Float = CRIM, sn: Float = CSN, vert: Boolean = false, numK: Float = 1f) {
+private fun DrawScope.crown(m: TextMeasurer, cx: Float, ty: Float, v: Float, rm: Float = CRIM, sn: Float = CSN, vert: Boolean = false, numK: Float = 1f, dark: Boolean = false) {
     val ry = CR * sn; val rot = -v * CSTEP; val tau = 2f * PI.toFloat()
     if (!vert) {
-        drawOval(Brush.radialGradient(listOf(Color(0x4D140E08), Color.Transparent), Offset(cx + 18f, ty + rm + ry * .2f + 22f), CR),
-            Offset(cx + 18f - CR, ty + rm + ry * .2f - ry * .3f), Size(2 * CR, ry * 1.2f))
-        drawArc(Color(0x80000000), 3f, 174f, false, Offset(cx + 4f - CR * .99f, ty + rm + 4f - ry), Size(CR * 1.98f, ry * 2f), style = Stroke(6f))
+        // two shadows straight down, tinted Zelu brown: a soft one lower and wider, a contact one just under the rim.
+        // In dark mode only the contact shadow, in black.
+        val yb = ty + rm
+        drawIntoCanvas { cv ->
+            fun blurArc(dy: Float, rx: Float, h: Float, blur: Float, argb: Int) {
+                val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = argb; maskFilter = android.graphics.BlurMaskFilter(blur, android.graphics.BlurMaskFilter.Blur.NORMAL) }
+                cv.nativeCanvas.drawArc(cx - rx, yb + dy - h, cx + rx, yb + dy + h, 0f, 180f, true, pt)
+            }
+            if (!dark) blurArc(14f, CR * .94f, ry + 18f, 18f, 0x383B2F25)
+            blurArc(4f, CR * .99f, ry + 5f, 4f, if (dark) 0x99000000.toInt() else 0x473B2F25)
+        }
     }
     val body = rimPath(cx, ty, ry, rm)
     drawPath(body, Brush.horizontalGradient(*RIM_STOPS, startX = cx - CR * .8f, endX = cx + CR * .8f))
@@ -521,7 +553,7 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
     val m = rememberTextMeasurer()
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val ink = Fl.ink
+    val ink = Fl.ink; val dark = Fl.dark
     var lastD by remember { mutableIntStateOf(day.value.roundToInt()) }
     var lastW by remember { mutableIntStateOf(wdi.value.roundToInt()) }
     Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -567,7 +599,7 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
                     }
                 } else {
                     val sc = lerp(s0, 1f, gk)
-                    translate(W / 2, ay - sc * fo) { scale(sc, sc, Offset.Zero) { crown(m, 0f, 0f, day.value, numK = cl((gk - .5f) * 2f)) } }
+                    translate(W / 2, ay - sc * fo) { scale(sc, sc, Offset.Zero) { crown(m, 0f, 0f, day.value, numK = cl((gk - .5f) * 2f), dark = dark) } }
                     val fa = 1f - cl((sc * CR - 48f) / 60f)
                     if (fa > 0f) translate(W / 2, ay - sc * fo) { scale(1f, CSN, Offset.Zero) { coinFace(Offset.Zero, sc * CR, 1f, 0f) } }.also { }
                 }
@@ -584,7 +616,7 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
                 val ax = lerp(W / 2, axV, B); val ayy = lerp(ay, vcy, B)
                 val v = if (B > 0f) (wdi.value + 1f) * 1.4f else day.value
                 translate(ax, ayy) { rotate(-turn * 180f / PI.toFloat(), Offset.Zero) { translate(0f, -sc * (CR * sn + rm / 2)) {
-                    scale(sc, sc, Offset.Zero) { crown(m, 0f, 0f, v, rm, sn, vert = B > 0f || A > .2f, numK = 1f - cl(A * 5f)) } } } }
+                    scale(sc, sc, Offset.Zero) { crown(m, 0f, 0f, v, rm, sn, vert = B > 0f || A > .2f, numK = 1f - cl(A * 5f), dark = dark) } } } }
                 if (C <= 0f && B <= 0f) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), 0f, H * .22f), Offset.Zero, Size(W, H * .22f),
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
                 if (C > 0f) {

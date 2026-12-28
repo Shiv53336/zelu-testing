@@ -2,6 +2,11 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.86 (internal) — 2026-12-28
+
+- First launch, month step: headline and crown sit lower with more room between them; soft brown shadow under the crown; TalkBack reads the day and changes it with a swipe.
+- First launch, name step: "What should Zelu call you?", the keyboard opens straight away, a line says the name stays on this phone, and Skip hides once you type.
+
 ## 1.5.85 (internal) — 2026-12-28
 
 - First launch: on the month step the coin starts as the icon the launch left at the top, turns into the coin there and drops onto the crown, instead of the icon fading out while a second coin falls in.
