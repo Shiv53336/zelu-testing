@@ -22,19 +22,19 @@
                 android:strokeColor="@color/zelu_brand_cream"
                 android:strokeLineCap="round"
                 android:strokeLineJoin="round"
-                android:strokeWidth="7" />
+                android:strokeWidth="9" />
             <path
                 android:pathData="M57,31 L32,56"
                 android:strokeColor="@color/zelu_brand_tan"
                 android:strokeLineCap="round"
                 android:strokeLineJoin="round"
-                android:strokeWidth="7" />
+                android:strokeWidth="9" />
             <path
                 android:pathData="M57,46 L47,56"
                 android:strokeColor="@color/zelu_brand_tan_deep"
                 android:strokeLineCap="round"
                 android:strokeLineJoin="round"
-                android:strokeWidth="7" />
+                android:strokeWidth="9" />
         </vector>
     </item>
 </layer-list>

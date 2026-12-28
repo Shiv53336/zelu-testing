@@ -34,9 +34,9 @@ import androidx.compose.foundation.layout.Box
 // app's own screens and the home-screen widget. Coordinates are in a 72-unit square, the part of the launcher grid
 // a phone shows.
 object ZeluMark {
-    const val TOP = 0xFF3B2F25
-    const val BOTTOM = 0xFF211A14
-    const val STROKE = 7f
+    const val TOP = 0xFF5A4535
+    const val BOTTOM = 0xFF241B14
+    const val STROKE = 9f
 
     // Each line: colour, then the points it runs through (x, y pairs).
     val LINES = listOf(

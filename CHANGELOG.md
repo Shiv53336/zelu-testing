@@ -2,6 +2,12 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.93 (internal) — 2026-12-28
+
+- New icon look: thicker lines and a warmer brown tile, so it reads at small sizes and on dark wallpapers. The status-bar icon is bolder.
+- Without SMS access, first launch skips the reading screen and opens the app.
+- Reading screen: the count updates as messages are read, and the sample category chart is a full ring.
+
 ## 1.5.92 (internal) — 2026-12-28
 
 - One gold coin carries through first launch: the month crown shrinks into it, it rests beside your messages, rolls out to ring for reminders, then tips into the progress bar.
