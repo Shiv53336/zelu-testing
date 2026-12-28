@@ -360,7 +360,7 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
 @Composable internal fun FlMonth(onNext: () -> Unit) {
     val context = LocalContext.current
     val start = MonthCycle.rule
-    var wd by remember { mutableStateOf(start.payday && !start.fixed) }
+    var wd by remember { mutableStateOf(false) }   // always opens on a date; the working day is one tap away
     var sat by remember { mutableStateOf(start.sat) }
     val day = remember { Animatable(if (start.payday && start.fixed) start.day.toFloat() else 1f) }
     val wdi = remember { Animatable(if (start.payday && !start.fixed) WD.indexOf(start.fromEnd to start.n).coerceAtLeast(0).toFloat() else 2f) }
@@ -626,9 +626,9 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
                     blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
                 if (C > 0f) {
                     // top and bottom of the standing coin fade into the page
-                    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), vcy - EVIS - 34f, vcy - EVIS + 44f), Offset(-10f, 0f), Size(W + 20f, vcy - EVIS + 44f),
+                    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), 0f, 56f), Offset(-10f, 0f), Size(W + 20f, 56f),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
-                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), vcy + EVIS - 44f, vcy + EVIS + 34f), Offset(-10f, vcy + EVIS - 44f), Size(W + 20f, H),
+                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), H - 56f, H), Offset(-10f, H - 56f), Size(W + 20f, 56f),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
                     // the options beside the rim, rolling with it, and a slim gold index
                     val lab = cl((q - .85f) / .15f); val v1 = wdi.value + 1f
