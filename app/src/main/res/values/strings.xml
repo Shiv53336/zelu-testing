@@ -1255,8 +1255,7 @@
     <string name="fl_resets_day">Your budget resets on the %1$s and runs to the %2$s.</string>
     <string name="fl_resets_wd">Your budget resets %1$s, then %2$s. Weekends move it.</string>
     <string name="fl_sms_head">Your spending,\nwritten down for you</string>
-    <string name="fl_sms_trust">Only your bank SMS are read.
-Nothing leaves this phone.</string>
+    <string name="fl_sms_trust">Only your bank SMS are read.\nNothing leaves this phone.</string>
     <string name="fl_add_myself">I\'ll add them myself</string>
     <string name="fl_restore">Restore a backup</string>
 </resources>

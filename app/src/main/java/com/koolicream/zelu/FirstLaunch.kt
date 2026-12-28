@@ -214,13 +214,13 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
 }
 
 @Composable private fun FlLink(text: String, alpha: Float = 1f, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 44.dp).graphicsLayer { this.alpha = alpha }.clickable(enabled = alpha > .5f) { onClick() }.padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center) { Text(text, color = Fl.soft, fontSize = 15.sp) }
+    Box(Modifier.heightIn(min = 48.dp).graphicsLayer { this.alpha = alpha }.clickable(enabled = alpha > .5f) { onClick() }.padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center) { Text(text, color = Fl.soft, fontSize = 14.sp, maxLines = 1, softWrap = false) }
 }
 
 @Composable private fun FlQuiet(text: String, alpha: Float = 1f, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).graphicsLayer { this.alpha = alpha }.clickable(enabled = alpha > .5f) { onClick() },
-        contentAlignment = Alignment.Center) { Text(text, color = Fl.soft, fontSize = 15.sp) }
+        contentAlignment = Alignment.Center) { Text(text, color = Fl.soft, fontSize = 14.sp, maxLines = 1, softWrap = false) }
 }
 
 // ---- 1. launch: mark draws in, turns into the coin, is tossed and lands back as the icon ---------------------------
@@ -800,7 +800,7 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
 @Composable internal fun FirstLaunchFlow(stage: Stage, content: @Composable (Stage) -> Unit) {
     androidx.compose.animation.Crossfade(stage, Modifier.fillMaxSize().background(Fl.page).systemBarsPadding().imePadding(),
         animationSpec = tween(350), label = "firstLaunch") { s ->
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = FlFont)) {
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = FlFont, letterSpacing = 0.sp)) {
             Box(Modifier.fillMaxSize()) { content(s) }
         }
     }
