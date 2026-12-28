@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.82 (internal) — 2026-12-28
+
+- New first launch: the launch mark turns into a gold coin that is tossed and lands as the icon (tap to hurry). Then your name, the day your month starts (a gold crown for a date, or the coin on its edge for a working day), SMS access (the coin swings across bank messages and turns them into clean payments) and reminders (a small lock screen). Plain white or black pages; Back steps through the questions.
+
 ## 1.5.81 (internal) — 2026-12-27
 
 - Spend: tidier categories card. One 64dp line per category with its bar in the category colour under the name; amount and % on the right; Uncategorised shows "Sort ›" there; 7 shown before "Show all".
