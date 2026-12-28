@@ -2,6 +2,12 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.94 (internal) — 2026-12-28
+
+- New Home: how much is safe to spend until payday, a ring for how much of the month is used, this week's spending by day, next bills and recent payments.
+- Without SMS access, Home has a box to type a payment like "chai 20".
+- Four new themes: Ink + Amber, Ink + Lime, Ink + Mint and Midnight blue, each in light and dark.
+
 ## 1.5.93 (internal) — 2026-12-28
 
 - New icon look: thicker lines and a warmer brown tile, so it reads at small sizes and on dark wallpapers. The status-bar icon is bolder.
