@@ -288,8 +288,8 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
         }
         val n = part(1150f, 460f) * (1f - cl((ms - FLIP + 50f) / 200f))
         if (n > 0f) {
-            val ze = measurer.measure("Ze", TextStyle(fontSize = 40.sp, fontWeight = FontWeight.SemiBold, color = Fl.ink))
-            val lu = measurer.measure("lu", TextStyle(fontSize = 40.sp, fontWeight = FontWeight.SemiBold, color = gold))
+            val ze = measurer.measure("Ze", TextStyle(fontFamily = FlFont, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, color = Fl.ink))
+            val lu = measurer.measure("lu", TextStyle(fontFamily = FlFont, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, color = gold))
             val w = ze.size.width + lu.size.width; val ty = mid.y + mark / 2 + 24.dp.toPx() + (1 - n) * 14.dp.toPx()
             drawText(ze, topLeft = Offset(mid.x - w / 2, ty), alpha = n)
             drawText(lu, topLeft = Offset(mid.x - w / 2 + ze.size.width, ty), alpha = n)
@@ -314,10 +314,10 @@ private fun DrawScope.coin(c: Offset, r: Float, angle: Float, upright: Boolean =
         Canvas(Modifier.padding(top = 32.dp).size(64.dp)) { zeluTile(center, size.width) }
         Spacer(Modifier.height(24.dp))
         Text(stringResource(R.string.fl_call_you), color = Fl.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium,
-            lineHeight = 37.sp, textAlign = TextAlign.Center)
+            lineHeight = 37.sp, letterSpacing = (-.5).sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
         BasicTextField(name, { name = it.take(40) }, singleLine = true,
-            textStyle = TextStyle(color = Fl.ink, fontSize = 36.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+            textStyle = TextStyle(fontFamily = FlFont, color = Fl.ink, fontSize = 36.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
             cursorBrush = SolidColor(Color(0xFFC98E3F)),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) go() }),
@@ -412,7 +412,7 @@ private fun wdLabel(i: Int) = listOf("3rd last", "2nd last", "Last", "1st", "2nd
                     androidx.compose.animation.fadeOut(tween(90))
             }) { t ->
                 Text(t, color = Fl.ink, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, letterSpacing = (-.5).sp,
-                    style = TextStyle(fontFeatureSettings = "tnum"))
+                    style = TextStyle(fontFamily = FlFont, fontFeatureSettings = "tnum"))
             }
             if (wd) { Spacer(Modifier.height(4.dp)); Text(stringResource(R.string.fl_weekends_move), color = Fl.soft, fontSize = 13.sp, lineHeight = 16.sp) }
         }
@@ -509,7 +509,7 @@ private fun DrawScope.crown(m: TextMeasurer, cx: Float, ty: Float, v: Float, rm:
             val a = (dd - v) * CSTEP; if (abs(a) > 1.4f) continue
             val c = cos(a); val x = cx + CR * sin(a); val y = ty + ry * c + rm / 2
             val on = abs(dd - v) < .5f; val k = if (on) 1f else .35f + .5f * c
-            val st = TextStyle(fontSize = (52f / (density * fontScale)).sp, fontWeight = FontWeight.SemiBold)
+            val st = TextStyle(fontFamily = FlFont, fontSize = (52f / (density * fontScale)).sp, fontWeight = FontWeight.SemiBold)
             val hi = m.measure("$dd", st.copy(color = Color(0xFFFFF0C8)))
             val lo = m.measure("$dd", st.copy(color = if (on) Color(0xFF281804) else Color(0xFF462E0E)))
             scale(c, 1f, Offset(x, y)) {
@@ -636,7 +636,7 @@ private fun edgeX(cx: Float, dy: Float): Float { val rk = CR * EK; val t = min(1
                     for (dd in 1..6) {
                         val dy = (dd - v1) * EGAP; if (abs(dy) > EVIS * .95f) continue
                         val on = abs(dd - v1) < .5f; val t = abs(dy) / (EVIS * .95f)
-                        val l = m.measure(wdLabel(dd - 1), TextStyle(fontSize = ((if (on) 34f else 22f) / (density * fontScale)).sp,
+                        val l = m.measure(wdLabel(dd - 1), TextStyle(fontFamily = FlFont, fontSize = ((if (on) 34f else 22f) / (density * fontScale)).sp,
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = ink))
                         drawText(l, topLeft = Offset(edgeX(EX0, dy) + 24f, vcy + dy - l.size.height / 2f), alpha = lab * (if (on) 1f else max(0f, .7f - .65f * t)))
                     }
@@ -659,7 +659,7 @@ private val SMS_ROWS = listOf(
 
 private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size: Float, color: Color, weight: FontWeight = FontWeight.Normal,
                            right: Boolean = false, alpha: Float = 1f, maxW: Int = Int.MAX_VALUE, center: Boolean = false) {
-    val l = m.measure(s, TextStyle(fontSize = size.sp, fontWeight = weight, color = color), maxLines = 1,
+    val l = m.measure(s, TextStyle(fontFamily = FlFont, fontSize = size.sp, fontWeight = weight, color = color), maxLines = 1,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, constraints = androidx.compose.ui.unit.Constraints(maxWidth = maxW))
     drawText(l, topLeft = Offset(when { right -> x - l.size.width; center -> x - l.size.width / 2; else -> x }, y - l.size.height / 2), alpha = alpha)
 }
@@ -672,8 +672,8 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
     val head = out(cl(ms / 450f)); val tail = out(cl((ms - end) / 400f))
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(80.dp))
-        Text(stringResource(R.string.fl_sms_head), color = Fl.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium, lineHeight = 37.sp,
-            letterSpacing = (-.5).sp, maxLines = 2,
+        Text(stringResource(R.string.fl_sms_head), color = Fl.ink, fontSize = 31.sp, fontWeight = FontWeight.Medium, lineHeight = 36.sp,
+            letterSpacing = (-.6).sp, maxLines = 2,
             textAlign = TextAlign.Center, modifier = Modifier.graphicsLayer { alpha = head; translationY = (1 - head) * 12.dp.toPx() })
         Spacer(Modifier.height(24.dp))
         val ink = Fl.ink; val soft = Fl.soft; val bub = if (Fl.dark) Color(0xFF141416) else Color(0xFFF7F7F7); val inc = Fl.income; val dark = Fl.dark
@@ -720,7 +720,7 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
             if (!drawn) { val e = io(cl((ms - end - 150f) / 650f)); if (e < 1f) coin(Offset(lerp(x0, -24.dp.toPx() - R * 2.4f, e), y0), R, -e * 3f * PI.toFloat(), alpha = out(cl(ms / 400f))) }
         }
         Spacer(Modifier.height(24.dp))
-        Text(stringResource(R.string.fl_sms_trust), color = Fl.soft, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 20.sp,
+        Text(stringResource(R.string.fl_sms_trust), color = Fl.soft, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 22.sp,
             modifier = Modifier.padding(horizontal = 8.dp).graphicsLayer { alpha = tail })
         if (denied) Text(stringResource(R.string.sms_is_needed_to_read), color = ZColor.Warn, fontSize = 13.sp, textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp))
@@ -799,7 +799,19 @@ private fun DrawScope.text(m: TextMeasurer, s: String, x: Float, y: Float, size:
 /** The first-launch screens, one after another on a plain page; each fades out as the next rises in. */
 @Composable internal fun FirstLaunchFlow(stage: Stage, content: @Composable (Stage) -> Unit) {
     androidx.compose.animation.Crossfade(stage, Modifier.fillMaxSize().background(Fl.page).systemBarsPadding().imePadding(),
-        animationSpec = tween(350), label = "firstLaunch") { s -> Box(Modifier.fillMaxSize()) { content(s) } }
+        animationSpec = tween(350), label = "firstLaunch") { s ->
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = FlFont)) {
+            Box(Modifier.fillMaxSize()) { content(s) }
+        }
+    }
 }
+
+/** Inter (small Latin subset with ₹), used on the first-launch screens only. */
+internal val FlFont = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(R.font.inter_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(R.font.inter_medium, FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(R.font.inter_semibold, FontWeight.SemiBold),
+    androidx.compose.ui.text.font.Font(R.font.inter_semibold, FontWeight.Bold),
+)
 
 internal val FIRST_LAUNCH = setOf(Stage.NAME, Stage.MONTH, Stage.PERM, Stage.NOTIF)
