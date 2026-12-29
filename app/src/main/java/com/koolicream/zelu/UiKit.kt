@@ -392,7 +392,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
     // Glass: slightly see-through. Most phones cannot blur what is behind, so it stays 82% solid to keep the icons readable.
     val bar = (if (dark) Color(0xFF2A2A2A) else Color(0xFF141414)).copy(alpha = 0.82f)
     val onInk = Color.White
-    val offInk = Color(0xFFB0B0B0)
+    val offInk = Color(0xFF909090)
     val gold = Color(0xFFD4B06A)
     val solid = bar.copy(alpha = 1f)   // for the + sign and icon cut-outs
     val shape = RoundedCornerShape(36.dp)
@@ -429,9 +429,10 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
             val span = slotOf(to) - slotOf(from)
             val t = if (to == from) 1f else ((pos.value - from) / (to - from)).coerceIn(0f, 1f)
             val stretch = if (dragging) 10.dp else (kotlin.math.sin(t * Math.PI).toFloat() * minOf(34f, kotlin.math.abs(span) * w.value * 0.25f)).dp
-            val cs = RoundedCornerShape(30.dp)
-            Box(Modifier.offset(x = w * slotOf(pos.value) - stretch / 2).width(w + stretch).fillMaxHeight()
-                .clip(cs).background(Color.White.copy(alpha = 0.14f)))
+            // A gold dot under the open tab; it slides and stretches between tabs.
+            val dw = 6.dp + stretch * 0.5f
+            Box(Modifier.offset(x = w * slotOf(pos.value) + w / 2 - dw / 2, y = maxHeight - 10.dp).width(dw).height(6.dp)
+                .clip(RoundedCornerShape(3.dp)).background(gold))
         }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             items.forEachIndexed { i, (key, label) ->
@@ -446,7 +447,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     // Icons only; the tab name is still read out by TalkBack.
-                    NavGlyph(i, on, if (on) gold else offInk, tc, solid, Modifier.size(30.dp).graphicsLayer { scaleX = dip; scaleY = dip })
+                    NavGlyph(i, on, if (on) gold else offInk, tc, solid, Modifier.offset(y = (-2).dp).size(30.dp).graphicsLayer { scaleX = dip; scaleY = dip })
                 }
             }
         }
