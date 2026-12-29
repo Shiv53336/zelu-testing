@@ -104,6 +104,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -358,65 +360,121 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
 }
 
 @Composable internal fun BottomNav(view: Tab, modifier: Modifier, onPick: (Tab) -> Unit) {
-    // Floating glass bar. A brighter capsule slides (and stretches mid-way) to the open tab; drag along the bar to scrub.
-    // Closed tabs: Phosphor outline in muted ink. Open tab: Phosphor duotone, soft fill in the tab colour, and a bold name.
-    data class NavItem(val key: Tab, val label: String, val icon: PhIcon, val light: Long, val dark: Long)
+    // Floating glass bar from the approved mock. A glass capsule slides (and stretches mid-way) to the open tab; drag along the bar to scrub.
+    // Custom icons drawn for Zelu: each has one coloured part that moves when its tab opens (door rises, receipt lines draw, slice spins, dot pops).
+    data class NavItem(val key: Tab, val label: String, val light: Long, val dark: Long)
     val items = listOf(
-        NavItem(Tab.LEDGER, "Home", Ph.House, 0xFFF26B1D, 0xFFFF8A3D), NavItem(Tab.PAYEES, "Payments", Ph.Receipt, 0xFFE5484D, 0xFFFF6369),
-        NavItem(Tab.SPEND, "Insights", Ph.ChartDonut, 0xFF2F80ED, 0xFF5AA2FF), NavItem(Tab.DUES, "Bills", Ph.CalendarCheck, 0xFF12A150, 0xFF3DD68C),
+        NavItem(Tab.LEDGER, "Home", 0xFFF26B1D, 0xFFFF8A3D), NavItem(Tab.PAYEES, "Payments", 0xFFE5484D, 0xFFFF6369),
+        NavItem(Tab.SPEND, "Insights", 0xFF2F80ED, 0xFF5AA2FF), NavItem(Tab.DUES, "Bills", 0xFF12A150, 0xFF3DD68C),
     )
     val sel = items.indexOfFirst { it.key == view }.coerceAtLeast(0)
     val pos = remember { androidx.compose.animation.core.Animatable(sel.toFloat()) }
     var dragging by remember { mutableStateOf(false) }
-    LaunchedEffect(sel) { if (!dragging) pos.animateTo(sel.toFloat(), tween(380, easing = ZEaseOut)) }
+    val cubic = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)   // 1-(1-k)^3
+    var from by remember { mutableStateOf(sel.toFloat()) }
+    var to by remember { mutableStateOf(sel.toFloat()) }
+    LaunchedEffect(sel) { if (!dragging) { from = pos.value; to = sel.toFloat(); pos.animateTo(to, tween(380, easing = cubic)) } }
     val scope = rememberCoroutineScope()
+    val dark = ZTheme.dark
     val shape = RoundedCornerShape(36.dp)
+    // Glass: no backdrop blur on most phones, so the fill is a little more solid than the mock's 62%.
+    val glass = if (dark) Color(0xFF28282C).copy(alpha = 0.90f) else Color(0xFFFAFAFC).copy(alpha = 0.90f)
+    val hi = if (dark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.9f)
+    val edge = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val rim = androidx.compose.ui.graphics.Brush.verticalGradient(0f to hi, 0.12f to edge, 1f to edge)
     Box(
-        modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+        modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 14.dp, end = 14.dp, bottom = 16.dp)
             .fillMaxWidth().height(72.dp)
-            .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.16f))
-            .clip(shape).background(ZColor.Card.copy(alpha = if (ZTheme.dark) 0.88f else 0.92f))
-            .border(1.dp, ZColor.Line.copy(alpha = 0.6f), shape)
+            .shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.14f))
+            .clip(shape).background(glass).border(1.dp, rim, shape)
             .padding(6.dp)
             .pointerInput(items.size) {
                 val w = size.width / items.size.toFloat()
                 detectHorizontalDragGestures(
                     onDragStart = { o -> dragging = true; scope.launch { pos.snapTo(((o.x - w / 2) / w).coerceIn(0f, items.size - 1f)) } },
-                    onDragEnd = { dragging = false; val i = kotlin.math.round(pos.value).toInt(); scope.launch { pos.animateTo(i.toFloat(), tween(240, easing = ZEaseOut)) }; onPick(items[i].key) },
-                    onDragCancel = { dragging = false; scope.launch { pos.animateTo(sel.toFloat(), tween(240, easing = ZEaseOut)) } },
+                    onDragEnd = { dragging = false; val i = kotlin.math.round(pos.value).toInt(); from = pos.value; to = i.toFloat(); scope.launch { pos.animateTo(i.toFloat(), tween(380, easing = cubic)) }; onPick(items[i].key) },
+                    onDragCancel = { dragging = false; from = pos.value; to = sel.toFloat(); scope.launch { pos.animateTo(sel.toFloat(), tween(380, easing = cubic)) } },
                 ) { ch, dx -> ch.consume(); scope.launch { pos.snapTo((pos.value + dx / w).coerceIn(0f, items.size - 1f)) }
                     val i = kotlin.math.round(pos.value).toInt(); if (items[i].key != view) onPick(items[i].key) }
             },
     ) {
-        // The capsule: one tab wide, stretched by up to 34dp while it travels between tabs.
-        val frac = pos.value - kotlin.math.floor(pos.value)
-        val stretch = (kotlin.math.sin(frac * Math.PI).toFloat() * 34f).dp
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val w = maxWidth / items.size
+            // One bulge per move, sized by distance (capped at 34dp); a fixed 10dp while the finger drags.
+            val span = to - from
+            val t = if (span == 0f) 1f else ((pos.value - from) / span).coerceIn(0f, 1f)
+            val stretch = if (dragging) 10.dp else (kotlin.math.sin(t * Math.PI).toFloat() * minOf(34f, kotlin.math.abs(span) * w.value * 0.25f)).dp
+            val cs = RoundedCornerShape(30.dp)
             Box(Modifier.offset(x = w * pos.value - stretch / 2).width(w + stretch).fillMaxHeight()
-                .shadow(6.dp, RoundedCornerShape(30.dp), ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.10f))
-                .clip(RoundedCornerShape(30.dp)).background(if (ZTheme.dark) Color.White.copy(alpha = 0.14f) else Color.White))
+                .shadow(8.dp, cs, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.10f))
+                .clip(cs).background(if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.9f))
+                .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(0f to hi, 0.15f to Color.Transparent), cs))
         }
         Row(Modifier.fillMaxSize()) {
             items.forEachIndexed { i, t ->
                 val on = i == sel
                 val src = remember { MutableInteractionSource() }
-                val pressed by src.collectIsPressedAsState()
-                val dip by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else if (on) 1.08f else 1f, tween(200, easing = ZEaseOut), label = "dip")
-                val tone by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(260, easing = ZEaseOut), label = "tone")
+                val dip by androidx.compose.animation.core.animateFloatAsState(if (on) 1.08f else 1f, tween(250, easing = ZEaseOut), label = "dip")
+                val tc by androidx.compose.animation.animateColorAsState(if (on) ZColor.Ink else ZColor.Muted, tween(200), label = "tc")
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = src, indication = null) { onPick(t.key) }
                         .testTag("nav-" + t.key.key).buttonLabel(t.label),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    Box(Modifier.size(28.dp).graphicsLayer { scaleX = dip; scaleY = dip }, contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.Icon(t.icon.tone, null, tint = Color(if (ZTheme.dark) t.dark else t.light),
-                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = tone; scaleX = 0.8f + 0.2f * tone; scaleY = 0.8f + 0.2f * tone })
-                        androidx.compose.material3.Icon(t.icon.line, null, tint = if (on) ZColor.Ink else ZColor.Muted, modifier = Modifier.fillMaxSize())
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Text(t.label, color = if (on) ZColor.Ink else ZColor.Muted, fontSize = 11.sp,
+                    NavGlyph(i, on, Color(if (dark) t.dark else t.light), tc,
+                        Modifier.size(28.dp).graphicsLayer { scaleX = dip; scaleY = dip })
+                    Spacer(Modifier.height(3.dp))
+                    Text(t.label, color = tc, fontSize = 11.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, modifier = Unspoken)
+                }
+            }
+        }
+    }
+}
+
+private val navHouse by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M12 2.8 2.6 10.4a1 1 0 0 0 .6 1.8H4.5V20a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-7.8h1.3a1 1 0 0 0 .6-1.8z").toPath() }
+private val navReceipt by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M5.5 2h13A1.5 1.5 0 0 1 20 3.5V22l-2.7-1.8L14.7 22 12 20.2 9.3 22l-2.6-1.8L4 22V3.5A1.5 1.5 0 0 1 5.5 2z").toPath() }
+private val navCalTop by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2.5 2.5 0 0 1 2.5 2.5V8H2.5V6.5A2.5 2.5 0 0 1 5 4h1V3a1 1 0 0 1 1-1z").toPath() }
+private val navCalBody by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M2.5 10h19v9a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 19z").toPath() }
+
+// One tab icon on a 24-unit grid. Closed tabs sit at 55% ink; the open tab's coloured part plays its move once.
+@Composable private fun NavGlyph(i: Int, on: Boolean, accent: Color, ink: Color, modifier: Modifier) {
+    val still = com.koolicream.zelu.rememberReduceMotion()
+    val k = remember { androidx.compose.animation.core.Animatable(1f) }
+    val k2 = remember { androidx.compose.animation.core.Animatable(1f) }   // receipt's second line, 80ms behind
+    LaunchedEffect(on) {
+        if (on && !still) {
+            k.snapTo(0f); k2.snapTo(0f)
+            launch { k2.animateTo(1f, tween(450, delayMillis = 80, easing = ZEaseOut)) }
+            k.animateTo(1f, tween(if (i == 2) 700 else if (i == 3) 400 else 450, easing = ZEaseOut))
+        } else { k.snapTo(1f); k2.snapTo(1f) }
+    }
+    val a = if (on) 1f else 0.55f
+    val paper = ZColor.Paper
+    Canvas(modifier) {
+        val u = size.minDimension / 24f
+        scale(u, androidx.compose.ui.geometry.Offset.Zero) {
+            val p = k.value
+            when (i) {
+                0 -> {
+                    drawPath(navHouse, ink.copy(alpha = ink.alpha * a))
+                    val h = 7f * p
+                    drawRoundRect(accent, androidx.compose.ui.geometry.Offset(10f, 21.5f - h), androidx.compose.ui.geometry.Size(4f, h), androidx.compose.ui.geometry.CornerRadius(1f))
+                }
+                1 -> {
+                    drawPath(navReceipt, ink.copy(alpha = ink.alpha * a))
+                    val p2 = k2.value
+                    drawLine(paper, androidx.compose.ui.geometry.Offset(8f, 8f), androidx.compose.ui.geometry.Offset(8f + 8f * p, 8f), 2f, StrokeCap.Round)
+                    drawLine(accent, androidx.compose.ui.geometry.Offset(8f, 12.5f), androidx.compose.ui.geometry.Offset(8f + 5f * p2, 12.5f), 2f, StrokeCap.Round)
+                }
+                2 -> {
+                    val r = 7.6f; val tl = androidx.compose.ui.geometry.Offset(12f - r, 12f - r); val sz = androidx.compose.ui.geometry.Size(2 * r, 2 * r)
+                    drawCircle(ink.copy(alpha = ink.alpha * a), r, androidx.compose.ui.geometry.Offset(12f, 12f), style = Stroke(4.6f))
+                    drawArc(accent.copy(alpha = a), -200f * (1f - p), 105.6f, false, tl, sz, style = Stroke(4.6f, cap = StrokeCap.Round))
+                }
+                else -> {
+                    drawPath(navCalTop, ink.copy(alpha = ink.alpha * a)); drawPath(navCalBody, ink.copy(alpha = ink.alpha * a))
+                    drawCircle(accent, 2.6f * p, androidx.compose.ui.geometry.Offset(15.5f, 15f))
                 }
             }
         }
