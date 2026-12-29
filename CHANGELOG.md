@@ -2,6 +2,10 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.100 (internal) — 2026-12-29
+
+- Same as 1.5.99 alpha, for internal testers: the new look, no-SMS screens, recurring bills picker and new Split.
+
 ## 1.5.99 (alpha) — 2026-12-29
 
 - New Split: pick people, then split equally, by amounts or by shares, with a bar showing each person's part.
