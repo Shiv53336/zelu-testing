@@ -1210,7 +1210,7 @@ private fun sstep(a: Float, b: Float, x: Float): Float { val k = ((x - a) / (b -
         }
     }
     val dark = ZTheme.dark
-    Canvas(modifier.size(112.dp, 54.dp)
+    Canvas(modifier.size(80.dp, 40.dp)
         .semantics(mergeDescendants = true) {
             role = androidx.compose.ui.semantics.Role.Switch
             contentDescription = "Dark theme"
@@ -1230,7 +1230,7 @@ private fun sstep(a: Float, b: Float, x: Float): Float { val k = ((x - a) / (b -
         }) {
         val H = size.height; val W = size.width; val R = H * 21f / 54f; val sy = H / 2; val sx = W - H / 2
         val tr = W - H; val q = p.value.coerceIn(-0.02f, 1.02f); val qc = q.coerceIn(0f, 1f); val d = night
-        val mx = H / 2 + tr * q; val px = W / 112f
+        val mx = H / 2 + tr * q; val px = W / 112f * 1.4f
         fun mixC(a: Color, b: Color, k: Float) = androidx.compose.ui.graphics.lerp(a, b, k.coerceIn(0f, 1f))
         // stars and sparks around the switch (drawn outside its bounds, under it)
         stars.forEach { s ->
