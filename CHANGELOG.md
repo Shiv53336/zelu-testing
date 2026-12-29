@@ -2,7 +2,7 @@
 
 Each release lists what users see. Newest first.
 
-## 1.5.100 (internal) — 2026-12-29
+## 1.6.00 (internal) — 2026-12-29
 
 - Same as 1.5.99 alpha, for internal testers: the new look, no-SMS screens, recurring bills picker and new Split.
 
