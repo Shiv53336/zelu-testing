@@ -63,7 +63,7 @@ import org.json.JSONObject
 // What kind of due a reminder is, for its colour on Home's Upcoming payments.
 internal enum class DueType { EMI, AUTOPAY, CARD, BILL }
 
-private fun dueType(r: Reminder): DueType {
+internal fun dueType(r: Reminder): DueType {
     val t = ((r.counterparty ?: "") + " " + r.raw).lowercase()
     return when {
         r.minAmount != null || r.account.contains(" CC ") || r.account.startsWith("CC ") || r.account.endsWith(" CC") -> DueType.CARD
@@ -97,7 +97,7 @@ internal fun shownAmount(r: Reminder, rows: List<Row>): Double {
     return if (r.amount > u * 2.5) u else r.amount
 }
 
-private fun dueName(r: Reminder): String {
+internal fun dueName(r: Reminder): String {
     val n = niceName(r.counterparty?.takeIf { it.isNotBlank() } ?: "Bill")
     // "Union Bank OF" (cut off in the SMS) reads as the bank's full name.
     return fullBankName(n)
@@ -327,7 +327,7 @@ private val PAY_APPS = listOf(
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun PayAppsSheet(amount: Double, name: String, onDismiss: () -> Unit) {
+@Composable internal fun PayAppsSheet(amount: Double, name: String, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val apps = remember {
         PAY_APPS.mapNotNull { (pkg, label) ->

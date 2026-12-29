@@ -859,24 +859,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                         periodLabel = rangeLabel,
                         onOpenPayee = { open(Page.Payee(it)) }, onMerge = { from, into -> renamePayee(from, into) })
                     Tab.INVEST -> InvestView(rows) { title, r -> drill = title to r }
-                    Tab.DUES -> RemindersView(reminders, rows, reminderState, s::markReminder,
-                        onMandatesChanged = { scope.launch { reminders = withContext(Dispatchers.IO) { Storage.loadReminders(context) } } },
-                        onAdd = { n, a, d, r -> scope.launch {
-                            withContext(Dispatchers.IO) { Storage.addManualReminder(context, n, a, d, r) }
-                            reminders = withContext(Dispatchers.IO) { Storage.loadReminders(context) } } },
-                        onRemove = { id -> scope.launch {
-                            withContext(Dispatchers.IO) { Storage.removeManualReminder(context, id) }
-                            reminders = withContext(Dispatchers.IO) { Storage.loadReminders(context) } } },
-                        adding = addingBill, setAdding = { addingBill = it },
-                        tab = duesTab, onTab = { duesTab = it },
-                        people = { PeopleTab(rows, repaid, groups, groupOf, { lendPerson = it }, { borrowPerson = it }) { t, r -> drill = t to r } },
-                        planPill = {
-                            // The fixed plan lives behind this pill; a dot means Zelu has a payment to ask about on the plan page.
-                            val hint = remember(rows, fixedPlan, notFixed) { FixedPlan.suggestions(rows, fixedPlan, notFixed, Dates.todayMonth()).isNotEmpty() }
-                            HeroPill(if (fixedPlan.isEmpty()) stringResource(R.string.set_up_plan) else stringResource(R.string.plan_pill, money(FixedPlan.setAside(fixedPlan))),
-                                dot = hint) { open(Page.Fixed) }
-                        },
-                        planBar = remember(fixedPlan, rows, fixedPaid) { if (fixedPlan.isEmpty()) null else monthProgress(fixedPlan, rows, Dates.todayMonth(), fixedPaid) })
+                    Tab.DUES -> BillsPage(s)
                 }
                 }
             }
