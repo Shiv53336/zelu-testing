@@ -50,7 +50,9 @@ private fun ymd(c: CalDate) = "%04d-%02d-%02d".format(c.y, c.m + 1, c.d)
 private fun catIcon(c: String) = PhMore.forCategory(c) ?: PhMore.Question
 private fun dayLabel(d: String) = "${d.substring(8).toInt()} ${Period.short(d)}"
 
-@Composable internal fun InsightsPage(s: AppState) {
+private const val STORY_MIN = 15
+
+@Composable internal fun InsightsPage(s: AppState, onAddPayment: () -> Unit = { s.addNew = true }) {
     val p = if (Period.isRange(s.period)) s.period else "month"
     val months = Period.months(p, s.month)
     val name = Period.name(p, s.month)
@@ -60,17 +62,70 @@ private fun dayLabel(d: String) = "${d.substring(8).toInt()} ${Period.short(d)}"
     val inPeriod = remember(rows, from, to) { rows.filter { it.date in from..to } }
     val totals = remember(rows, months) { months.associateWith { monthSpend(rows, it) } }
     val total = totals.values.sum()
+    // Without SMS, Insights waits for enough payments to say something real.
+    val count = remember(s.rows, from, to) { s.rows.count { it.kind == Kind.EXPENSE && it.date in from..to } }
+    val few = !s.smsOk && count < STORY_MIN
+    val label = if (p == "month") Period.short(s.month) else name
 
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         PeriodPicker(s)
-        EventsStrip(s, inPeriod, from, to, name)
+        EventsStrip(s, inPeriod, from, to, name, emptyText = if (few) "Trips and events show up here once you tag a payment with one." else null)
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SummaryLine(rows, p, s.month, total, months.size, name)
-            if (p == "month") MonthCalendar(s, rows) else RangeCalendar(s, rows, months, totals)
+            if (few) Text(buildAnnotatedString {
+                if (count == 0) append("Nothing added in ${if (p == "month") Dates.monthLong(s.month) else name} yet")
+                else {
+                    withStyle(SpanStyle(color = ZColor.Ink, fontWeight = FontWeight.SemiBold)) { append(money(total)) }
+                    append(" added in $label · " + plural(count, "payment", "payments"))
+                }
+            }, color = ZColor.Muted, fontSize = 14.sp)
+            else SummaryLine(rows, p, s.month, total, months.size, label)
+            if (p == "month") MonthCalendar(s, rows, blank = few && count == 0) else RangeCalendar(s, rows, months, totals)
         }
-        Section("Where it went") { Bubbles(s, inPeriod, months.size) }
-        Section("Your $name story") { Story(s, rows, inPeriod, p, months, totals) }
-        Section("Month by month") { MonthByMonth(s, rows, p) }
+        if (few) {
+            StartCard(count, p == "month" && s.month == Dates.todayMonth(), onAddPayment)
+            SmsCard()
+        } else {
+            Section("Where it went") { Bubbles(s, inPeriod, months.size) }
+            Section("Your $name story") { Story(s, rows, inPeriod, p, months, totals) }
+            Section("Month by month") { MonthByMonth(s, rows, p) }
+        }
+    }
+}
+
+@Composable private fun StartCard(count: Int, thisMonth: Boolean, onAdd: () -> Unit) = CardBox {
+    val more = STORY_MIN - count
+    Text(if (count == 0) "Insights start with your payments" else "Your story needs a few more payments", color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(4.dp))
+    Text(if (count == 0) "Add $STORY_MIN payments and Zelu shows where your money went, your month story and how months compare."
+        else "Add $more more${if (thisMonth) " this month" else ""} and Zelu shows where your money went and how it compares.", color = ZColor.Muted, fontSize = 14.sp)
+    Spacer(Modifier.height(16.dp))
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(ZColor.Line)) {
+        if (count > 0) Box(Modifier.fillMaxWidth(count / STORY_MIN.toFloat()).fillMaxHeight().clip(CircleShape).background(InGold))
+    }
+    Text("$count of $STORY_MIN payments", color = ZColor.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+    Spacer(Modifier.height(16.dp))
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF141414))
+        .clickable(role = Role.Button) { onAdd() }, contentAlignment = Alignment.Center) {
+        Text("Add a payment", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable private fun SmsCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ZColor.Card).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Get the full picture", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text("Allow SMS reading and Zelu adds every bank payment for you.", color = ZColor.Muted, fontSize = 13.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        // Same route as Home's Allow: the app's settings page, where SMS can be turned on.
+        Text("Allow", color = RevInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape)
+            .background(ZColor.Paper).clickable(role = Role.Button) {
+                try {
+                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", ctx.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) { CrashLog.warn("Insights.allow", e) }
+            }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 16.dp))
     }
 }
 
@@ -83,7 +138,7 @@ private fun dayLabel(d: String) = "${d.substring(8).toInt()} ${Period.short(d)}"
     Column(mod.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ZColor.Card).padding(16.dp), content = content)
 
 // ---- Events in {period} ----
-@Composable private fun EventsStrip(s: AppState, inPeriod: List<Row>, from: String, to: String, name: String) {
+@Composable private fun EventsStrip(s: AppState, inPeriod: List<Row>, from: String, to: String, name: String, emptyText: String? = null) {
     val events = remember(inPeriod, Events.byId) {
         inPeriod.mapNotNull { r -> Events.of(r)?.let { it to r } }.groupBy({ it.first }, { it.second }).map { (ev, rs) ->
             val ongoing = s.rows.any { Events.of(it) == ev && (it.date < from || it.date > to) }
@@ -97,7 +152,7 @@ private fun dayLabel(d: String) = "${d.substring(8).toInt()} ${Period.short(d)}"
             Text("All events", color = ZColor.Muted, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(8.dp))
                 .clickable(role = Role.Button) { s.eventsOpen = true }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp))
         }
-        if (events.isEmpty()) Text("No events in $name", color = ZColor.Muted, fontSize = 14.sp)
+        if (events.isEmpty()) Text(emptyText ?: "No events in $name", color = ZColor.Muted, fontSize = 14.sp)
         else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             events.forEach { e ->
                 val ev = e[0] as String; val cat = e[1] as String; val n = e[3] as Int
@@ -138,7 +193,7 @@ private fun dayLabel(d: String) = "${d.substring(8).toInt()} ${Period.short(d)}"
 }
 
 // ---- Calendar: one month with bills, or a grid of mini months ----
-@Composable private fun MonthCalendar(s: AppState, rows: List<Row>) {
+@Composable private fun MonthCalendar(s: AppState, rows: List<Row>, blank: Boolean = false) {
     val byDay = remember(rows) { rows.groupBy { it.date } }
     val ids = remember(s.reminders) { s.reminders.associateBy { it.id.hashCode().toLong() } }
     val y = s.month.take(4).toInt(); val m = s.month.substring(5, 7).toInt() - 1
@@ -154,6 +209,7 @@ private fun dayLabel(d: String) = "${d.substring(8).toInt()} ${Period.short(d)}"
         month = y to m,
         onMonth = { yy, mm -> s.month = "%04d-%02d".format(yy, mm + 1); s.daySel = 0 },
         embedded = true,
+        blank = blank,
     )
 }
 
@@ -276,7 +332,10 @@ else listOf(Color(0xFF141414) to Color.White, Color(0xFFFBE6D6) to Color(0xFF5A2
     if (p == "month") {
         val m = months[0]; val prev = Dates.shiftMonth(m, -1)
         val cur = remember(rows, m) { Analytics.categoryTotals(rows, m, "All") }
-        val old = remember(rows, prev) { Analytics.categoryTotals(rows, prev, "All") }
+        // While the month runs, compare with the same days of last month.
+        val cut = if (m == now) MonthCycle.dayIndex(m, Dates.today()) else 99
+        val old = remember(rows, prev, cut) { Analytics.categoryTotals(rows.filter { MonthCycle.monthOf(it.date) != prev || MonthCycle.dayIndex(prev, it.date) <= cut }, prev, "All") }
+        val days = if (m == now) MonthCycle.range(m).let { (a, _) -> ", ${a.substring(8).toInt()}–${Dates.today().substring(8).toInt()}" } else ""
         if (old.values.sum() > 0) {
             val deltas = (cur.keys + old.keys).map { it to (cur[it] ?: 0.0) - (old[it] ?: 0.0) }.sortedByDescending { it.second }
             val up = deltas.first(); val dn = deltas.last()
@@ -287,7 +346,7 @@ else listOf(Color(0xFF141414) to Color.White, Color(0xFFFBE6D6) to Color(0xFF5A2
                 val pc = if (b > 0) Math.round((a - b) / b * 100).toInt() else null
                 StoryHead(up.first, fg)
                 Text(when { pc == null -> "New this month"; pc > 0 -> "Up $pc%"; pc < 0 -> "Down ${-pc}%"; else -> "No change" }, color = fg, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-                Text("${money(a)} in ${Period.short(m)} vs ${money(b)} in ${Dates.monthLong(prev)}.", color = fg, fontSize = 15.sp)
+                Text("${money(a)} ${if (m == now) "this month" else "in " + Period.short(m)} vs ${money(b)} in ${Period.short(prev)}", color = fg, fontSize = 15.sp)
                 Spark(spark(up.first), catColor(up.first))
             }
             val (b2, f2) = frameColors(2)
@@ -302,7 +361,7 @@ else listOf(Color(0xFF141414) to Color.White, Color(0xFFFBE6D6) to Color(0xFF5A2
                 val diff = cur.values.sum() - old.values.sum()
                 val top = deltas.sortedByDescending { kotlin.math.abs(it.second) }.take(5).sortedByDescending { it.second }
                 val mx = top.maxOfOrNull { kotlin.math.abs(it.second) }?.coerceAtLeast(1.0) ?: 1.0
-                Text("Compared with ${Dates.monthLong(prev)}", color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("Compared with ${Period.short(prev)}$days", color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 Text("${money(kotlin.math.abs(diff))} ${if (diff > 0) "more" else "less"} overall", color = fg, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 top.forEach { (c, v) -> Diverge(c, v, mx, fg) }

@@ -3,9 +3,6 @@ package com.koolicream.zelu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -47,19 +44,23 @@ internal object Period {
     fun name(p: String, month: String): String = months(p, month).let { m ->
         if (isRange(p)) short(m.first()) + " – " + short(m.last()) else Dates.monthLong(month)
     }
-    fun title(p: String, month: String) = when {
-        p == "year" -> Dates.todayMonth().take(4)
-        isRange(p) -> name(p, month) + " " + Dates.todayMonth().take(4)
+    fun title(p: String, month: String) = when (p) {
+        "3m" -> "Last 3 months"
+        "6m" -> "Last 6 months"
+        "year" -> "This year"
         else -> Dates.monthLong(month) + " " + month.take(4)
     }
-    fun subtitle(p: String, month: String): String = when (p) {
-        "3m", "6m" -> "${p.dropLast(1)} months, up to today"
-        "year" -> "Jan – " + short(Dates.todayMonth())
-        else -> MonthCycle.range(month).let { (a, b) ->
-            val end = if (month == Dates.todayMonth()) Dates.today() else b
-            "${a.substring(8).toInt()} ${short(a)} – ${end.substring(8).toInt()} ${short(end)}"
-        }
+    fun subtitle(p: String, month: String): String = if (isRange(p)) name(p, month) + " " + Dates.todayMonth().take(4)
+    else MonthCycle.range(month).let { (a, b) ->
+        val end = if (month == Dates.todayMonth()) Dates.today() else b
+        if (short(a) == short(end)) "${a.substring(8).toInt()} – ${end.substring(8).toInt()} ${short(end)}"
+        else "${a.substring(8).toInt()} ${short(a)} – ${end.substring(8).toInt()} ${short(end)}"
     }
+}
+
+private object PerIc {
+    val CaretDown by lazy { PhIcon(phVec("PerCaretDownT", "M208,96l-80,80L48,96Z"), phVec("PerCaretDownL", "M215.39,92.94A8,8,0,0,0,208,88H48a8,8,0,0,0-5.66,13.66l80,80a8,8,0,0,0,11.32,0l80-80A8,8,0,0,0,215.39,92.94ZM128,164.69,67.31,104H188.69Z")) }
+    val Check by lazy { PhIcon(phVec("PerCheckT", "M232,56V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Z"), phVec("PerCheckL", "M205.66,85.66l-96,96a8,8,0,0,1-11.32,0l-40-40a8,8,0,0,1,11.32-11.32L104,164.69l90.34-90.35a8,8,0,0,1,11.32,11.32Z")) }
 }
 
 /** Spending (less refunds tied to a purchase) between two dates, as Home counts it. */
@@ -92,59 +93,43 @@ internal fun kMoney(v: Double) = when {
     val first = remember(s.rows) { s.rows.minOfOrNull { it.date }?.let { MonthCycle.monthOf(it) } ?: now }
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        RoundIconButton(PhMore.CaretLeft, "Previous month", p == "month" && s.month > first) { s.month = Dates.shiftMonth(s.month, -1); s.daySel = 0 }
+        RoundIconButton(PhMore.CaretLeft, if (p == "month") "Previous month" else "Previous month, not available for ranges", p == "month" && s.month > first) { s.month = Dates.shiftMonth(s.month, -1); s.daySel = 0 }
         Column(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { open = true }
             .semantics { contentDescription = "Change period, " + Period.title(p, s.month) }, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(Period.title(p, s.month), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Text(Period.subtitle(p, s.month) + "  ▾", color = ZColor.Muted, fontSize = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(Period.subtitle(p, s.month), color = ZColor.Muted, fontSize = 13.sp)
+                Spacer(Modifier.width(4.dp))
+                Box(Modifier.size(12.dp)) {
+                    Icon(PerIc.CaretDown.tone, null, tint = InGold.copy(alpha = 0.6f), modifier = Modifier.size(12.dp))
+                    Icon(PerIc.CaretDown.line, null, tint = ZColor.Muted, modifier = Modifier.size(12.dp))
+                }
+            }
         }
-        RoundIconButton(PhMore.CaretRight, "Next month", p == "month" && s.month < now) { s.month = Dates.shiftMonth(s.month, 1); s.daySel = 0 }
+        RoundIconButton(PhMore.CaretRight, if (p == "month") "Next month" else "Next month, not available for ranges", p == "month" && s.month < now) { s.month = Dates.shiftMonth(s.month, 1); s.daySel = 0 }
     }
     if (open) PeriodSheet(s, p) { open = false }
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable private fun PeriodSheet(s: AppState, p: String, close: () -> Unit) {
-    val rows = remember(s.rows, s.excludeEmi) { spendRowsOf(s) }
-    val months = remember(rows) { Analytics.monthsUpTo(Dates.todayMonth(), 12) }
-    val totals = remember(rows) { months.map { monthSpend(rows, it) } }
-    val usual = totals.dropLast(1).filter { it > 0 }.let { if (it.isEmpty()) 0.0 else it.average() }
-    val max = (totals.maxOrNull() ?: 0.0).coerceAtLeast(1.0)
     ZSheet(close) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Text("Period", color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(ZColor.Paper).padding(4.dp)) {
-                listOf("month" to "Month", "3m" to "3 months", "6m" to "6 months", "year" to "Year").forEach { (k, v) ->
-                    val on = k == p
-                    Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(10.dp)).background(if (on) ZColor.Card else Color.Transparent)
-                        .clickable(role = Role.RadioButton) { s.period = k; if (k != "month") { s.month = Dates.todayMonth(); close() } }, contentAlignment = Alignment.Center) {
-                        Text(v, color = if (on) ZColor.Ink else ZColor.Muted, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+            listOf("month" to "By month", "3m" to "Last 3 months", "6m" to "Last 6 months", "year" to "This year").forEach { (k, v) ->
+                val on = k == p
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.RadioButton) {
+                        if (k != p) { s.period = k; s.daySel = 0; if (k != "month") s.month = Dates.todayMonth() }
+                        close()
+                    }.semantics { contentDescription = v + if (on) ", selected" else "" }.padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(v, color = ZColor.Ink, fontSize = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                    if (on) Box(Modifier.size(20.dp)) {
+                        Icon(PerIc.Check.tone, null, tint = InGold.copy(alpha = 0.3f), modifier = Modifier.size(20.dp))
+                        Icon(PerIc.Check.line, null, tint = RevInk, modifier = Modifier.size(20.dp))
                     }
                 }
-            }
-            Spacer(Modifier.height(16.dp))
-            LazyVerticalGrid(GridCells.Fixed(3), Modifier.heightIn(max = 420.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(months.indices.toList()) { i ->
-                    val m = months[i]; val sel = p == "month" && m == s.month; val hi = usual > 0 && totals[i] > usual * 1.1
-                    Column(Modifier.clip(RoundedCornerShape(14.dp)).background(if (sel) Color(0xFF141414) else ZColor.Paper)
-                        .clickable { s.period = "month"; s.month = m; s.daySel = 0; close() }.padding(12.dp)
-                        .semantics { contentDescription = Dates.monthLong(m) + ", " + money(totals[i]) }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(Period.short(m), color = if (sel) Color.White.copy(alpha = 0.7f) else ZColor.Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                            if (i == months.lastIndex) Text("Now", color = Color(0xFF141414), fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.background(InGold, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
-                        }
-                        Text(kMoney(totals[i]), color = if (sel) Color.White else ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
-                        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(ZColor.Line)) {
-                            Box(Modifier.fillMaxWidth((totals[i] / max).toFloat()).fillMaxHeight().background(if (hi) Color(0xFFD93C3C) else if (sel) InGold else ZColor.Muted))
-                        }
-                    }
-                }
-            }
-            if (usual > 0) Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(12.dp, 4.dp).background(Color(0xFFD93C3C), CircleShape))
-                Text("  Over your usual ${kMoney(usual)} a month", color = ZColor.Muted, fontSize = 12.sp)
             }
         }
     }

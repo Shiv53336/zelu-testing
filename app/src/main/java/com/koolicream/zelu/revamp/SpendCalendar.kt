@@ -126,6 +126,8 @@ fun SpendCalendarScreen(
     month: Pair<Int, Int>? = null,
     onMonth: ((Int, Int) -> Unit)? = null,
     embedded: Boolean = false,
+    // No payments yet: plain days, no heat, no bills strip, today only outlined.
+    blank: Boolean = false,
 ) {
     val still = rememberReduceMotion()
     var view by remember { mutableStateOf(1) }               // 0 week, 1 month, 2 year
@@ -181,7 +183,7 @@ fun SpendCalendarScreen(
                             onDay = { d -> if (live) { sel = d; tileRects[d.d]?.let { open(Pop.Day(d), it) } } },
                             onBills = { if (live) open(Pop.Bills, footRect) },
                             clock = if (live) clock else ({ 2000f }), tileRects = if (live) tileRects else HashMap(), onFoot = { if (live) footRect = it },
-                            selected = (pop as? Pop.Day)?.date)
+                            selected = (pop as? Pop.Day)?.date, blank = blank)
                     }
                     Box(Modifier.graphicsLayer {
                         val k = Out.transform((clock() / 550f).coerceIn(0f, 1f))
@@ -294,7 +296,7 @@ private fun MonthPage(
     y: Int, m: Int, today: CalDate, sel: CalDate, weekOnly: Boolean,
     spendOn: (CalDate) -> Double, billsIn: (Int, Int) -> List<CalBill>,
     onPrev: () -> Unit, onNext: () -> Unit, onDay: (CalDate) -> Unit, onBills: () -> Unit,
-    clock: () -> Float, tileRects: HashMap<Int, Rect>, onFoot: (Rect) -> Unit, selected: CalDate?,
+    clock: () -> Float, tileRects: HashMap<Int, Rect>, onFoot: (Rect) -> Unit, selected: CalDate?, blank: Boolean = false,
 ) {
     val n = daysIn(y, m); val first = firstCol(y, m)
     val spend = (1..n).map { spendOn(CalDate(y, m, it)) }
@@ -335,13 +337,13 @@ private fun MonthPage(
                             if (d in 1..n) {
                                 val date = CalDate(y, m, d)
                                 DayTile(date, today, spend[d - 1], max, bills.filter { it.date == date }, selected == date,
-                                    Modifier.onGloballyPositioned { tileRects[d] = it.boundsInRoot() }) { onDay(date) }
+                                    blank = blank, mod = Modifier.onGloballyPositioned { tileRects[d] = it.boundsInRoot() }) { onDay(date) }
                             }
                         }
                     }
                 }
             }
-            BillsFooter(bills, today, Modifier.onGloballyPositioned { onFoot(it.boundsInRoot()) }, onBills)
+            if (!blank) BillsFooter(bills, today, Modifier.onGloballyPositioned { onFoot(it.boundsInRoot()) }, onBills)
         }
         PageCurl(Modifier.align(Alignment.BottomEnd))
         }
@@ -349,7 +351,17 @@ private fun MonthPage(
 }
 
 @Composable
-private fun DayTile(date: CalDate, today: CalDate, spent: Double, max: Double, bills: List<CalBill>, selected: Boolean, mod: Modifier, onTap: () -> Unit) {
+private fun DayTile(date: CalDate, today: CalDate, spent: Double, max: Double, bills: List<CalBill>, selected: Boolean, blank: Boolean = false, mod: Modifier, onTap: () -> Unit) {
+    if (blank) {
+        val isToday = date == today
+        Box(mod.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(ZColor.Card)
+            .then(if (isToday || selected) Modifier.border(if (selected) 2.dp else 1.5.dp, ZColor.Ink, RoundedCornerShape(12.dp)) else Modifier)
+            .clickable(onClick = onTap).semantics { contentDescription = "${date.d} ${MONTHS[date.m]}" + if (isToday) ", today" else "" },
+            contentAlignment = Alignment.Center) {
+            Text("${date.d}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (before(today, date)) ZColor.Muted else ZColor.Ink)
+        }
+        return
+    }
     val isToday = date == today
     val future = before(today, date)
     val states = bills.map { stateOf(it, today) }
