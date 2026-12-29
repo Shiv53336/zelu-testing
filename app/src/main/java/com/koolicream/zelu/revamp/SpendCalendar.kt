@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -301,7 +302,7 @@ private fun MonthPage(
         Box(Modifier.matchParentSize().padding(horizontal = 8.dp).offset(y = 4.dp)
             .background(lerp(surf, Color.Black, 0.12f), RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)))
         Box(Modifier.shadow(6.dp, shape, ambientColor = Teal.shadow.copy(alpha = 0.10f), spotColor = Teal.shadow.copy(alpha = 0.08f)).clip(shape).background(surf)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+        Column(Modifier.fillMaxWidth().animateContentSize(tween(450, easing = Out)).padding(12.dp)) {
             // Header: ‹ Nov   December   Jan ›
             Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val (_, pm) = shift(y, m, -1); val (_, nm) = shift(y, m, 1)
