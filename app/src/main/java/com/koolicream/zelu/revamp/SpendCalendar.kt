@@ -87,19 +87,19 @@ private val MONTHS = listOf("January", "February", "March", "April", "May", "Jun
 private val WEEKDAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 private val Out = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-// Teal palette (user-supplied); dark values derived.
+// Revamp palette: black #141414, gold #C8A04E and greys (name kept so the code below is unchanged).
 private object Teal {
     val dark get() = ZTheme.dark
-    val primary get() = if (dark) Color(0xFF5FB3B8) else Color(0xFF14595E)
-    val on get() = if (dark) Color(0xFF06191B) else Color.White
-    val good get() = if (dark) Color(0xFF6FC2C7) else Color(0xFF1A666C)
-    val text get() = if (dark) Color(0xFF8FD0D4) else Color(0xFF145055)
-    val wash get() = if (dark) Color(0xFF183235) else Color(0xFFDCEDEE)
-    val tint get() = if (dark) Color(0xFF132628) else Color(0xFFE8F4F4)
-    val deep get() = if (dark) Color(0xFFE8F4F4) else Color(0xFF1B383B)
-    val shadow get() = Color(0xFF1B383B)
-    val amber get() = if (dark) Color(0xFFF2C45A) else Color(0xFF9A6A00)
-    val amberLine get() = if (dark) Color(0xFFC9952A) else Color(0xFFD99A00)
+    val primary get() = if (dark) Color(0xFFEDEDED) else Color(0xFF141414)
+    val on get() = if (dark) Color(0xFF141414) else Color.White
+    val good get() = if (dark) Color(0xFFD6D6D6) else Color(0xFF141414)
+    val text get() = if (dark) Color(0xFFCFCFCF) else Color(0xFF3A3A3A)
+    val wash get() = if (dark) Color(0xFF2E2E2E) else Color(0xFFE4E4E4)
+    val tint get() = if (dark) Color(0xFF242424) else Color(0xFFF0F0F0)
+    val deep get() = if (dark) Color(0xFFF5F5F5) else Color(0xFF141414)
+    val shadow get() = Color(0xFF141414)
+    val amber get() = if (dark) Color(0xFFDDBB6E) else Color(0xFF8A6A1E)
+    val amberLine get() = Color(0xFFC8A04E)
     val late get() = Color(0xFFD64545)
 }
 
@@ -122,10 +122,14 @@ fun SpendCalendarScreen(
     paymentsOn: (CalDate) -> List<CalPay>,
     billsIn: (y: Int, m: Int) -> List<CalBill>,
     onMarkPaid: (CalBill) -> Unit,
+    // Embedded in a page (Insights): no own scroll, tabs or header; the shared month drives it and its arrows change it.
+    month: Pair<Int, Int>? = null,
+    onMonth: ((Int, Int) -> Unit)? = null,
+    embedded: Boolean = false,
 ) {
     val still = rememberReduceMotion()
     var view by remember { mutableStateOf(1) }               // 0 week, 1 month, 2 year
-    var ym by remember { mutableStateOf(today.y to today.m) }
+    var ym by remember { mutableStateOf(month ?: (today.y to today.m)) }
     var sel by remember { mutableStateOf(today) }
     var pop by remember { mutableStateOf<Pop?>(null) }
     val origin = remember { mutableStateOf(Rect.Zero) }
@@ -151,6 +155,7 @@ fun SpendCalendarScreen(
         if (overlay != null) return
         val next = shift(ym.first, ym.second, by)
         sel = CalDate(next.first, next.second, 1)
+        onMonth?.invoke(next.first, next.second)
         if (still) { ym = next; base = next; return }
         forward = by > 0
         scope.launch {
@@ -159,17 +164,16 @@ fun SpendCalendarScreen(
             overlay = null
         }
     }
+    LaunchedEffect(month) { if (month != null && month != ym && overlay == null) { ym = month; base = month; sel = CalDate(month.first, month.second, 1) } }
     BackHandler(enabled = pop != null) { close() }
 
-    Box(Modifier.fillMaxSize().background(ZColor.Paper)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 120.dp)) {
-            Segmented(listOf("Week", "Month", "Year"), view) { view = it }
+    Box(if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize().background(ZColor.Paper)) {
+        Column(if (embedded) Modifier.fillMaxWidth().padding(top = 16.dp) else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 120.dp)) {
+            if (!embedded) Segmented(listOf("Week", "Month", "Year"), view) { view = it }
             if (view == 2) {
                 YearView(ym.first, today, spendOn) { m -> ym = ym.first to m; base = ym; sel = CalDate(ym.first, m, 1); view = 1 }
             } else {
-                BigDate(sel)
-                MonthSummary(ym.first, ym.second, spendOn)
-                Spacer(Modifier.height(26.dp))
+                if (!embedded) { BigDate(sel); MonthSummary(ym.first, ym.second, spendOn); Spacer(Modifier.height(26.dp)) }
                 Box {
                     val page: @Composable (Pair<Int, Int>, Boolean) -> Unit = { p, live ->
                         MonthPage(p.first, p.second, today, sel, view == 0, spendOn, billsIn,
