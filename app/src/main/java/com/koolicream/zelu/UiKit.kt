@@ -1,5 +1,9 @@
 package com.koolicream.zelu
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
@@ -1154,22 +1158,134 @@ internal fun moneyInput(v: String): String {
     androidx.compose.material3.Icon(icon, null, tint = color, modifier = modifier.size(px))
 }
 
-// Light/dark toggle: shows a moon in light mode and a sun in dark mode. Saves like the menu's Dark theme switch.
-private val PhSun by lazy { PhIcon(phVec("SunTone", "M184,128a56,56,0,1,1-56-56A56,56,0,0,1,184,128Z"), phVec("SunLine", "M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z")) }
-private val PhMoon by lazy { PhIcon(phVec("MoonTone", "M227.89,147.89A96,96,0,1,1,108.11,28.11,96.09,96.09,0,0,0,227.89,147.89Z"), phVec("MoonLine", "M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z")) }
+// Light/dark toggle: a moon rolls along a sunken groove and covers the sun. At the eclipse, sparks spiral out
+// and settle as stars around the switch. Tap to toggle, or drag the moon. Saves like the menu's Dark theme switch.
+private class Spark(val th: Float, val sp: Float, val life: Float, val w: Float, val j: Float)
+private class Star(val x: Float, val y: Float, val s: Float, val k: Float, val tw: Float)
+private class Crater(val th: Float, val ph: Float, val r: Float, val d: Float)
+private val EclCraters by lazy { val r = java.util.Random(7); List(14) { Crater(r.nextFloat() * 6.283f, kotlin.math.acos(r.nextFloat() * 2 - 1), 0.08f + r.nextFloat() * 0.16f, 0.55f + r.nextFloat() * 0.35f) } }
+private val EclSpark = listOf(Color(0xFFFFE699), Color(0xFFFFBD6B), Color(0xFFF5856B), Color(0xFFEB788F), Color(0xFF8C80F5), Color(0xFFC7C9E0))
+private fun sstep(a: Float, b: Float, x: Float): Float { val k = ((x - a) / (b - a)).coerceIn(0f, 1f); return k * k * (3 - 2 * k) }
 
 @Composable fun ThemeToggle(modifier: Modifier = Modifier) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val ic = if (ZTheme.dark) PhSun else PhMoon
-    Box(modifier.size(48.dp).clip(CircleShape).background(ZColor.Card)
-        .clickable {
-            ZTheme.dark = !ZTheme.dark
-            ctx.getSharedPreferences("zelu_theme", android.content.Context.MODE_PRIVATE).edit().putBoolean("dark", ZTheme.dark).apply()
-        }.buttonLabel(if (ZTheme.dark) "Light theme" else "Dark theme"),
-        contentAlignment = Alignment.Center) {
-        Box(Modifier.size(22.dp)) {
-            androidx.compose.material3.Icon(ic.tone, null, Modifier.fillMaxSize(), tint = ZColor.Ink.copy(alpha = 0.2f))
-            androidx.compose.material3.Icon(ic.line, null, Modifier.fillMaxSize(), tint = ZColor.Ink)
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val calm = remember { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val p = remember { androidx.compose.animation.core.Animatable(if (ZTheme.dark) 1f else 0f) }
+    var night by remember { mutableStateOf(if (ZTheme.dark) 1f else 0f) }
+    var tot by remember { mutableStateOf(-1f) }
+    var t by remember { mutableStateOf(0f) }
+    var sparks by remember { mutableStateOf(emptyList<Spark>()) }
+    var stars by remember { mutableStateOf(emptyList<Star>()) }
+    var starA by remember { mutableStateOf(0f) }
+    fun save(dark: Boolean) {
+        if (ZTheme.dark == dark) return
+        ZTheme.dark = dark
+        ctx.getSharedPreferences("zelu_theme", android.content.Context.MODE_PRIVATE).edit().putBoolean("dark", dark).apply()
+    }
+    fun goTo(v: Float, vel: Float = 0f) { scope.launch {
+        if (calm) p.snapTo(v) else p.animateTo(v, androidx.compose.animation.core.spring(0.9f, 220f), vel)
+    } }
+    LaunchedEffect(ZTheme.dark) { val g = if (ZTheme.dark) 1f else 0f; if (!p.isRunning && kotlin.math.abs(p.value - g) > 0.5f) goTo(g) }
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) androidx.compose.runtime.withFrameNanos { n ->
+            val dt = if (last == 0L) 0f else ((n - last) / 1e9f).coerceAtMost(0.05f); last = n; t += dt
+            val q = p.value.coerceIn(0f, 1f)
+            val f = sstep(0.35f, 0.985f, q); night += (f - night) * (1 - kotlin.math.exp(-dt * if (f > night) 20f else 6f))
+            if (q > 0.97f) {
+                if (tot < 0f) {
+                    tot = 0f; save(true)
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    if (!calm) { val r = java.util.Random(n)
+                        sparks = List(70) { Spark(r.nextFloat() * 6.283f, 30f + r.nextFloat() * 110f, 1.4f + r.nextFloat() * 1.2f, 1f + r.nextFloat() * 1.4f, r.nextFloat()) }
+                        stars = List(40) { Star(r.nextFloat() * 2 - 1, r.nextFloat() * 2 - 1, 0.6f + r.nextFloat() * 1.1f, 0.3f + r.nextFloat() * 0.7f, r.nextFloat() * 6f) } }
+                } else tot += dt
+            } else if (q < 0.9f) { tot = -1f; if (q < 0.5f) save(false) }
+            if (tot > 2.7f && sparks.isNotEmpty()) sparks = emptyList()
+            val goal = if (q > 0.6f && stars.isNotEmpty()) 1f else 0f
+            starA += (goal - starA) * (1 - kotlin.math.exp(-dt * if (goal > starA) 2f else 6f))
+            if (goal == 0f && starA < 0.01f && stars.isNotEmpty()) stars = emptyList()
+        }
+    }
+    val dark = ZTheme.dark
+    Canvas(modifier.size(112.dp, 54.dp)
+        .semantics(mergeDescendants = true) {
+            role = androidx.compose.ui.semantics.Role.Switch
+            contentDescription = "Dark theme"
+            stateDescription = if (dark) "On" else "Off"
+        }
+        .pointerInput(Unit) {
+            detectTapGestures { goTo(if (p.targetValue > 0.5f) 0f else 1f) }
+        }
+        .pointerInput(Unit) {
+            val tr = size.width - size.height.toFloat()
+            val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            detectHorizontalDragGestures(
+                onDragStart = { vt.resetTracking() },
+                onDragEnd = { val v = vt.calculateVelocity().x / tr; goTo(if (p.value + v.coerceIn(-4f, 4f) * 0.12f > 0.5f) 1f else 0f, v) },
+                onDragCancel = { goTo(if (p.value > 0.5f) 1f else 0f) },
+            ) { ch: androidx.compose.ui.input.pointer.PointerInputChange, dx: Float -> vt.addPosition(ch.uptimeMillis, ch.position); scope.launch { p.snapTo((p.value + dx / tr).coerceIn(0f, 1f)) } }
+        }) {
+        val H = size.height; val W = size.width; val R = H * 21f / 54f; val sy = H / 2; val sx = W - H / 2
+        val tr = W - H; val q = p.value.coerceIn(-0.02f, 1.02f); val qc = q.coerceIn(0f, 1f); val d = night
+        val mx = H / 2 + tr * q; val px = W / 112f
+        fun mixC(a: Color, b: Color, k: Float) = androidx.compose.ui.graphics.lerp(a, b, k.coerceIn(0f, 1f))
+        // stars and sparks around the switch (drawn outside its bounds, under it)
+        stars.forEach { s ->
+            val a = starA * s.k * (0.75f + 0.25f * kotlin.math.sin(t * 1.5f + s.tw))
+            drawCircle(Color(0xFFF2F3FA).copy(alpha = a.coerceIn(0f, 1f)), s.s * px, Offset(W / 2 + s.x * 150 * px, sy + s.y * 110 * px))
+        }
+        fun sp(s: Spark, tt: Float): Offset {
+            val x = (tt / 2.4f).coerceAtMost(1f); val e = 1 - Math.pow((1 - x).toDouble(), 1.7).toFloat()
+            val rr = (12 + s.sp * e + 40 * e * e) * px; val th = s.th + 3.2f * (x - x * x / 2)
+            return Offset(sx + rr * kotlin.math.cos(th), sy - rr * kotlin.math.sin(th))
+        }
+        if (tot >= 0f) sparks.forEach { s ->
+            if (tot < s.life) {
+                val x = tot / s.life; val k = ((x * 1.2f + s.j * 0.3f).coerceIn(0f, 1f) * 5)
+                val i = k.toInt().coerceAtMost(4)
+                drawLine(mixC(EclSpark[i], EclSpark[i + 1], k - i).copy(alpha = (1 - sstep(0.7f, 1f, x)) * 0.95f),
+                    sp(s, (tot - 0.07f).coerceAtLeast(0f)), sp(s, tot), s.w * px, StrokeCap.Round)
+            }
+        }
+        // groove
+        val groove = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(px, px, W - px, H - px, androidx.compose.ui.geometry.CornerRadius(H / 2))) }
+        clipPath(groove) {
+            drawRect(mixC(Color(0xFFECEAE6), Color(0xFF181A21), d))
+            drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.22f - 0.1f * d), 0.35f to Color.Transparent, 1f to Color.White.copy(alpha = 0.6f * (1 - d))))
+            drawRect(Brush.radialGradient(listOf(Color(0xFFFFC86E).copy(alpha = 0.35f * (1 - d)), Color.Transparent), Offset(sx, sy), R * 3))
+            drawRect(Brush.radialGradient(0.6f to Color.Black.copy(alpha = 0.28f * (1 - 0.7f * d)), 1f to Color.Transparent, center = Offset(mx + px, sy + 3 * px), radius = R * 1.5f))
+            // sun
+            drawCircle(Brush.radialGradient(0f to Color(0xFFFFFEF3), 0.5f to Color(0xFFFBE7A0), 0.85f to Color(0xFFF2BE5E), 1f to Color(0xFFC98845),
+                center = Offset(sx - R * 0.25f, sy - R * 0.3f), radius = R * 0.92f), R * 0.92f, Offset(sx, sy))
+            // corona and diamond ring
+            val cor = if (tot < 0f) 0.35f * sstep(0.88f, 0.97f, qc) else 0.55f + 0.45f * kotlin.math.exp(-tot * 0.9f)
+            if (cor > 0.01f) drawRect(Brush.radialGradient(0.48f to Color(0xFFFFF6E1).copy(alpha = 0.9f * cor), 0.6f to Color(0xFFFFECC8).copy(alpha = 0.35f * cor), 1f to Color.Transparent, center = Offset(mx, sy), radius = R * 2.1f))
+            val fl = sstep(0.86f, 0.95f, qc) * (1 - sstep(0.965f, 0.99f, qc))
+            if (fl > 0.01f) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFFAEB).copy(alpha = fl), Color.Transparent), Offset(mx + R - px, sy), 14 * px), 14 * px, Offset(mx + R - px, sy))
+            // moon: rolls, craters cross the face, lit from the sun side
+            val moon = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(mx, sy), R)) }
+            clipPath(moon) {
+                drawRect(mixC(Color(0xFFD4D6DE), Color(0xFF464A58), sstep(0.1f, 0.9f, d)), Offset(mx - R, sy - R), Size(2 * R, 2 * R))
+                val roll = q * tr / R
+                EclCraters.forEach { k ->
+                    val a = k.th + roll; val x = kotlin.math.sin(k.ph) * kotlin.math.cos(a); val z = kotlin.math.sin(k.ph) * kotlin.math.sin(a); val y = kotlin.math.cos(k.ph)
+                    if (z >= 0f) {
+                        val c = Offset(mx + x * R * 0.92f, sy + y * R * 0.92f); val rr = k.r * R; val sq = z.coerceAtLeast(0.25f)
+                        rotate(Math.toDegrees(kotlin.math.atan2(y, x).toDouble()).toFloat(), c) {
+                            scale(sq, 1f, c) {
+                                drawCircle(Color(0xFF282C3C).copy(alpha = 0.18f * k.d), rr, c)
+                                drawCircle(Color.White.copy(alpha = 0.12f * (1 - d)), rr * 0.8f, c + Offset(0.25f * rr, 0f))
+                            }
+                        }
+                    }
+                }
+                val kk = (1 - (sx - mx).coerceAtLeast(1f) / tr).coerceIn(0f, 1f)
+                drawRect(Brush.horizontalGradient(0f to Color(0xFF0A0C14).copy(alpha = 0.55f - 0.25f * (1 - d)), (0.35f + 0.4f * kk) to Color(0xFF0A0C14).copy(alpha = 0.15f), 1f to Color(0xFFFFF0C8).copy(alpha = 0.35f * (1 - d)), startX = mx - R, endX = mx + R))
+                drawRect(Brush.radialGradient(0f to Color.White.copy(alpha = 0.18f), 1f to Color.Black.copy(alpha = 0.25f), center = Offset(mx - R * 0.35f, sy - R * 0.4f), radius = R))
+            }
         }
     }
 }
