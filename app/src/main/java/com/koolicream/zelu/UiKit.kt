@@ -485,11 +485,19 @@ private val navReceipt by lazy { androidx.compose.ui.graphics.vector.PathParser(
 private val navCalTop by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2.5 2.5 0 0 1 2.5 2.5V8H2.5V6.5A2.5 2.5 0 0 1 5 4h1V3a1 1 0 0 1 1-1z").toPath() }
 private val navCalBody by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M2.5 10h19v9a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 19z").toPath() }
 
-// One tab icon on a 24-unit grid. All tabs in full ink; the open tab's coloured part is gold.
+// One tab icon on a 24-unit grid. All tabs in full ink; the open tab's coloured part is gold and animates once.
 @Composable private fun NavGlyph(i: Int, on: Boolean, accent: Color, ink: Color, cut: Color, modifier: Modifier) {
-    // Static: icons are drawn at their finished pose (no animation on open).
+    // The open tab's gold part plays its move once (door rises, receipt lines draw, slice spins, dot pops).
+    val still = com.koolicream.zelu.rememberReduceMotion()
     val k = remember { androidx.compose.animation.core.Animatable(1f) }
-    val k2 = remember { androidx.compose.animation.core.Animatable(1f) }
+    val k2 = remember { androidx.compose.animation.core.Animatable(1f) }   // receipt's second line, 80ms behind
+    LaunchedEffect(on) {
+        if (on && !still) {
+            k.snapTo(0f); k2.snapTo(0f)
+            launch { k2.animateTo(1f, tween(450, delayMillis = 80, easing = ZEaseOut)) }
+            k.animateTo(1f, tween(if (i == 2) 700 else if (i == 3) 400 else 450, easing = ZEaseOut))
+        } else { k.snapTo(1f); k2.snapTo(1f) }
+    }
     val a = 1f
     val paper = cut
     Canvas(modifier) {
