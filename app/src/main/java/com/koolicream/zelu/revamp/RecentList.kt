@@ -67,7 +67,7 @@ fun RecentSection(
                     val m = today[i - 1].minute - p.minute
                     if (m > 90) QuietGap(kotlin.math.round(m / 60f).toInt(), rail)
                 }
-                TimelineRow(p, first = i == 0, last = i == today.lastIndex, rail = rail) { onPayment(p) }
+                TimelineRow(p, i, first = i == 0, last = i == today.lastIndex, rail = rail) { onPayment(p) }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -90,7 +90,7 @@ fun RecentSection(
     }
 }
 
-@Composable private fun TimelineRow(p: RecentPay, first: Boolean, last: Boolean, rail: Color, onTap: () -> Unit) {
+@Composable private fun TimelineRow(p: RecentPay, index: Int, first: Boolean, last: Boolean, rail: Color, onTap: () -> Unit) {
     val icon = when { p.unsorted -> PhMore.Question; p.received -> RecentIn; else -> PhMore.forCategory(p.category) ?: PhMore.Receipt }
     val card = ZColor.Card
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).zPress().clickable(onClick = onTap), verticalAlignment = Alignment.CenterVertically) {
@@ -105,9 +105,8 @@ fun RecentSection(
             drawCircle(if (p.unsorted) Gold else ZColor.Ink, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
         }
         Spacer(Modifier.width(12.dp - 4.dp))
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(ZColor.Ink.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
-            DuoIcon(icon, 22.dp, ZColor.Ink)
-        }
+        val tint = when { p.unsorted -> Gold; p.received -> (if (ZTheme.dark) Color(0xFF5BC48A) else Color(0xFF1E7A46)); else -> catColor(p.category) }
+        PhTile(icon, tint, PhMove.RISE, play = p.id, delayMs = 300 + index * 50, tileSize = 44.dp, iconSize = 22.dp, corner = 12.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(p.name, color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
