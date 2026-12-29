@@ -887,27 +887,8 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 }
                 }
             }
-            // Dues: add a bill; Home: add a payment. A round + button that stays put while the page scrolls.
-            val addSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-            val addPressed by addSrc.collectIsPressedAsState()
-            if (view == Tab.DUES || view == Tab.LEDGER) Box(
-                Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.navigationBars).padding(end = 14.dp, bottom = 100.dp)
-                    .graphicsLayer { val s = if (addPressed) 0.94f else 1f; scaleX = s; scaleY = s }
-                    .then(Modifier.shadow(14.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.22f)))
-                    .size(56.dp).clip(CircleShape).background(ZColor.Ink)
-                    .clickable(interactionSource = addSrc, indication = null) { if (view == Tab.DUES) addingBill = true else addNew = true }
-                    .then(if (view == Tab.LEDGER) Modifier.testTag("add-transaction") else Modifier)
-                    .buttonLabel(if (view == Tab.DUES) "Add bill" else "Add payment"),
-                contentAlignment = Alignment.Center,
-            ) {
-                val plus = ZColor.Paper
-                androidx.compose.foundation.Canvas(Modifier.size(26.dp)) {
-                    val u = size.width / 24f; val w = 2.4f * u
-                    drawLine(plus, androidx.compose.ui.geometry.Offset(12 * u, 5 * u), androidx.compose.ui.geometry.Offset(12 * u, 19 * u), w, androidx.compose.ui.graphics.StrokeCap.Round)
-                    drawLine(plus, androidx.compose.ui.geometry.Offset(5 * u, 12 * u), androidx.compose.ui.geometry.Offset(19 * u, 12 * u), w, androidx.compose.ui.graphics.StrokeCap.Round)
-                }
-            }
-            BottomNav(view, Modifier.align(Alignment.BottomCenter)) { view = it; daySel = 0; DuesUndo.shown = null }
+            BottomNav(view, Modifier.align(Alignment.BottomCenter), if (view == Tab.DUES) "Add bill" else "Add payment",
+                { if (view == Tab.DUES) addingBill = true else addNew = true }) { view = it; daySel = 0; DuesUndo.shown = null }
             if (view == Tab.DUES) DuesUndoBar(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 100.dp, start = 16.dp, end = 16.dp))
             // Back closes the Undo pill first.
             androidx.activity.compose.BackHandler(DuesUndo.shown != null) { DuesUndo.shown = null }

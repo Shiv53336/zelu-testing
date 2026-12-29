@@ -363,15 +363,12 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp))
 }
 
-@Composable internal fun BottomNav(view: Tab, modifier: Modifier, onPick: (Tab) -> Unit) {
-    // Floating glass bar from the approved mock. A glass capsule slides (and stretches mid-way) to the open tab; drag along the bar to scrub.
+@Composable internal fun BottomNav(view: Tab, modifier: Modifier, addLabel: String = "Add payment", onAdd: () -> Unit = {}, onPick: (Tab) -> Unit) {
+    // Floating bar: black on light screens, light on dark screens. Five slots: Home, Payments, +, Insights, Bills.
+    // A capsule slides (and stretches mid-way) to the open tab, gliding over the + slot; drag along the bar to scrub.
     // Custom icons drawn for Zelu: each has one coloured part that moves when its tab opens (door rises, receipt lines draw, slice spins, dot pops).
-    data class NavItem(val key: Tab, val label: String, val light: Long, val dark: Long)
-    val items = listOf(
-        NavItem(Tab.LEDGER, "Home", 0xFFC8A04E, 0xFFD4B06A), NavItem(Tab.PAYEES, "Payments", 0xFFC8A04E, 0xFFD4B06A),
-        NavItem(Tab.SPEND, "Insights", 0xFFC8A04E, 0xFFD4B06A), NavItem(Tab.DUES, "Bills", 0xFFC8A04E, 0xFFD4B06A),
-    )
-    val sel = items.indexOfFirst { it.key == view }.coerceAtLeast(0)
+    val items = listOf(Tab.LEDGER to "Home", Tab.PAYEES to "Payments", Tab.SPEND to "Insights", Tab.DUES to "Bills")
+    val sel = items.indexOfFirst { it.first == view }.coerceAtLeast(0)
     val pos = remember { androidx.compose.animation.core.Animatable(sel.toFloat()) }
     var dragging by remember { mutableStateOf(false) }
     val cubic = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)   // 1-(1-k)^3
@@ -379,58 +376,80 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
     var to by remember { mutableStateOf(sel.toFloat()) }
     LaunchedEffect(sel) { if (!dragging) { from = pos.value; to = sel.toFloat(); pos.animateTo(to, tween(380, easing = cubic)) } }
     val scope = rememberCoroutineScope()
-    val dark = ZTheme.dark
+    // Tab index (0..3) to slot (0..4), skipping slot 2 where + sits, and back.
+    fun slotOf(p: Float) = p + (p - 1f).coerceIn(0f, 1f)
+    fun tabOf(s: Float) = when { s <= 1f -> s; s >= 3f -> s - 1f; else -> 1f + (s - 1f) / 2f }.coerceIn(0f, 3f)
+    val inv = !ZTheme.dark   // true = black bar
+    val bar = if (inv) Color(0xFF141414) else Color(0xFFF5F5F5)
+    val onInk = if (inv) Color.White else Color(0xFF141414)
+    val offInk = Color(0xFF8A8A8A)
+    val gold = Color(if (inv) 0xFFD4B06A else 0xFFC8A04E)
     val shape = RoundedCornerShape(36.dp)
-    // Glass: no backdrop blur on most phones, so the fill is a little more solid than the mock's 62%.
-    val glass = if (dark) Color(0xFF28282C).copy(alpha = 0.90f) else Color(0xFFFAFAFC).copy(alpha = 0.90f)
-    val hi = if (dark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.9f)
-    val edge = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-    val rim = androidx.compose.ui.graphics.Brush.verticalGradient(0f to hi, 0.12f to edge, 1f to edge)
+    val edge = if (inv) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
     Box(
         modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 14.dp, end = 14.dp, bottom = 16.dp)
             .fillMaxWidth().height(72.dp)
-            .shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.14f))
-            .clip(shape).background(glass).border(1.dp, rim, shape)
+            .shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.18f))
+            .clip(shape).background(bar).border(1.dp, edge, shape)
             .padding(6.dp)
-            .pointerInput(items.size) {
-                val w = size.width / items.size.toFloat()
+            .pointerInput(Unit) {
+                val w = size.width / 5f
                 detectHorizontalDragGestures(
-                    onDragStart = { o -> dragging = true; scope.launch { pos.snapTo(((o.x - w / 2) / w).coerceIn(0f, items.size - 1f)) } },
-                    onDragEnd = { dragging = false; val i = kotlin.math.round(pos.value).toInt(); from = pos.value; to = i.toFloat(); scope.launch { pos.animateTo(i.toFloat(), tween(380, easing = cubic)) }; onPick(items[i].key) },
+                    onDragStart = { o -> dragging = true; scope.launch { pos.snapTo(tabOf((o.x - w / 2) / w)) } },
+                    onDragEnd = { dragging = false; val i = kotlin.math.round(pos.value).toInt(); from = pos.value; to = i.toFloat(); scope.launch { pos.animateTo(i.toFloat(), tween(380, easing = cubic)) }; onPick(items[i].first) },
                     onDragCancel = { dragging = false; from = pos.value; to = sel.toFloat(); scope.launch { pos.animateTo(sel.toFloat(), tween(380, easing = cubic)) } },
-                ) { ch, dx -> ch.consume(); scope.launch { pos.snapTo((pos.value + dx / w).coerceIn(0f, items.size - 1f)) }
-                    val i = kotlin.math.round(pos.value).toInt(); if (items[i].key != view) onPick(items[i].key) }
+                ) { ch, dx -> ch.consume(); scope.launch { pos.snapTo(tabOf(slotOf(pos.value) + dx / w)) }
+                    val i = kotlin.math.round(pos.value).toInt(); if (items[i].first != view) onPick(items[i].first) }
             },
     ) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-            val w = maxWidth / items.size
+            val w = maxWidth / 5
             // One bulge per move, sized by distance (capped at 34dp); a fixed 10dp while the finger drags.
-            val span = to - from
-            val t = if (span == 0f) 1f else ((pos.value - from) / span).coerceIn(0f, 1f)
+            val span = slotOf(to) - slotOf(from)
+            val t = if (to == from) 1f else ((pos.value - from) / (to - from)).coerceIn(0f, 1f)
             val stretch = if (dragging) 10.dp else (kotlin.math.sin(t * Math.PI).toFloat() * minOf(34f, kotlin.math.abs(span) * w.value * 0.25f)).dp
             val cs = RoundedCornerShape(30.dp)
-            Box(Modifier.offset(x = w * pos.value - stretch / 2).width(w + stretch).fillMaxHeight()
-                .shadow(8.dp, cs, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.10f))
-                .clip(cs).background(if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.9f))
-                .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(0f to hi, 0.15f to Color.Transparent), cs))
+            Box(Modifier.offset(x = w * slotOf(pos.value) - stretch / 2).width(w + stretch).fillMaxHeight()
+                .clip(cs).background(if (inv) Color.White.copy(alpha = 0.14f) else Color.White))
         }
-        Row(Modifier.fillMaxSize()) {
-            items.forEachIndexed { i, t ->
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            items.forEachIndexed { i, (key, label) ->
+                if (i == 2) AddSlot(addLabel, circle = onInk, plus = bar, onAdd)
                 val on = i == sel
                 val src = remember { MutableInteractionSource() }
                 val dip by androidx.compose.animation.core.animateFloatAsState(if (on) 1.08f else 1f, tween(250, easing = ZEaseOut), label = "dip")
-                val tc by androidx.compose.animation.animateColorAsState(if (on) ZColor.Ink else ZColor.Muted, tween(200), label = "tc")
+                val tc by androidx.compose.animation.animateColorAsState(if (on) onInk else offInk, tween(200), label = "tc")
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = src, indication = null) { onPick(t.key) }
-                        .testTag("nav-" + t.key.key).buttonLabel(t.label),
+                    Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = src, indication = null) { onPick(key) }
+                        .testTag("nav-" + key.key).buttonLabel(label),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    NavGlyph(i, on, if (on) Color(if (dark) 0xFFD4B06A else 0xFFC8A04E) else Color(0xFF8A8A8A), tc,
-                        Modifier.size(28.dp).graphicsLayer { scaleX = dip; scaleY = dip })
+                    NavGlyph(i, on, if (on) gold else offInk, tc, bar, Modifier.size(28.dp).graphicsLayer { scaleX = dip; scaleY = dip })
                     Spacer(Modifier.height(3.dp))
-                    Text(t.label, color = tc, fontSize = 11.sp,
+                    Text(label, color = tc, fontSize = 11.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, modifier = Unspoken)
                 }
+            }
+        }
+    }
+}
+
+// The round + in the middle of the bar; it takes a full slot so the five slots stay equal.
+@Composable private fun androidx.compose.foundation.layout.RowScope.AddSlot(label: String, circle: Color, plus: Color, onAdd: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.graphicsLayer { val s = if (pressed) 0.94f else 1f; scaleX = s; scaleY = s }
+                .size(56.dp).clip(CircleShape).background(circle)
+                .clickable(interactionSource = src, indication = null, onClick = onAdd)
+                .testTag("add-transaction").buttonLabel(label),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.size(26.dp)) {
+                val u = size.width / 24f; val w = 2.4f * u
+                drawLine(plus, androidx.compose.ui.geometry.Offset(12 * u, 5 * u), androidx.compose.ui.geometry.Offset(12 * u, 19 * u), w, StrokeCap.Round)
+                drawLine(plus, androidx.compose.ui.geometry.Offset(5 * u, 12 * u), androidx.compose.ui.geometry.Offset(19 * u, 12 * u), w, StrokeCap.Round)
             }
         }
     }
@@ -442,7 +461,7 @@ private val navCalTop by lazy { androidx.compose.ui.graphics.vector.PathParser()
 private val navCalBody by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M2.5 10h19v9a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 19z").toPath() }
 
 // One tab icon on a 24-unit grid. Closed tabs sit at 55% ink; the open tab's coloured part plays its move once.
-@Composable private fun NavGlyph(i: Int, on: Boolean, accent: Color, ink: Color, modifier: Modifier) {
+@Composable private fun NavGlyph(i: Int, on: Boolean, accent: Color, ink: Color, cut: Color, modifier: Modifier) {
     val still = com.koolicream.zelu.rememberReduceMotion()
     val k = remember { androidx.compose.animation.core.Animatable(1f) }
     val k2 = remember { androidx.compose.animation.core.Animatable(1f) }   // receipt's second line, 80ms behind
@@ -454,7 +473,7 @@ private val navCalBody by lazy { androidx.compose.ui.graphics.vector.PathParser(
         } else { k.snapTo(1f); k2.snapTo(1f) }
     }
     val a = if (on) 1f else 0.55f
-    val paper = ZColor.Paper
+    val paper = cut
     Canvas(modifier) {
         val u = size.minDimension / 24f
         scale(u, androidx.compose.ui.geometry.Offset.Zero) {
