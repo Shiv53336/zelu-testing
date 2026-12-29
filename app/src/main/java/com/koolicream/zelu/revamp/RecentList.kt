@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.sp
 /** One row. [time] is already formatted ("1:05 PM"); [minute] is minutes since midnight, for the quiet gaps.
  *  [unsorted] = no category yet ("What was this?"). [received] = money in, shown green with "+". */
 data class RecentPay(val id: Long, val name: String, val category: String, val amount: Double, val time: String, val minute: Int,
-                     val unsorted: Boolean = false, val received: Boolean = false)
+                     val unsorted: Boolean = false, val received: Boolean = false, val method: String = "")
 
 private val Gold = Color(0xFFC8A04E)
 private val RecentIn by lazy { PhIcon(phVec("InT", "M168,192H64V88Z"), phVec("InL", "M197.66,58.34a8,8,0,0,0-11.32,0L116,128.69,69.66,82.34A8,8,0,0,0,56,88V192a8,8,0,0,0,8,8H168a8,8,0,0,0,5.66-13.66L127.31,140l70.35-70.34A8,8,0,0,0,197.66,58.34ZM72,184V107.31l38.34,38.34h0L148.69,184Z")) }
@@ -109,7 +109,7 @@ fun RecentSection(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(p.name, color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (p.unsorted) "What was this?" else p.category, color = ZColor.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (p.unsorted) "What was this?" else if (p.method.isNotBlank()) p.category + " · " + p.method else p.category, color = ZColor.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
         Text((if (p.received) "+" else "") + money(p.amount), color = if (p.received) (if (ZTheme.dark) Color(0xFF5BC48A) else Color(0xFF1E7A46)) else ZColor.Ink,
