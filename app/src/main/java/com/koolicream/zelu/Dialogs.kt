@@ -724,33 +724,34 @@ import androidx.compose.ui.window.Dialog
     var eventPicking by remember { mutableStateOf(false) }
     var retitling by remember { mutableStateOf(false) }
     var writing by remember(t.id) { mutableStateOf(false) }
-    var showMsg by remember { mutableStateOf(false) }
-    // A page of its own, not a small box: it fills the screen and Back closes it.
-    // The page lifts above the keyboard, so what you type stays in sight.
+    var editing by remember { mutableStateOf(false) }
+    var newTitle by remember { mutableStateOf(t.counterparty ?: "") }
+    var saved by remember { mutableStateOf<String?>(null) }
+    // The Payment page from the revamp mock: who, how much and when on top; one card of facts (category, account,
+    // event, note, counted); a link to this payee's payments; the bank's message; Split as the second action; Delete last.
+    // It fills the screen and Back closes it; it lifts above the keyboard so a note being typed stays in sight.
     Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().zPage().statusBarsPadding().padBarGap().imePadding()) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 28.dp, bottom = if (Picking.active) 150.dp else 32.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TopIcon(stringResource(R.string.back), onClick = onDismiss) { ZGlyph("‹", color = ZColor.Ink, fontSize = 22.sp, modifier = Unspoken) }
-                    Spacer(Modifier.weight(1f))
-                    val ctx = LocalContext.current
-                    // Report: send us this message when Zelu read it wrong. The email is filled in for you; you press Send.
-                    fun report() {
-                        val v = BuildConfig.VERSION_NAME
-                        val mail = android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:"))
-                            .putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf(Storage.reportEmail(ctx)))
-                            .putExtra(android.content.Intent.EXTRA_SUBJECT, ReportMail.subject(t, v))
-                            .putExtra(android.content.Intent.EXTRA_TEXT, ReportMail.body(t, v, BuildConfig.VERSION_CODE.toLong(), android.os.Build.VERSION.SDK_INT, ""))
-                        runCatching { ctx.startActivity(mail) }.onFailure {
-                            android.widget.Toast.makeText(ctx, ctx.getString(R.string.no_email_app), android.widget.Toast.LENGTH_SHORT).show()
-                        }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (Picking.active) 152.dp else 32.dp)) {
+                val ctx = LocalContext.current
+                // Report: send us this message when Zelu read it wrong. The email is filled in for you; you press Send.
+                fun report() {
+                    val v = BuildConfig.VERSION_NAME
+                    val mail = android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:"))
+                        .putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf(Storage.reportEmail(ctx)))
+                        .putExtra(android.content.Intent.EXTRA_SUBJECT, ReportMail.subject(t, v))
+                        .putExtra(android.content.Intent.EXTRA_TEXT, ReportMail.body(t, v, BuildConfig.VERSION_CODE.toLong(), android.os.Build.VERSION.SDK_INT, ""))
+                    runCatching { ctx.startActivity(mail) }.onFailure {
+                        android.widget.Toast.makeText(ctx, ctx.getString(R.string.no_email_app), android.widget.Toast.LENGTH_SHORT).show()
                     }
-                    // Everything rarely needed sits in ⋮: rename, merge, link, report, delete (red, last).
+                }
+                RvTopBar(stringResource(R.string.payment_word), onDismiss) {
+                    // The pencil renames; the rarely needed things (merge, link, report) sit in the menu.
+                    RvCircle(DIc.PencilSimple, stringResource(R.string.edit_title)) { retitling = true }
                     Box {
                         var more by remember { mutableStateOf(false) }
-                        TopIcon(stringResource(R.string.more_options), onClick = { more = true }) { ZGlyph("⋮", color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Unspoken) }
+                        RvCircle(DIc.DotsThreeVertical, stringResource(R.string.more_options)) { more = true }
                         ZMenu(expanded = more, onDismissRequest = { more = false }) {
-                            androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.edit_title)) }, onClick = { more = false; retitling = true })
                             if (onRemoveSplit != null) androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.remove_split)) },
                                 onClick = { more = false; onRemoveSplit() })
                             // Match by hand what Zelu did not: a refund and its purchase, or the same payment told twice.
@@ -768,203 +769,137 @@ import androidx.compose.ui.window.Dialog
                                 onClick = { more = false; RowOpen.app?.rescan(full = true) })
                             if (t.raw.isNotBlank()) androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.report_this_message)) },
                                 onClick = { more = false; report() })
-                            if (onDelete != null) androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.delete_payment), color = ZColor.Warn) },
-                                onClick = { more = false; onDelete() })
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                var newTitle by remember { mutableStateOf(t.counterparty ?: "") }
-                var saved by remember { mutableStateOf<String?>(null) }
-                var editing by remember { mutableStateOf(false) }
-                Column(Modifier.fillMaxWidth().staggerIn().padding(bottom = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    // Who, when and how much.
-                    // One icon: the payee's logo (the category chip below carries no second icon). Tap the name to rename.
+                // Who, how much and when.
+                Column(Modifier.fillMaxWidth().staggerIn().padding(top = 16.dp, bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     MerchantTile(t.counterparty ?: t.category, if (unsorted) "" else t.category, 64.dp, kind = t.kind)
-                    Spacer(Modifier.height(12.dp))
-                    // The name with a pencil after it, so it is clear it can be changed; tapping either opens the rename sheet.
-                    Row(Modifier.heightIn(min = 48.dp).clip(zRound(24.dp)).clickable { retitling = true }.padding(start = 12.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(rowTitle(t), color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-                        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                            androidx.compose.material3.Icon(Icons.Rounded.Edit, stringResource(R.string.edit_title), tint = ZColor.Accent, modifier = Modifier.size(20.dp))
-                        }
-                    }
+                    Spacer(Modifier.height(16.dp))
                     // A split with people shows the whole payment; your share is in the split card below.
                     val back = refunds.sumOf { it.amount }
-                    Text((if (moneyIn) "+" else "") + money((SplitMarks.wholeOf(t)?.let { it / 100.0 } ?: t.amount) - back),
-                        color = if (t.kind == Kind.IGNORE) ZColor.Muted else if (moneyIn) ZColor.Income else ZColor.Ink, fontSize = 44.sp, fontWeight = FontWeight.SemiBold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+                    Text((if (moneyIn) "+" else "−") + money((SplitMarks.wholeOf(t)?.let { it / 100.0 } ?: t.amount) - back),
+                        color = if (t.kind == Kind.IGNORE) ZColor.Muted else if (moneyIn) ZColor.Income else ZColor.Ink, fontSize = 40.sp, fontWeight = FontWeight.SemiBold,
+                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                         // Not counted: the amount is struck through.
                         textDecoration = if (t.kind == Kind.IGNORE) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
-                    // Refunds tied to this purchase: what was paid, struck through, then how much came back.
-                    if (back > 0) Text(money(t.amount) + " paid", color = ZColor.Muted, fontSize = 15.sp,
+                    if (back > 0) Text(money(t.amount) + " paid", color = ZColor.Muted, fontSize = 14.sp,
                         textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
-                    MutedText(prettyDate(t.date) + (TxnTime.label(t).let { if (it.isNotEmpty()) " · $it" else "" }), 13)
+                    // The name: tap it to rename, like the pencil.
+                    Text(rowTitle(t) + " · " + prettyDate(t.date) + (TxnTime.label(t).let { if (it.isNotEmpty()) ", $it" else "" }),
+                        color = ZColor.Muted, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clip(zRound(12.dp)).clickable { retitling = true }.heightIn(min = 32.dp).padding(horizontal = 8.dp, vertical = 6.dp))
                     if (back > 0) {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text("↩ " + money(back) + " refunded", color = ZColor.Income, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clip(zRound(14.dp)).background(ZColor.Income.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 4.dp))
+                            modifier = Modifier.clip(zRound(16.dp)).background(ZColor.IncomeSoft).padding(horizontal = 12.dp, vertical = 4.dp))
                     }
-                    // Paid in another currency: shown as charged ("🌐 $25.00"), the rupee figure above being Zelu's estimate.
+                    // Paid in another currency: shown as charged, the rupee figure above being Zelu's estimate.
                     Parser.foreign(t.raw)?.let { fx ->
-                        Spacer(Modifier.height(4.dp))
-                        Text(Fx.label(fx) + " · " + stringResource(R.string.international_payment), color = ZColor.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clip(zRound(10.dp)).background(ZColor.Accent.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text(Fx.label(fx) + " · " + stringResource(R.string.international_payment), color = ZColor.Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.clip(zRound(16.dp)).background(ZColor.Tile).padding(horizontal = 12.dp, vertical = 4.dp))
                     }
-                    saved?.let { Spacer(Modifier.height(4.dp)); Text("✓ $it", color = ZColor.Income, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
-                    if (retitling) RenameSheet(rowTitle(t), t.counterparty?.let { niceName(it) }, newTitle, { newTitle = it }, titleIdeas,
-                        onDismiss = { retitling = false }) { all ->
-                        val v = newTitle.trim()
-                        if (v.isNotBlank()) {
-                            if (all && onRenameAll != null) onRenameAll(v) else onRetitle(v)
-                            retitling = false; saved = (if (all && onRenameAll != null) "All payments renamed to " else "Renamed to ") + v
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    // The category is one button (red when nothing sorted it), and how often this payee was paid is another.
-                    val catLabel = if ((t.kind == Kind.EXPENSE || t.kind == Kind.IGNORE) && t.category in CustomCats.names) customLabel(t.category) else if (t.kind == Kind.IGNORE) t.category else subtitleFor(t)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.clip(zRound(26.dp)).background(ZColor.Tile).clickable { editing = !editing }
-                            .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (unsorted) {
-                                Box(Modifier.size(30.dp).clip(CircleShape).background(ZColor.WarnSoft), contentAlignment = Alignment.Center) {
-                                    Text("!", color = ZColor.Warn, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Unspoken)
-                                }
-                                Spacer(Modifier.width(8.dp))
-                            } else Spacer(Modifier.width(10.dp))
-                            Text(if (unsorted) stringResource(R.string.unknown_label) else catLabel, color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(vertical = 5.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (editing) "▴" else "▾", color = ZColor.Muted, fontSize = 12.sp, modifier = Unspoken)
-                        }
-                        if (onOpenPayee != null && visits >= 1) Row(Modifier.clip(zRound(26.dp)).background(ZColor.Tile)
-                            .clickable { onOpenPayee() }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text((if (income) (if (visits == 1) stringResource(R.string.one_time) else stringResource(R.string.n_times, visits)) else if (visits == 1) stringResource(R.string.one_visit) else stringResource(R.string.n_visits, visits)) + " ›", color = ZColor.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        }
-                    }
-                    // The event it belongs to, beside its category: tap to see the whole event.
-                    if (event != null) Row(Modifier.padding(top = 8.dp).clip(zRound(20.dp)).background(ZColor.Tile)
-                        .clickable { onOpenEvent(event) }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Icon(Icons.Rounded.Celebration, null, tint = ZColor.Accent, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("$event ›", color = ZColor.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
-                    if (editing) {
-                        // Picking a category saves it, closes the picker and says so; the payment above shows the new label.
-                        // Your choice, every time: when this payee has other payments, ask whether they move too.
-                        val payee = t.counterparty?.takeIf { it.isNotBlank() }
-                        var asking by remember(t.id) { mutableStateOf<Pair<Kind, String>?>(null) }
-                        fun apply(kind: Kind, c: String, all: Boolean) {
-                            if (all || onReclassifyOnly == null) onReclassify(kind, c) else onReclassifyOnly(kind, c)
-                            editing = false; asking = null
-                            saved = "Moved to ${if (c in CustomCats.names) customLabel(c) else c}" + (if (all && payee != null) ", and ${niceName(payee)}'s other payments too" else "")
-                        }
-                        fun pick(kind: Kind, c: String) {
-                            val canAll = payee != null && onReclassifyOnly != null && visits > 1 && kind != Kind.INCOME && kind != Kind.IGNORE
-                            if (canAll) asking = kind to c else apply(kind, c, false)
-                        }
-                        asking?.let { (k, c) ->
-                            Dialog(onDismissRequest = { asking = null }) {
-                                Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp)) {
-                                    Text(stringResource(R.string.move_all_q, visits - 1, niceName(payee!!), if (c in CustomCats.names) customLabel(c) else c),
-                                        color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.height(16.dp))
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Box(Modifier.weight(1f).clip(zRound(14.dp)).background(ZColor.Tile).clickable { apply(k, c, false) }
-                                            .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                            Text(stringResource(R.string.only_this_payment), color = ZColor.Ink, fontWeight = FontWeight.SemiBold)
-                                        }
-                                        Box(Modifier.weight(1f).clip(zRound(24.dp)).background(ZColor.Accent).clickable { apply(k, c, true) }
-                                            .padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                                            Text(stringResource(R.string.all_of_them), color = ZColor.AccentInk, fontWeight = FontWeight.SemiBold)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Column(Modifier.fillMaxWidth()) {
-                            Spacer(Modifier.height(12.dp))
-                            PickList(buildList {
-                                // Money out picks a spending category; money in picks what kind of income it was.
-                                if (t.direction == Dir.DEBIT) add(stringResource(R.string.pick_spending) to (
-                                    Classifier.CATEGORIES.keys.map { c -> catPick(c, t.category == c) { pick(if (c == "Investment") Kind.INVEST else Kind.EXPENSE, c) } } +
-                                        CustomCats.names.map { c -> catPick(c, t.category == c) { pick(Kind.EXPENSE, c) } } +
-                                        kindPick("new", stringResource(R.string.new_label), false) { onNewCat { c -> pick(Kind.EXPENSE, c) } }))
-                                if (t.direction == Dir.CREDIT) add(stringResource(R.string.pick_money_in) to (IncomeCats.all.map { c -> catPick(c, t.category == c) { pick(Kind.INCOME, c) } } +
-                                    kindPick("income", stringResource(R.string.other_income), t.kind == Kind.INCOME && t.category == "Income") { pick(Kind.INCOME, "Income") }))
-                                // Only what fits the direction: money out can be a transfer or a loan you gave; money in can be
-                                // a refund, a transfer or a loan you took. Leaving it out of every total is the switch below.
-                                val out = t.direction == Dir.DEBIT
-                                add(stringResource(if (out) R.string.pick_not_spending else R.string.pick_not_income) to buildList {
-                                    // Money back for something you bought: it nets against that spend once matched.
-                                    if (!out) add(kindPick("refund", stringResource(R.string.refund), t.kind == Kind.REFUND) { pick(Kind.REFUND, "Refund") })
-                                    add(kindPick("transfer", stringResource(R.string.transfer), t.kind == Kind.TRANSFER && t.category != "Card bill") { pick(Kind.TRANSFER, "Transfer") })
-                                    // Paying your card's bill: kept out of spending, since the card's own payments are counted already.
-                                    if (t.direction == Dir.DEBIT) add(catPick("Card bill", t.kind == Kind.TRANSFER && t.category == "Card bill") { pick(Kind.TRANSFER, "Card bill") })
-                                    if (out) add(kindPick("lent", stringResource(R.string.lent), t.kind == Kind.LENT) { pick(Kind.LENT, "Lent") })
-                                    if (!out) add(kindPick("borrowed", stringResource(R.string.borrowed), t.kind == Kind.BORROWED) { pick(Kind.BORROWED, "Borrowed") })
-                                })
-                            })
-                        }
+                    saved?.let { Spacer(Modifier.height(8.dp)); Text("✓ $it", color = ZColor.Income, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+                }
+                if (retitling) RenameSheet(rowTitle(t), t.counterparty?.let { niceName(it) }, newTitle, { newTitle = it }, titleIdeas,
+                    onDismiss = { retitling = false }) { all ->
+                    val v = newTitle.trim()
+                    if (v.isNotBlank()) {
+                        if (all && onRenameAll != null) onRenameAll(v) else onRetitle(v)
+                        retitling = false; saved = (if (all && onRenameAll != null) "All payments renamed to " else "Renamed to ") + v
                     }
                 }
-                // What can be done to it: one row of equal round buttons.
-                var shutAt by remember { mutableStateOf(0L) }
-                Box(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().staggerIn(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    if (onSplit != null) RoundAction(Icons.AutoMirrored.Rounded.CallSplit, stringResource(if (t.id.contains('#')) R.string.remove_split else R.string.split)) { onSplit() }
-                    RoundAction(Icons.Rounded.Celebration, event ?: stringResource(R.string.event_word)) { eventPicking = true }
-                    RoundAction(Icons.Rounded.EditNote, stringResource(R.string.note_word)) { writing = true }
-                    if (t.raw.isNotBlank()) RoundAction(Icons.Rounded.Sms, stringResource(R.string.message_label)) {
-                        if (System.currentTimeMillis() - shutAt > 300) showMsg = !showMsg
+                // The facts, one card: category, account, event, note, counted.
+                val catLabel = if ((t.kind == Kind.EXPENSE || t.kind == Kind.IGNORE) && t.category in CustomCats.names) customLabel(t.category) else if (t.kind == Kind.IGNORE) t.category else subtitleFor(t)
+                Column(Modifier.fillMaxWidth().staggerIn().rvCard().padding(vertical = 4.dp)) {
+                    RvLine(stringResource(R.string.category_label), onClick = { editing = true }) {
+                        Row(Modifier.clip(zRound(16.dp)).background(if (unsorted) ZColor.WarnSoft else ZColor.Tile).padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            val ph = PhMore.forCategory(t.category)
+                            if (!unsorted && ph != null) { DuoIcon(ph, 16.dp, catColor(t.category)); Spacer(Modifier.width(8.dp)) }
+                            Text(if (unsorted) stringResource(R.string.unknown_label) else catLabel, color = if (unsorted) ZColor.Warn else ZColor.Ink,
+                                fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
+                    if (t.account.isNotBlank()) {
+                        RvDivider()
+                        RvLine(stringResource(if (moneyIn) R.string.into_label else R.string.paid_from_label)) {
+                            Text(t.account, color = ZColor.Ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    RvDivider()
+                    RvLine(stringResource(R.string.trip_or_event), onClick = { eventPicking = true }) { RvValue(event ?: stringResource(R.string.none_word), strong = event != null) }
+                    RvDivider()
+                    RvLine(stringResource(R.string.note_word), onClick = { writing = true }) {
+                        Text(if (note.isNullOrBlank()) stringResource(R.string.add_a_note) else note, color = if (note.isNullOrBlank()) ZColor.Muted else ZColor.Ink,
+                            fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    RvDivider()
+                    // One switch, "Counted in totals": off leaves it out of every total and keeps its type and category.
+                    val countLabel = stringResource(R.string.counted_in_totals)
+                    RvLine(countLabel) { RvSwitch(t.kind != Kind.IGNORE, countLabel) { next -> onCount(next) } }
                 }
-                if (showMsg) BankMessagePop(t) { showMsg = false; shutAt = System.currentTimeMillis() }
-                }
-                // Your note: a reminder of what it was for. A dashed line until there is one, then a sticky note.
-                run {
+                // Your note, being written: a text box with recent notes to reuse.
+                if (writing) {
                     var draft by remember(t.id, note) { mutableStateOf(note ?: "") }
-                    val noteBg = if (ZTheme.dark) Color(0xFF3A3320) else Color(0xFFFFF6D6)
-                    val noteInk = if (ZTheme.dark) Color(0xFFF1D98C) else Color(0xFF6B5418)
-                    if (writing || !note.isNullOrBlank()) Spacer(Modifier.height(16.dp))
-                    when {
-                        writing -> Column(Modifier.fillMaxWidth()) {
-                            androidx.compose.foundation.text.BasicTextField(
-                                value = draft, onValueChange = { draft = it.take(200) },
-                                textStyle = androidx.compose.ui.text.TextStyle(color = noteInk, fontSize = 15.sp),
-                                cursorBrush = androidx.compose.ui.graphics.SolidColor(noteInk),
-                                modifier = Modifier.fillMaxWidth().clip(zRound(14.dp)).background(noteBg).padding(14.dp).heightIn(min = 44.dp),
-                                decorationBox = { inner -> if (draft.isEmpty()) Text(stringResource(R.string.note_hint), color = noteInk.copy(alpha = 0.6f), fontSize = 15.sp); inner() },
-                            )
-                            val chips = Notes.recent().filter { !it.equals(draft, ignoreCase = true) }
-                            if (chips.isNotEmpty()) {
-                                Spacer(Modifier.height(8.dp))
-                                ChipScroll { chips.forEach { c -> Chip(c, false) { draft = c } } }
-                            }
-                            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(R.string.cancel), color = ZColor.Muted, fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.clip(zRound(10.dp)).clickable { writing = false; draft = note ?: "" }.padding(10.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Box(Modifier.clip(zRound(24.dp)).background(ZColor.Accent).clickable { writing = false; onNote(draft) }
-                                    .padding(horizontal = 18.dp, vertical = 14.dp)) { Text(stringResource(R.string.save), color = ZColor.AccentInk, fontWeight = FontWeight.SemiBold) }
-                            }
+                    Column(Modifier.fillMaxWidth().padding(top = 8.dp).rvCard().padding(16.dp)) {
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = draft, onValueChange = { draft = it.take(200) },
+                            textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 15.sp),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Ink),
+                            modifier = Modifier.fillMaxWidth().clip(zRound(12.dp)).background(ZColor.Tile).padding(16.dp).heightIn(min = 48.dp),
+                            decorationBox = { inner -> if (draft.isEmpty()) Text(stringResource(R.string.note_hint), color = ZColor.Muted, fontSize = 15.sp); inner() },
+                        )
+                        val chips = Notes.recent().filter { !it.equals(draft, ignoreCase = true) }
+                        if (chips.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            ChipScroll { chips.forEach { c -> Chip(c, false) { draft = c } } }
                         }
-                        !note.isNullOrBlank() -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 4.dp, topEnd = 14.dp, bottomEnd = 14.dp, bottomStart = 14.dp))
-                            .background(noteBg).clickable { writing = true }.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                            Text(note, color = noteInk, fontSize = 15.sp, lineHeight = 21.sp)
-                            Text(stringResource(R.string.note_tap_to_change), color = noteInk.copy(alpha = 0.7f), fontSize = 12.sp)
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                            QuietButton(stringResource(R.string.cancel)) { writing = false; draft = note ?: "" }
+                            Spacer(Modifier.width(8.dp))
+                            RvPrimaryButton(stringResource(R.string.save), modifier = Modifier.width(120.dp)) { writing = false; onNote(draft) }
                         }
-                        else -> {}
+                    }
+                }
+                // This payee's payments, and the event it belongs to.
+                if (onOpenPayee != null && visits >= 1) {
+                    Spacer(Modifier.height(8.dp))
+                    val who = niceName(t.counterparty ?: rowTitle(t))
+                    RvLinkCard(stringResource(R.string.all_payments_to, who),
+                        if (income) (if (visits == 1) stringResource(R.string.one_time) else stringResource(R.string.n_times, visits))
+                        else if (visits == 1) stringResource(R.string.one_visit) else stringResource(R.string.n_visits, visits)) { onOpenPayee() }
+                }
+                if (event != null) {
+                    Spacer(Modifier.height(8.dp))
+                    RvLinkCard(event, stringResource(R.string.see_event), DIc.Confetti) { onOpenEvent(event) }
+                }
+                // The bank's own message: three lines, tap for all of it.
+                if (t.raw.isNotBlank()) {
+                    var open by remember(t.id) { mutableStateOf(false) }
+                    Spacer(Modifier.height(8.dp))
+                    Column(Modifier.fillMaxWidth().rvCard().clickable { open = !open }.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            DuoIcon(DIc.ChatText, 16.dp, ZColor.Muted)
+                            Spacer(Modifier.width(8.dp))
+                            Text(Parser.senderCore(t.source), color = ZColor.Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(stringResource(if (open) R.string.show_less else R.string.show_all), color = ZColor.Muted, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(t.raw, color = ZColor.InkSoft, fontSize = 13.sp, lineHeight = 19.sp, maxLines = if (open) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+                        if (open) {
+                            val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+                            QuietButton(stringResource(R.string.copy_word), color = ZColor.Ink) { clip.setText(androidx.compose.ui.text.AnnotatedString(t.raw)) }
+                        }
                     }
                 }
                 if (eventPicking) EventChooser(stringResource(R.string.add_to_event), event, onDismiss = { eventPicking = false }) { eventPicking = false; onEvent(it) }
                 if (samePicking && onSame != null) Dialog(onDismissRequest = { samePicking = false }) {
-                    Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(18.dp)) {
+                    Column(Modifier.fillMaxWidth().rvCard().padding(16.dp)) {
                         Text(stringResource(R.string.same_as_title), color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(10.dp))
-                        fun pick(n: String, c: Int) = Pick(Icons.Rounded.Storefront, niceName(n) + "  ·  " + c, ZColor.Accent, false) { samePicking = false; onSame(n) }
+                        Spacer(Modifier.height(8.dp))
+                        fun pick(n: String, c: Int) = Pick(Icons.Rounded.Storefront, niceName(n) + "  ·  " + c, ZColor.Ink, false) { samePicking = false; onSame(n) }
                         PickList(buildList {
                             if (closeCount > 0) add(stringResource(R.string.close_names) to samePickList.take(closeCount).map { (n, c) -> pick(n, c) })
                             add(stringResource(R.string.everyone_label) to samePickList.drop(closeCount).map { (n, c) -> pick(n, c) })
@@ -974,40 +909,27 @@ import androidx.compose.ui.window.Dialog
                 // A payee name very close to another one: asked once whether they are the same place.
                 if (onSame != null && sameSuggest != null) {
                     var hidden by remember(sameSuggest) { mutableStateOf(false) }
-                    if (!hidden) Column(Modifier.fillMaxWidth().padding(top = 10.dp).zCard(zRound(20.dp))
-                        .border(1.5.dp, ZColor.Accent, zRound(20.dp)).padding(14.dp)) {
+                    if (!hidden) Column(Modifier.fillMaxWidth().padding(top = 8.dp).rvCard().padding(16.dp)) {
                         Text(stringResource(R.string.same_as_q, niceName(sameSuggest)), color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         if (sameAlso.isNotEmpty()) MutedText(stringResource(R.string.also_seen, sameAlso.joinToString(", ") { niceName(it) }), 12)
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.weight(1f).clip(zRound(14.dp)).background(ZColor.Tile).clickable { hidden = true; onNotSame(sameSuggest) }
-                                .padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                                Text(stringResource(R.string.no_different), color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                            Box(Modifier.weight(1f).clip(zRound(24.dp)).background(ZColor.Accent).clickable { onSame(sameSuggest) }
-                                .padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                                Text(stringResource(R.string.yes_same), color = ZColor.AccentInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            }
+                            SettleButton(stringResource(R.string.no_different), false, Modifier.weight(1f)) { hidden = true; onNotSame(sameSuggest) }
+                            SettleButton(stringResource(R.string.yes_same), true, Modifier.weight(1f)) { onSame(sameSuggest) }
                         }
                     }
                 }
-                // The account is named at the top of the page, so it needs no row of its own here.
                 // The split, on the payment itself: who owes what (or which categories), and a way to take it apart.
-                if (splitParts.size > 1) Column(Modifier.fillMaxWidth().padding(top = 10.dp).zCard(zRound(20.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp)) {
+                if (splitParts.size > 1) Column(Modifier.fillMaxWidth().padding(top = 8.dp).rvCard().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     val withPeople = splitParts.any { it.kind == Kind.LENT }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Icon(if (withPeople) androidx.compose.material.icons.Icons.Rounded.Group else androidx.compose.material.icons.Icons.AutoMirrored.Rounded.CallSplit,
-                            null, tint = ZColor.Accent, modifier = Modifier.size(18.dp))
+                    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        DuoIcon(if (withPeople) DIc.UsersThree else DIc.ArrowsSplit, 18.dp, ZColor.Ink)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(if (withPeople) R.string.split_with_people else R.string.split_into_categories), color = ZColor.Ink, fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        if (onRemoveSplit != null) Text(stringResource(R.string.remove_split), color = ZColor.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clip(zRound(10.dp)).clickable { onRemoveSplit() }.padding(6.dp))
                     }
                     splitParts.forEach { p ->
-                        Spacer(Modifier.height(8.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                             val who = if (p.kind == Kind.LENT) niceName(p.counterparty ?: "") else if (withPeople) stringResource(R.string.you_label) else p.category
                             Text(who, color = ZColor.Ink, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(if (p.kind == Kind.LENT) stringResource(R.string.owes_you) + " " else if (withPeople) p.category + " · " else "",
@@ -1017,31 +939,31 @@ import androidx.compose.ui.window.Dialog
                     }
                 }
                 // A refund that may belong to a purchase: the purchase, and a yes or a no.
-                if (refundOf != null) Column(Modifier.fillMaxWidth().padding(top = 10.dp).zCard(zRound(20.dp)).padding(12.dp)) {
+                if (refundOf != null) Column(Modifier.fillMaxWidth().padding(top = 8.dp).rvCard().padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        MerchantTile(refundOf.counterparty ?: refundOf.category, refundOf.category, 34.dp, kind = refundOf.kind)
-                        Spacer(Modifier.width(10.dp))
+                        MerchantTile(refundOf.counterparty ?: refundOf.category, refundOf.category, 40.dp, kind = refundOf.kind)
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(rowTitle(refundOf), color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             MutedText(prettyDate(refundOf.date), 12)
                         }
                         Text(money(refundOf.amount), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SettleButton(stringResource(R.string.same_payment), true, Modifier.weight(1f)) { onRefundAnswer(true) }
                         SettleButton(stringResource(R.string.not_related), false, Modifier.weight(1f)) { onRefundAnswer(false) }
+                        SettleButton(stringResource(R.string.same_payment), true, Modifier.weight(1f)) { onRefundAnswer(true) }
                     }
                 }
                 // A purchase's refunds, each one tappable, and what you spent after them.
-                if (refunds.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 10.dp).zCard(zRound(20.dp)).padding(14.dp)) {
-                    Text("Refunds", color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                if (refunds.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 8.dp).rvCard().padding(16.dp)) {
+                    Text("Refunds", color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     refunds.forEach { f ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(zRound(12.dp)).clickable { onOpenRow(f) }, verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(34.dp).clip(CircleShape).background(ZColor.Income.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(zRound(12.dp)).clickable { onOpenRow(f) }, verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(40.dp).clip(CircleShape).background(ZColor.IncomeSoft), contentAlignment = Alignment.Center) {
                                 Text("↩", color = ZColor.Income, fontWeight = FontWeight.Bold)
                             }
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(rowTitle(f), color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 MutedText(prettyDate(f.date), 12)
@@ -1049,71 +971,100 @@ import androidx.compose.ui.window.Dialog
                             Text("−" + money(f.amount), fontFamily = ZStyle.num, color = ZColor.Income, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(ZColor.Line))
+                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(ZColor.Line))
                     Row(Modifier.fillMaxWidth()) {
                         Text("You spent", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text(money(t.amount - refunds.sumOf { it.amount }), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    if (onLink != null) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(zRound(12.dp)).clickable { onLink("refund") }, contentAlignment = Alignment.Center) {
-                        Text("+ Link another refund", color = ZColor.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    if (onLink != null) QuietButton("+ Link another refund", Modifier.fillMaxWidth(), color = ZColor.Ink) { onLink("refund") }
                 }
                 // A refund tied to a purchase: which one, and a way to untie it.
-                if (refundFor != null) Column(Modifier.fillMaxWidth().padding(top = 10.dp).zCard(zRound(20.dp)).padding(14.dp)) {
-                    Text("Refund for", color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(zRound(12.dp)).clickable { onOpenRow(refundFor) }, verticalAlignment = Alignment.CenterVertically) {
-                        MerchantTile(refundFor.counterparty ?: refundFor.category, refundFor.category, 34.dp, kind = refundFor.kind)
-                        Spacer(Modifier.width(10.dp))
+                if (refundFor != null) Column(Modifier.fillMaxWidth().padding(top = 8.dp).rvCard().padding(16.dp)) {
+                    Text("Refund for", color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(zRound(12.dp)).clickable { onOpenRow(refundFor) }, verticalAlignment = Alignment.CenterVertically) {
+                        MerchantTile(refundFor.counterparty ?: refundFor.category, refundFor.category, 40.dp, kind = refundFor.kind)
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(rowTitle(refundFor), color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             MutedText(prettyDate(refundFor.date) + " · " + refundFor.category, 12)
                         }
                         Text(money(refundFor.amount), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(zRound(12.dp)).clickable { onUnlinkRefund() }, contentAlignment = Alignment.Center) {
-                        Text("Unlink", color = ZColor.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    QuietButton("Unlink", Modifier.fillMaxWidth()) { onUnlinkRefund() }
                 }
-                // The same message twice: the other one, and which it is.
-                // Tap it to read the other message, so you can tell whether it is a copy.
+                // The same message twice: the other one, and which it is. Tap it to read the other message.
                 var showCopy by remember(copyOf?.id) { mutableStateOf(false) }
-                if (copyOf != null) Column(Modifier.fillMaxWidth().padding(top = 10.dp).zCard(zRound(20.dp)).padding(12.dp)) {
-                    Row(Modifier.clip(zRound(12.dp)).clickable { showCopy = !showCopy }, verticalAlignment = Alignment.CenterVertically) {
-                        MerchantTile(copyOf.counterparty ?: copyOf.category, copyOf.category, 34.dp, kind = copyOf.kind)
-                        Spacer(Modifier.width(10.dp))
+                if (copyOf != null) Column(Modifier.fillMaxWidth().padding(top = 8.dp).rvCard().padding(16.dp)) {
+                    Row(Modifier.clip(zRound(12.dp)).clickable { showCopy = !showCopy }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MerchantTile(copyOf.counterparty ?: copyOf.category, copyOf.category, 40.dp, kind = copyOf.kind)
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(rowTitle(copyOf), color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             MutedText(prettyDate(copyOf.date) + (TxnTime.label(copyOf).let { if (it.isNotEmpty()) ", $it" else "" }), 12)
                         }
                         Text(money(copyOf.amount), fontFamily = ZStyle.num, color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (showCopy) "  ▴" else "  ›", color = ZColor.Muted, fontSize = 18.sp, modifier = Unspoken)
+                        Spacer(Modifier.width(8.dp))
+                        DuoIcon(DIc.CaretRight, 14.dp, ZColor.Muted)
                     }
-                    if (showCopy) Column(Modifier.padding(top = 10.dp).fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp)).background(ZColor.Tile).padding(12.dp)) {
+                    if (showCopy) Column(Modifier.padding(top = 8.dp).fillMaxWidth().clip(zRound(12.dp)).background(ZColor.Tile).padding(16.dp)) {
                         MutedText(copyOf.source, 12)
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(copyOf.raw, color = ZColor.Ink, fontSize = 14.sp, lineHeight = 20.sp)
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SettleButton(stringResource(R.string.dup_same), true, Modifier.weight(1f)) { onSameCopy() }
                         SettleButton(stringResource(R.string.dup_two), false, Modifier.weight(1f)) { onTwoPayments() }
+                        SettleButton(stringResource(R.string.dup_same), true, Modifier.weight(1f)) { onSameCopy() }
                     }
                 }
-                // Details: where it was paid from, whether it counts, and the bank's own message.
-                Spacer(Modifier.height(24.dp))
-                Text(stringResource(R.string.details_label), color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
-                Column(Modifier.fillMaxWidth().staggerIn().zCard(zRound(20.dp))) {
-                    if (t.account.isNotBlank()) {
-                        DetailLine(stringResource(if (moneyIn) R.string.into_label else R.string.paid_from_label)) { Text(t.account, color = ZColor.Muted, fontSize = 15.sp, maxLines = 1) }
-                        DetailDivider()
-                    }
-                    // One switch, "Counted in totals": off leaves it out of every total and keeps its type and category.
-                    DetailLine(stringResource(R.string.counted_in_totals)) {
-                        ZSwitch(t.kind != Kind.IGNORE, { next -> onCount(next) })
-                    }
+                // Split: the second action, grey. Delete: red text, last.
+                if (onSplit != null) {
+                    Spacer(Modifier.height(16.dp))
+                    RvSecondaryButton(stringResource(if (t.id.contains('#')) R.string.remove_split else R.string.split_payment), DIc.ArrowsSplit) { onSplit() }
+                }
+                if (onDelete != null) {
+                    Spacer(Modifier.height(8.dp))
+                    QuietButton(stringResource(R.string.delete_payment), Modifier.fillMaxWidth(), color = ZColor.Warn) { onDelete() }
                 }
             }
+        }
+        if (editing) {
+            // Picking a category saves it, closes the sheet and says so. The switch under the grid moves this payee's other
+            // payments too; it starts off, so the choice is yours every time.
+            val payee = t.counterparty?.takeIf { it.isNotBlank() }
+            var all by remember(t.id) { mutableStateOf(false) }
+            fun pick(kind: Kind, c: String) {
+                val canAll = payee != null && onReclassifyOnly != null && visits > 1 && kind != Kind.INCOME && kind != Kind.IGNORE
+                val every = canAll && all
+                if (every || onReclassifyOnly == null) onReclassify(kind, c) else onReclassifyOnly(kind, c)
+                editing = false
+                saved = "Moved to ${if (c in CustomCats.names) customLabel(c) else c}" + (if (every) ", and ${niceName(payee!!)}'s other payments too" else "")
+            }
+            val out = t.direction == Dir.DEBIT
+            CategoryGridSheet(stringResource(R.string.category_label), buildList {
+                // Money out picks a spending category; money in picks what kind of income it was.
+                if (out) add(stringResource(R.string.pick_spending) to (
+                    Classifier.CATEGORIES.keys.map { c -> catPick(c, t.category == c) { pick(if (c == "Investment") Kind.INVEST else Kind.EXPENSE, c) } } +
+                        CustomCats.names.map { c -> catPick(c, t.category == c) { pick(Kind.EXPENSE, c) } } +
+                        kindPick("new", stringResource(R.string.new_label), false) { onNewCat { c -> pick(Kind.EXPENSE, c) } }))
+                else add(stringResource(R.string.pick_money_in) to (IncomeCats.all.map { c -> catPick(c, t.category == c) { pick(Kind.INCOME, c) } } +
+                    kindPick("income", stringResource(R.string.other_income), t.kind == Kind.INCOME && t.category == "Income") { pick(Kind.INCOME, "Income") }))
+                // Only what fits the direction: money out can be a transfer or a loan you gave; money in can be a refund,
+                // a transfer or a loan you took. Leaving it out of every total is the Counted switch.
+                add(stringResource(if (out) R.string.pick_not_spending else R.string.pick_not_income) to buildList {
+                    if (!out) add(kindPick("refund", stringResource(R.string.refund), t.kind == Kind.REFUND) { pick(Kind.REFUND, "Refund") })
+                    add(kindPick("transfer", stringResource(R.string.transfer), t.kind == Kind.TRANSFER && t.category != "Card bill") { pick(Kind.TRANSFER, "Transfer") })
+                    if (out) add(catPick("Card bill", t.kind == Kind.TRANSFER && t.category == "Card bill") { pick(Kind.TRANSFER, "Card bill") })
+                    if (out) add(kindPick("lent", stringResource(R.string.lent), t.kind == Kind.LENT) { pick(Kind.LENT, "Lent") })
+                    if (!out) add(kindPick("borrowed", stringResource(R.string.borrowed), t.kind == Kind.BORROWED) { pick(Kind.BORROWED, "Borrowed") })
+                })
+            }, onDismiss = { editing = false }, footer = if (payee != null && onReclassifyOnly != null && visits > 1 && out) ({
+                val l = stringResource(R.string.use_for_every, niceName(payee))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(l, color = ZColor.Ink, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    RvSwitch(all, l) { all = it }
+                }
+            }) else null)
         }
     }
 }
@@ -1128,8 +1079,8 @@ private fun fullDate(iso: String): String = try {
 @Composable internal fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Column(Modifier.width(76.dp).clip(zRound(16.dp)).zPress().clickable { onClick() }.padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(52.dp).clip(CircleShape).background(ZColor.Accent.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Icon(icon, null, tint = ZColor.Accent, modifier = Modifier.size(22.dp))
+        Box(Modifier.size(52.dp).clip(CircleShape).background(ZColor.Tile), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(icon, null, tint = ZColor.Ink, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.height(8.dp))
         Text(label, color = ZColor.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1159,9 +1110,9 @@ private fun fullDate(iso: String): String = try {
 
 // A yes or a no under a question on the payment page: the yes is filled, the no is outlined.
 @Composable private fun SettleButton(label: String, primary: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.clip(zRound(22.dp)).then(if (primary) Modifier.background(ZColor.Accent) else Modifier.border(1.dp, ZColor.Line, zRound(22.dp)))
-        .clickable { onClick() }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-        Text(label, color = if (primary) ZColor.AccentInk else ZColor.InkSoft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    Box(modifier.heightIn(min = 48.dp).clip(zRound(16.dp)).background(if (primary) RvPrimary else ZColor.Tile)
+        .clickable { onClick() }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        Text(label, color = if (primary) RvOnPrimary else ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

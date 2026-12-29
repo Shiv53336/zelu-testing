@@ -233,8 +233,8 @@ object Picking {
 @Composable internal fun TextForAll(title: String, hint: String, chips: List<String>, onDismiss: () -> Unit, initial: String = "", groupWords: Boolean = false, onSave: (String) -> Unit) {
     var draft by remember { mutableStateOf(initial) }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(18.dp)) {
-            Text(title, color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().rvCard(24.dp).padding(16.dp)) {
+            Text(title, color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
             androidx.compose.foundation.text.BasicTextField(
                 value = draft, onValueChange = { draft = it.take(200) },
@@ -268,8 +268,8 @@ object Picking {
         return
     }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(18.dp)) {
-            Text(title, color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().rvCard(24.dp).padding(16.dp)) {
+            Text(title, color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             // Picked payments already in an event: taking them out comes first, in red. A blank name means no event.
             if (removeLabel != null) {
@@ -288,9 +288,10 @@ object Picking {
             Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                 Events.names().filter { removeLabel == null || it.first != current }.forEach { (name, n) ->
                     Row(Modifier.fillMaxWidth().clip(zRound(12.dp)).background(if (name == current) ZColor.Tile else ZColor.Card)
-                        .clickable { onPick(name) }.padding(horizontal = 8.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(30.dp).clip(zIconShape()).background(ZColor.Tile), contentAlignment = Alignment.Center) {
-                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Celebration, null, tint = ZColor.Accent, modifier = Modifier.size(17.dp))
+                        .clickable { onPick(name) }.heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val tint = eventLook(name).second
+                        Box(Modifier.size(40.dp).clip(zRound(12.dp)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                            DuoIcon(eventPh(name), 20.dp, tint)
                         }
                         Spacer(Modifier.width(10.dp))
                         Text(name, color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -299,10 +300,8 @@ object Picking {
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth().clip(zRound(12.dp)).border(1.5.dp, ZColor.Line, zRound(12.dp))
-                .clickable { naming = true }.padding(10.dp), contentAlignment = Alignment.Center) {
-                Text("＋ " + stringResource(R.string.new_event), color = ZColor.Muted, fontSize = 13.sp)
-            }
+            Spacer(Modifier.height(8.dp))
+            RvSecondaryButton(stringResource(R.string.new_event), DIc.Plus) { naming = true }
         }
     }
 }

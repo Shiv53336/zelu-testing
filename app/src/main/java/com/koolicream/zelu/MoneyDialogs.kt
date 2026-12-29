@@ -1,5 +1,8 @@
 package com.koolicream.zelu
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.res.stringResource
 
 import androidx.compose.material.icons.Icons
@@ -167,40 +170,38 @@ internal fun SplitDialog(s: AppState) {
             val assigned = amts.sumOf { it.toDoubleOrNull() ?: 0.0 }
             val left = t.amount - assigned
             val ok = amts.size >= 2 && amts.all { (it.toDoubleOrNull() ?: 0.0) > 0 } && Math.abs(left) < 0.5
-            Dialog(onDismissRequest = { splitFor = null }) {
-                Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp)
-                    .heightIn(max = 640.dp).verticalScroll(rememberScrollState())) {
-                    Text(stringResource(R.string.split_payment), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    MutedText((t.counterparty ?: t.category) + " · " + money(t.amount) + ". Give each part an amount and a category.", 12)
-                    Spacer(Modifier.height(10.dp))
-                    for (i in amts.indices) {
-                        DropdownField("Part ${i + 1}", cats[i], CAT_OPTS.drop(1), catIcons = true, valueKey = cats[i]) { cats[i] = it }
-                        OutlinedTextField(value = amts[i], onValueChange = { v -> amts[i] = moneyInput(v) }, singleLine = true,
-                            placeholder = { Text(stringResource(R.string.amount)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(10.dp))
+            // Split into categories, a page like Split with people: each part a category and an amount, one black Save.
+            Dialog(onDismissRequest = { splitFor = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+                Column(Modifier.fillMaxSize().zPage().statusBarsPadding().padBarGap().imePadding()) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
+                        RvTopBar(stringResource(R.string.split_amount_title, money(t.amount)), { splitFor = null })
+                        MutedText(niceName(t.counterparty ?: t.category) + " · " + stringResource(R.string.split_into_categories), 13)
+                        Spacer(Modifier.height(16.dp))
+                        Column(Modifier.fillMaxWidth().rvCard().padding(16.dp)) {
+                            for (i in amts.indices) {
+                                if (i > 0) { Spacer(Modifier.height(16.dp)); Box(Modifier.fillMaxWidth().height(1.dp).background(ZColor.Line)); Spacer(Modifier.height(16.dp)) }
+                                DropdownField("Part ${i + 1}", cats[i], CAT_OPTS.drop(1), catIcons = true, valueKey = cats[i]) { cats[i] = it }
+                                OutlinedTextField(value = amts[i], onValueChange = { v -> amts[i] = moneyInput(v) }, singleLine = true,
+                                    placeholder = { Text(stringResource(R.string.amount)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                        if (amts.size < 5) {
+                            Spacer(Modifier.height(8.dp))
+                            RvSecondaryButton(stringResource(R.string.add_part), DIc.Plus) { amts.add(if (left > 0) fmtPlain(left) else ""); cats.add(t.category) }
+                        }
                     }
-                    Text(if (Math.abs(left) < 0.5) "All assigned" else if (left > 0) money(left) + " left to assign" else money(-left) + " too much",
-                        color = if (Math.abs(left) < 0.5) ZColor.Income else ZColor.Warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        if (amts.size < 5) Text(stringResource(R.string.add_part), color = ZColor.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clickable { amts.add(if (left > 0) fmtPlain(left) else ""); cats.add(t.category) }.padding(vertical = 8.dp))
-                        else Spacer(Modifier.width(1.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.cancel), color = ZColor.Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(zRound(24.dp)).clickable { splitFor = null }.padding(horizontal = 16.dp, vertical = 14.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Box(Modifier.clip(zRound(20.dp)).background(if (ok) ZColor.Ink else ZColor.Line).clickable {
-                                if (ok) {
-                                    val parts = amts.indices.map { (amts[it].toDoubleOrNull() ?: 0.0) to cats[it] }
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) { Storage.setSplit(context, t.id, parts) }
-                                        refreshRows()
-                                        splitFor = null
-                                        Toast.makeText(context, context.getString(R.string.split_into_parts, parts.size), Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            }.padding(horizontal = 22.dp, vertical = 10.dp)) { Text(stringResource(R.string.save), color = if (ok) ZColor.Paper else ZColor.Muted, fontWeight = FontWeight.SemiBold) }
+                    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (Math.abs(left) < 0.5) "All assigned" else if (left > 0) money(left) + " left to assign" else money(-left) + " too much",
+                            color = if (Math.abs(left) < 0.5) ZColor.Muted else ZColor.Warn, fontSize = 13.sp)
+                        Spacer(Modifier.height(8.dp))
+                        RvPrimaryButton(stringResource(R.string.save), ok) {
+                            val parts = amts.indices.map { (amts[it].toDoubleOrNull() ?: 0.0) to cats[it] }
+                            scope.launch {
+                                withContext(Dispatchers.IO) { Storage.setSplit(context, t.id, parts) }
+                                refreshRows()
+                                splitFor = null
+                                Toast.makeText(context, context.getString(R.string.split_into_parts, parts.size), Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
                 }

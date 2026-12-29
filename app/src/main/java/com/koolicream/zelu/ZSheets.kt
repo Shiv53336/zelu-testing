@@ -109,8 +109,8 @@ internal fun initials(name: String): String =
 @Composable internal fun PersonAvatar(label: String, on: Boolean, size: Dp = 48.dp, strong: Boolean = false) {
     val tick by animateFloatAsState(if (on) 1f else 0f, tween(if (noMotion()) 0 else 200, easing = ZEaseOut), label = "tick")
     Box(Modifier.size(size)) {
-        Box(Modifier.fillMaxSize().clip(CircleShape).background(if (on || strong) ZColor.Accent else ZColor.Tile), contentAlignment = Alignment.Center) {
-            Text(label, color = if (on || strong) ZColor.AccentInk else ZColor.Ink, fontSize = (size.value * 0.31f).sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(if (on || strong) RvPrimary else ZColor.Tile), contentAlignment = Alignment.Center) {
+            Text(label, color = if (on || strong) RvOnPrimary else ZColor.Ink, fontSize = (size.value * 0.31f).sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         if (tick > 0f) Box(Modifier.align(Alignment.BottomEnd).offset(2.dp, 2.dp).size(20.dp).scale(tick).clip(CircleShape).background(ZColor.Card).padding(2.dp)
             .clip(CircleShape).background(ZColor.Income), contentAlignment = Alignment.Center) {
@@ -135,7 +135,7 @@ internal fun initials(name: String): String =
     Column(Modifier.width(68.dp).clip(zRound(12.dp)).zPress().clickable { onClick() }.padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(48.dp).clip(CircleShape).border(1.5.dp, ZColor.Line, CircleShape), contentAlignment = Alignment.Center) {
-            Text("+", color = ZColor.Accent, fontSize = 22.sp, modifier = Unspoken)
+            DuoIcon(DIc.Plus, 20.dp, ZColor.Ink)
         }
         Spacer(Modifier.height(8.dp))
         Text(label, color = ZColor.Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
