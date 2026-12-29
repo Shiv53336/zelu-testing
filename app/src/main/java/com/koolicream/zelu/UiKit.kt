@@ -1,5 +1,7 @@
 package com.koolicream.zelu
 
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -364,7 +366,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp))
 }
 
-@Composable internal fun BottomNav(view: Tab, modifier: Modifier, onAdd: () -> Unit = {}, onPick: (Tab) -> Unit) {
+@Composable internal fun BottomNav(view: Tab, modifier: Modifier, glass: androidx.compose.ui.graphics.layer.GraphicsLayer? = null, onAdd: () -> Unit = {}, onPick: (Tab) -> Unit) {
     // Floating light glass bar (dark glass on dark screens) with labels. Five slots: Home, Payments, +, Insights, Bills.
     // A soft grey pill slides (and stretches mid-way) to the open tab, gliding over the + slot; drag along the bar to scrub.
     // Custom icons drawn for Zelu: each has one coloured part that moves when its tab opens (door rises, receipt lines draw, slice spins, dot pops).
@@ -389,8 +391,11 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
     fun slotOf(p: Float) = p + (p - 1f).coerceIn(0f, 1f)
     fun tabOf(s: Float) = when { s <= 1f -> s; s >= 3f -> s - 1f; else -> 1f + (s - 1f) / 2f }.coerceIn(0f, 3f)
     val dark = ZTheme.dark
-    // Glass: slightly see-through. Most phones cannot blur what is behind, so it stays 90% solid to keep the labels readable.
-    val bar = if (dark) Color(0xFF262626).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.90f)
+    // Frosted glass: on Android 12+ the page behind is blurred and shows through; older phones get a 90% solid bar.
+    val blur = glass != null && android.os.Build.VERSION.SDK_INT >= 31
+    val bar = (if (dark) Color(0xFF262626) else Color.White).copy(alpha = if (blur) 0.62f else 0.90f)
+    val paper = if (dark) Color(0xFF141414) else Color(0xFFF5F5F5)
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val onInk = Color(if (dark) 0xFFF5F5F5 else 0xFF141414)
     val offInk = onInk   // all icons stay full ink; only the pill and one gold part mark the open tab
     val gold = Color(if (dark) 0xFFD4B06A else 0xFFC8A04E)
@@ -399,9 +404,17 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
     val shape = RoundedCornerShape(36.dp)
     val edge = if (dark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.70f)
     Box(modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth()) {
-    Box(
+    if (blur) Box(
         Modifier.fillMaxWidth().height(72.dp)
             .shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.18f))
+            .clip(shape)
+            .onGloballyPositioned { origin = it.positionInRoot() }
+            .graphicsLayer { renderEffect = androidx.compose.ui.graphics.BlurEffect(28.dp.toPx(), 28.dp.toPx(), androidx.compose.ui.graphics.TileMode.Clamp) }
+            .drawBehind { drawRect(paper); translate(-origin.x, -origin.y) { drawLayer(glass!!) } }
+    )
+    Box(
+        Modifier.fillMaxWidth().height(72.dp)
+            .then(if (blur) Modifier else Modifier.shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.18f)))
             .clip(shape).background(bar).border(1.dp, edge, shape)
             .padding(6.dp)
             .pointerInput(Unit) {

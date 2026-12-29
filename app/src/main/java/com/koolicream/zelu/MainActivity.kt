@@ -1,5 +1,7 @@
 package com.koolicream.zelu
 
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.res.stringResource
@@ -488,12 +490,15 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
             launch { pageShift.animateTo(0f, tween(260, easing = ZEaseOut)) }
             pageAlpha.animateTo(1f, tween(200, easing = ZEaseOut))
         }
+        val glass = androidx.compose.ui.graphics.rememberGraphicsLayer()   // the page, recorded so the bottom bar can blur it
         Box(Modifier.fillMaxSize().zPage()) {
             // Page colour behind the status bar, drawn on top, so scrolled content never runs under the clock.
             Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(ZColor.Paper)
                 .align(Alignment.TopCenter).zIndex(1f))
             Column(
-                Modifier.fillMaxSize().verticalScroll(pageScroll)
+                Modifier.fillMaxSize()
+                    .drawWithContent { glass.record { this@drawWithContent.drawContent() }; drawLayer(glass) }
+                    .verticalScroll(pageScroll)
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(start = 18.dp, end = 18.dp, top = 46.dp, bottom = if (view == Tab.DUES || view == Tab.LEDGER) 180.dp else 120.dp),
             ) {
@@ -887,7 +892,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 }
                 }
             }
-            BottomNav(view, Modifier.align(Alignment.BottomCenter), onAdd = { addNew = true }) { view = it; daySel = 0; DuesUndo.shown = null }
+            BottomNav(view, Modifier.align(Alignment.BottomCenter), glass = glass, onAdd = { addNew = true }) { view = it; daySel = 0; DuesUndo.shown = null }
             if (view == Tab.DUES) DuesUndoBar(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 100.dp, start = 16.dp, end = 16.dp))
             // Back closes the Undo pill first.
             androidx.activity.compose.BackHandler(DuesUndo.shown != null) { DuesUndo.shown = null }
