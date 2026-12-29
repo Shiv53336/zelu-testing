@@ -392,7 +392,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
     // Glass: slightly see-through. Most phones cannot blur what is behind, so it stays 90% solid to keep the labels readable.
     val bar = if (dark) Color(0xFF262626).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.90f)
     val onInk = Color(if (dark) 0xFFF5F5F5 else 0xFF141414)
-    val offInk = Color(if (dark) 0xFF8A8A8A else 0xFF6B6B6B)
+    val offInk = onInk   // all icons stay full ink; only the pill and one gold part mark the open tab
     val gold = Color(if (dark) 0xFFD4B06A else 0xFFC8A04E)
     val pill = if (dark) Color.White.copy(alpha = 0.12f) else Color(0xFF141414).copy(alpha = 0.07f)
     val solid = bar.copy(alpha = 1f)   // icon cut-outs
@@ -430,7 +430,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
                 if (i == 2) AddSlot("Add payment", circle = onInk, plus = Color(if (dark) 0xFF141414 else 0xFFFFFFFF), onAdd)
                 val on = i == sel
                 val src = remember { MutableInteractionSource() }
-                val dip by androidx.compose.animation.core.animateFloatAsState(if (on) 1.04f else 1f, tween(250, easing = ZEaseOut), label = "dip")
+                val dip by androidx.compose.animation.core.animateFloatAsState(1f, tween(250, easing = ZEaseOut), label = "dip")
                 val tc by androidx.compose.animation.animateColorAsState(if (on) onInk else offInk, tween(200), label = "tc")
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = src, indication = null) { onPick(key) }
@@ -472,19 +472,12 @@ private val navReceipt by lazy { androidx.compose.ui.graphics.vector.PathParser(
 private val navCalTop by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a2.5 2.5 0 0 1 2.5 2.5V8H2.5V6.5A2.5 2.5 0 0 1 5 4h1V3a1 1 0 0 1 1-1z").toPath() }
 private val navCalBody by lazy { androidx.compose.ui.graphics.vector.PathParser().parsePathString("M2.5 10h19v9a2.5 2.5 0 0 1-2.5 2.5H5A2.5 2.5 0 0 1 2.5 19z").toPath() }
 
-// One tab icon on a 24-unit grid. Closed tabs sit at 55% ink; the open tab's coloured part plays its move once.
+// One tab icon on a 24-unit grid. All tabs in full ink; the open tab's coloured part is gold.
 @Composable private fun NavGlyph(i: Int, on: Boolean, accent: Color, ink: Color, cut: Color, modifier: Modifier) {
-    val still = com.koolicream.zelu.rememberReduceMotion()
+    // Static: icons are drawn at their finished pose (no animation on open).
     val k = remember { androidx.compose.animation.core.Animatable(1f) }
-    val k2 = remember { androidx.compose.animation.core.Animatable(1f) }   // receipt's second line, 80ms behind
-    LaunchedEffect(on) {
-        if (on && !still) {
-            k.snapTo(0f); k2.snapTo(0f)
-            launch { k2.animateTo(1f, tween(450, delayMillis = 80, easing = ZEaseOut)) }
-            k.animateTo(1f, tween(if (i == 2) 700 else if (i == 3) 400 else 450, easing = ZEaseOut))
-        } else { k.snapTo(1f); k2.snapTo(1f) }
-    }
-    val a = 1f   // closed tabs are already grey (set by the bar), so no extra fade
+    val k2 = remember { androidx.compose.animation.core.Animatable(1f) }
+    val a = 1f
     val paper = cut
     Canvas(modifier) {
         val u = size.minDimension / 24f
