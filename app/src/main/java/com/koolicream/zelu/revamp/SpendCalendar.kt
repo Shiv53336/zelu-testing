@@ -138,6 +138,10 @@ fun SpendCalendarScreen(
     var overlay by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var forward by remember { mutableStateOf(true) }
     val flip = remember { Animatable(0f) }
+    // First-load clock in ms: card seats in, rings drop, days fade in one by one.
+    val load = remember { Animatable(if (still) 2000f else 0f) }
+    LaunchedEffect(Unit) { load.animateTo(2000f, tween(2000, easing = androidx.compose.animation.core.LinearEasing)) }
+    val clock = { load.value }
 
     fun close() { scope.launch { if (!still) morph.animateTo(0f, tween(280, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f))); pop = null } }
     fun open(p: Pop, from: Rect) { origin.value = from; pop = p; scope.launch { morph.snapTo(0f); morph.animateTo(1f, tween(if (still) 0 else 340, easing = Out)) } }
@@ -170,17 +174,21 @@ fun SpendCalendarScreen(
                             onPrev = { go(-1) }, onNext = { go(1) },
                             onDay = { d -> if (live) { sel = d; tileRects[d.d]?.let { open(Pop.Day(d), it) } } },
                             onBills = { if (live) open(Pop.Bills, footRect) },
-                            tileRects = if (live) tileRects else HashMap(), onFoot = { if (live) footRect = it },
+                            clock = if (live) clock else ({ 2000f }), tileRects = if (live) tileRects else HashMap(), onFoot = { if (live) footRect = it },
                             selected = (pop as? Pop.Day)?.date)
                     }
-                    page(base, overlay == null)
+                    Box(Modifier.graphicsLayer {
+                        val k = Out.transform((clock() / 550f).coerceIn(0f, 1f))
+                        transformOrigin = TransformOrigin(0.5f, 0f); cameraDistance = 12f * density
+                        rotationX = -18f * (1 - k); translationY = 8.dp.toPx() * (1 - k); alpha = k
+                    }) { page(base, overlay == null) }
                     overlay?.let { o ->
                         Box(Modifier.graphicsLayer {
                             transformOrigin = TransformOrigin(0.5f, 0f); cameraDistance = 12f * density
                             rotationX = 90f * flip.value; alpha = if (forward) (1f - ((flip.value - 0.6f) / 0.4f)).coerceIn(0f, 1f) else 1f
                         }) { page(o, false) }
                     }
-                    Rings(Modifier.align(Alignment.TopCenter).offset(y = (-12).dp))
+                    Rings(Modifier.align(Alignment.TopCenter).offset(y = (-12).dp), clock)
                 }
             }
         }
@@ -280,7 +288,7 @@ private fun MonthPage(
     y: Int, m: Int, today: CalDate, sel: CalDate, weekOnly: Boolean,
     spendOn: (CalDate) -> Double, billsIn: (Int, Int) -> List<CalBill>,
     onPrev: () -> Unit, onNext: () -> Unit, onDay: (CalDate) -> Unit, onBills: () -> Unit,
-    tileRects: HashMap<Int, Rect>, onFoot: (Rect) -> Unit, selected: CalDate?,
+    clock: () -> Float, tileRects: HashMap<Int, Rect>, onFoot: (Rect) -> Unit, selected: CalDate?,
 ) {
     val n = daysIn(y, m); val first = firstCol(y, m)
     val spend = (1..n).map { spendOn(CalDate(y, m, it)) }
@@ -297,9 +305,11 @@ private fun MonthPage(
             // Header: ‹ Nov   December   Jan ›
             Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val (_, pm) = shift(y, m, -1); val (_, nm) = shift(y, m, 1)
-                Text("‹ ${MONTHS[pm].take(3)}", Modifier.weight(1f).clickable(onClick = onPrev).padding(vertical = 10.dp), fontSize = 13.sp, color = ZColor.Muted)
+                Row(Modifier.weight(1f)) { Row(Modifier.clickable(onClick = onPrev).height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Caret(PhMore.CaretLeft); Text(MONTHS[pm].take(3), fontSize = 13.sp, color = ZColor.Muted) } }
                 Text(MONTHS[m], fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = ZColor.Ink)
-                Text("${MONTHS[nm].take(3)} ›", Modifier.weight(1f).clickable(onClick = onNext).padding(vertical = 10.dp), fontSize = 13.sp, color = ZColor.Muted, textAlign = TextAlign.End)
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) { Row(Modifier.clickable(onClick = onNext).height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(MONTHS[nm].take(3), fontSize = 13.sp, color = ZColor.Muted); Caret(PhMore.CaretRight) } }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                 listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach {
@@ -311,7 +321,11 @@ private fun MonthPage(
                 Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (col in 0 until 7) {
                         val d = row * 7 + col - first + 1
-                        Box(Modifier.weight(1f).height(44.dp)) {
+                        val dd = row * 7 + col - first + 1
+                        Box(Modifier.weight(1f).height(44.dp).graphicsLayer {
+                            val k = Out.transform(((clock() - 200f - 8f * dd) / 300f).coerceIn(0f, 1f))
+                            alpha = k; translationY = -6.dp.toPx() * (1 - k)
+                        }) {
                             if (d in 1..n) {
                                 val date = CalDate(y, m, d)
                                 DayTile(date, today, spend[d - 1], max, bills.filter { it.date == date }, selected == date,
@@ -402,11 +416,14 @@ private fun DayTile(date: CalDate, today: CalDate, spent: Double, max: Double, b
     }
 }
 
-@Composable private fun Rings(mod: Modifier) {
+@Composable private fun Rings(mod: Modifier, clock: () -> Float) {
     Canvas(mod.fillMaxWidth().padding(horizontal = 30.dp).height(26.dp)) {
         val n = 12; val step = (size.width - 8.dp.toPx()) / (n - 1); val w = 2.dp.toPx(); fun u(v: Float) = v.dp.toPx()
         for (i in 0 until n) {
+            val k = Out.transform(((clock() - 25f * i) / 400f).coerceIn(0f, 1f))
+            if (k <= 0f) continue
             val x = i * step + u(1.5f)
+            drawContext.transform.translate(0f, -u(14f) * (1 - k))
             val front = Brush.horizontalGradient(listOf(Color(0xFF7D7D84), Color(0xFFF2F2F5), Color(0xFF8E8E95)), x - u(1f), x + u(6f))
             // back strand, behind the page edge
             drawLine(Color(0xFF6A6A71), Offset(x + u(5f), u(5.5f)), Offset(x + u(5f), u(12f)), w, StrokeCap.Round)
@@ -418,6 +435,7 @@ private fun DayTile(date: CalDate, today: CalDate, spent: Double, max: Double, b
             }
             drawPath(path, Color.Black.copy(alpha = 0.12f), style = Stroke(w * 1.1f, cap = StrokeCap.Round))
             drawPath(path, front, style = Stroke(w, cap = StrokeCap.Round))
+            drawContext.transform.translate(0f, u(14f) * (1 - k))
         }
     }
 }
@@ -536,4 +554,9 @@ private fun DayTile(date: CalDate, today: CalDate, spent: Double, max: Double, b
             }
         }
     }
+}
+
+@Composable private fun Caret(ic: PhIcon) = Box(Modifier.size(14.dp)) {
+    Icon(ic.tone, null, Modifier.fillMaxSize(), tint = ZColor.Muted)
+    Icon(ic.line, null, Modifier.fillMaxSize(), tint = ZColor.Muted)
 }
