@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
       play_track:
-        description: "Where: internal (only you, no review, any branch), alpha (closed testing, main only) or production (everyone on Play, main only)"
+        description: "Where: internal (only you, no review, any branch), alpha (closed testing, main or the revamp branch) or production (everyone on Play, main only)"
         type: choice
         options: [internal, alpha, production]
         default: internal
@@ -169,7 +169,8 @@ jobs:
       - name: Upload to Google Play
         if: >-
           github.event_name == 'workflow_dispatch' && inputs.upload_to_play && env.PLAY_JSON != '' &&
-          (inputs.play_track == 'internal' || github.ref == 'refs/heads/main')
+          (inputs.play_track == 'internal' || github.ref == 'refs/heads/main' ||
+           (inputs.play_track == 'alpha' && github.ref == 'refs/heads/revamp'))
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
