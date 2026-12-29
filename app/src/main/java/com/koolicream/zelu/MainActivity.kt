@@ -493,7 +493,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
             Column(
                 Modifier.fillMaxSize().verticalScroll(pageScroll)
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 18.dp, end = 18.dp, top = 46.dp, bottom = if (view == Tab.DUES || view == Tab.LEDGER) 170.dp else 110.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = 46.dp, bottom = if (view == Tab.DUES || view == Tab.LEDGER) 180.dp else 120.dp),
             ) {
                 val advActiveTop = type != "all" || cat != "All" || query.isNotBlank() || account != "All" || excludeEmi
                 var calcOpen by remember { mutableStateOf(false) }
@@ -887,7 +887,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
             }
             // Dues: add a bill; Home: add a payment. A round + button that stays put while the page scrolls.
             if (view == Tab.DUES || view == Tab.LEDGER) Box(
-                Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.navigationBars).padding(end = 18.dp, bottom = 84.dp)
+                Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.navigationBars).padding(end = 18.dp, bottom = 100.dp)
                     .size(56.dp).zFill(CircleShape, ZColor.Accent)
                     .clickable { if (view == Tab.DUES) addingBill = true else addNew = true }
                     .then(if (view == Tab.LEDGER) Modifier.testTag("add-transaction") else Modifier)
@@ -895,12 +895,12 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 contentAlignment = Alignment.Center,
             ) { androidx.compose.material3.Icon(Icons.Rounded.Add, null, tint = ZColor.AccentInk, modifier = Modifier.size(28.dp)) }
             BottomNav(view, Modifier.align(Alignment.BottomCenter)) { view = it; daySel = 0; DuesUndo.shown = null }
-            if (view == Tab.DUES) DuesUndoBar(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp, start = 16.dp, end = 16.dp))
+            if (view == Tab.DUES) DuesUndoBar(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 100.dp, start = 16.dp, end = 16.dp))
             // Back closes the Undo pill first.
             androidx.activity.compose.BackHandler(DuesUndo.shown != null) { DuesUndo.shown = null }
             undo?.let { u ->
                 LaunchedEffect(u) { delay(6000); if (undo === u) undo = null }
-                Row(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 88.dp).fillMaxWidth()
+                Row(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 100.dp).fillMaxWidth()
                     .clip(zRound(14.dp)).background(ZColor.Ink).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(u.first, color = ZColor.Paper, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)

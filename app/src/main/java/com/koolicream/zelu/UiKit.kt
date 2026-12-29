@@ -30,6 +30,14 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -350,40 +358,66 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
 }
 
 @Composable internal fun BottomNav(view: Tab, modifier: Modifier, onPick: (Tab) -> Unit) {
-    // The tabs follow the theme: the chosen one takes the theme colour (wash, ring and icon) and a bold name;
-    // the others stay quiet in the muted ink, so switching theme recolours the whole bar.
-    data class NavItem(val key: Tab, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val light: Long, val dark: Long)
+    // Floating glass bar. A brighter capsule slides (and stretches mid-way) to the open tab; drag along the bar to scrub.
+    // Closed tabs: Phosphor outline in muted ink. Open tab: Phosphor duotone, soft fill in the tab colour, and a bold name.
+    data class NavItem(val key: Tab, val label: String, val icon: PhIcon, val light: Long, val dark: Long)
     val items = listOf(
-        NavItem(Tab.LEDGER, "Home", Icons.Rounded.Home, 0xFFFF6B1A, 0xFFFF8A3D), NavItem(Tab.SPEND, "Spend", Icons.Rounded.PieChart, 0xFF8B5CF6, 0xFFA78BFA),
-        NavItem(Tab.PAYEES, "Payees", Icons.Rounded.People, 0xFF22B455, 0xFF3DD171), NavItem(Tab.DUES, "Dues", Icons.AutoMirrored.Rounded.ReceiptLong, 0xFFEAB308, 0xFFFACC15),
+        NavItem(Tab.LEDGER, "Home", Ph.House, 0xFFF26B1D, 0xFFFF8A3D), NavItem(Tab.PAYEES, "Payments", Ph.Receipt, 0xFFE5484D, 0xFFFF6369),
+        NavItem(Tab.SPEND, "Insights", Ph.ChartDonut, 0xFF2F80ED, 0xFF5AA2FF), NavItem(Tab.DUES, "Bills", Ph.CalendarCheck, 0xFF12A150, 0xFF3DD68C),
     )
-    Row(
-        modifier.fillMaxWidth().then(if (ZStyle.apple) Modifier.background(ZColor.Card.copy(alpha = 0.94f)).drawBehind {
-                drawRect(ZColor.Line, size = androidx.compose.ui.geometry.Size(size.width, 0.5.dp.toPx())) }
-            else Modifier.background(ZColor.Card).border(1.dp, ZColor.Line))
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+    val sel = items.indexOfFirst { it.key == view }.coerceAtLeast(0)
+    val pos = remember { androidx.compose.animation.core.Animatable(sel.toFloat()) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(sel) { if (!dragging) pos.animateTo(sel.toFloat(), tween(380, easing = ZEaseOut)) }
+    val scope = rememberCoroutineScope()
+    val shape = RoundedCornerShape(36.dp)
+    Box(
+        modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+            .fillMaxWidth().height(72.dp)
+            .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.16f))
+            .clip(shape).background(ZColor.Card.copy(alpha = if (ZTheme.dark) 0.88f else 0.92f))
+            .border(1.dp, ZColor.Line.copy(alpha = 0.6f), shape)
+            .padding(6.dp)
+            .pointerInput(items.size) {
+                val w = size.width / items.size.toFloat()
+                detectHorizontalDragGestures(
+                    onDragStart = { o -> dragging = true; scope.launch { pos.snapTo(((o.x - w / 2) / w).coerceIn(0f, items.size - 1f)) } },
+                    onDragEnd = { dragging = false; val i = kotlin.math.round(pos.value).toInt(); scope.launch { pos.animateTo(i.toFloat(), tween(240, easing = ZEaseOut)) }; onPick(items[i].key) },
+                    onDragCancel = { dragging = false; scope.launch { pos.animateTo(sel.toFloat(), tween(240, easing = ZEaseOut)) } },
+                ) { ch, dx -> ch.consume(); scope.launch { pos.snapTo((pos.value + dx / w).coerceIn(0f, items.size - 1f)) }
+                    val i = kotlin.math.round(pos.value).toInt(); if (items[i].key != view) onPick(items[i].key) }
+            },
     ) {
-        items.forEach { t ->
-            val on = view == t.key
-            val tint = if (on) ZColor.Accent else ZColor.Muted
-            val src = remember { MutableInteractionSource() }
-            val pressed by src.collectIsPressedAsState()
-            Column(
-                // No press rectangle: the filled icon and its label already show which tab is open.
-                Modifier.weight(1f).clickable(interactionSource = src, indication = null) { onPick(t.key) }
-                    .testTag("nav-" + t.key.key).padding(vertical = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // A bare icon: grey outline, or the filled one that animates in when chosen (NavGlyph). Dips under the finger.
-                val dip by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else 1f, tween(160, easing = ZEaseOut), label = "dip")
-                Box(Modifier.size(32.dp).graphicsLayer { scaleX = dip; scaleY = dip }, contentAlignment = Alignment.Center) {
-                    NavGlyph(t.key, on, tint)
+        // The capsule: one tab wide, stretched by up to 34dp while it travels between tabs.
+        val frac = pos.value - kotlin.math.floor(pos.value)
+        val stretch = (kotlin.math.sin(frac * Math.PI).toFloat() * 34f).dp
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val w = maxWidth / items.size
+            Box(Modifier.offset(x = w * pos.value - stretch / 2).width(w + stretch).fillMaxHeight()
+                .shadow(6.dp, RoundedCornerShape(30.dp), ambientColor = Color.Black.copy(alpha = 0.06f), spotColor = Color.Black.copy(alpha = 0.10f))
+                .clip(RoundedCornerShape(30.dp)).background(if (ZTheme.dark) Color.White.copy(alpha = 0.14f) else Color.White))
+        }
+        Row(Modifier.fillMaxSize()) {
+            items.forEachIndexed { i, t ->
+                val on = i == sel
+                val src = remember { MutableInteractionSource() }
+                val pressed by src.collectIsPressedAsState()
+                val dip by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.94f else if (on) 1.08f else 1f, tween(200, easing = ZEaseOut), label = "dip")
+                val tone by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(260, easing = ZEaseOut), label = "tone")
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = src, indication = null) { onPick(t.key) }
+                        .testTag("nav-" + t.key.key).buttonLabel(t.label),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(Modifier.size(28.dp).graphicsLayer { scaleX = dip; scaleY = dip }, contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(t.icon.tone, null, tint = Color(if (ZTheme.dark) t.dark else t.light),
+                            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = tone; scaleX = 0.8f + 0.2f * tone; scaleY = 0.8f + 0.2f * tone })
+                        androidx.compose.material3.Icon(t.icon.line, null, tint = if (on) ZColor.Ink else ZColor.Muted, modifier = Modifier.fillMaxSize())
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(t.label, color = if (on) ZColor.Ink else ZColor.Muted, fontSize = 11.sp,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, modifier = Unspoken)
                 }
-                Spacer(Modifier.height(2.dp))
-                Text(t.label, color = tint, fontSize = 12.sp,
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
             }
         }
     }
