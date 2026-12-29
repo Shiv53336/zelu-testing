@@ -55,6 +55,8 @@ private object HomeIc {
     val Lightning by lazy { PhIcon(phVec("LightningT", "M96,240l16-80L48,136,160,16,144,96l64,24Z"), phVec("LightningL", "M215.79,118.17a8,8,0,0,0-5-5.66L153.18,90.9l14.66-73.33a8,8,0,0,0-13.69-7l-112,120a8,8,0,0,0,3,13l57.63,21.61L88.16,238.43a8,8,0,0,0,13.69,7l112-120A8,8,0,0,0,215.79,118.17ZM109.37,214l10.47-52.38a8,8,0,0,0-5-9.06L62,132.71l84.62-90.66L136.16,94.43a8,8,0,0,0,5,9.06l52.8,19.8Z")) }
     val UpRight by lazy { PhIcon(phVec("UpRightT", "M192,64V168L88,64Z"), phVec("UpRightL", "M192,56H88a8,8,0,0,0-5.66,13.66L128.69,116,58.34,186.34a8,8,0,0,0,11.32,11.32L140,127.31l46.34,46.35A8,8,0,0,0,200,168V64A8,8,0,0,0,192,56Zm-8,92.69-38.34-38.34h0L107.31,72H184Z")) }
     val CaretDown by lazy { PhIcon(phVec("CaretDownT", "M208,96l-80,80L48,96Z"), phVec("CaretDownL", "M215.39,92.94A8,8,0,0,0,208,88H48a8,8,0,0,0-5.66,13.66l80,80a8,8,0,0,0,11.32,0l80-80A8,8,0,0,0,215.39,92.94ZM128,164.69,67.31,104H188.69Z")) }
+    val Chat by lazy { PhIcon(phVec("ChatT", "M224,128A96,96,0,0,1,79.93,211.11h0L42.54,223.58a8,8,0,0,1-10.12-10.12l12.47-37.39h0A96,96,0,1,1,224,128Z"), phVec("ChatL", "M144,140a12,12,0,1,1-12-12A12,12,0,0,1,144,140Zm-56-12a12,12,0,1,0,12,12A12,12,0,0,0,88,128Zm88,0a12,12,0,1,0,12,12A12,12,0,0,0,176,128Zm56,0A104,104,0,0,1,79.12,219.82L45.07,231.17a16,16,0,0,1-20.24-20.24l11.35-34.05A104,104,0,1,1,232,128Zm-16,0A88,88,0,1,0,51.81,172.06a8,8,0,0,1,.66,6.54L40,216,77.4,203.53a7.85,7.85,0,0,1,2.53-.42,8,8,0,0,1,4,1.08A88,88,0,0,0,216,128Z")) }
+    val X by lazy { PhIcon(phVec("XT", "M208,48V208H48V48Z"), phVec("XL", "M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z")) }
     val Lock by lazy { PhIcon(phVec("LockT", "M216,96V208a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8H208A8,8,0,0,1,216,96Z"), phVec("LockL", "M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z")) }
 }
 
@@ -82,13 +84,38 @@ private class HomeAcct(val key: String, val balance: Double?, val updated: Long,
 
     UpdateBanner()   // a newer version on Play, and what first launch left for later
     SetupCards()
-    PeriodHeader(s, live, from, if (live) today else to)
+    PeriodPicker(s)
+    if (!live) BackToNow(s)
+    val prefs = remember { ctx.getSharedPreferences("revamp_home", android.content.Context.MODE_PRIVATE) }
+    var smsCardOff by remember { mutableStateOf(prefs.getBoolean("sms_card_off", false)) }
+    fun hideSmsCard() { smsCardOff = true; prefs.edit().putBoolean("sms_card_off", true).apply() }
+    val smsAsk = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res[android.Manifest.permission.READ_SMS] == true && res[android.Manifest.permission.RECEIVE_SMS] == true) { smsOk = true; rescan() }
+    }
+    val askSms = { smsAsk.launch(arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.RECEIVE_SMS)) }
+    val byHand = remember(rows) { rows.any { it.account == "manual" || it.id.startsWith("cash-") } }
 
     // Spent so far, and the month as one line: spent (solid), heading (dotted), budget (dashed), today's dot in gold.
     Text(if (live) "Spent so far" else "Spent in " + Dates.monthLong(month).substringBefore(' '), color = ZColor.Ink, fontSize = 16.sp,
         modifier = Modifier.padding(top = 8.dp))
     Text(if (Privacy.hideBalance) Privacy.MASK else money(spent), color = ZColor.Ink, fontSize = 48.sp, fontWeight = FontWeight.SemiBold,
         letterSpacing = (-1.5).sp, style = tnum, maxLines = 1)
+    if (!smsOk && spent <= 0) Text("Payments you add show here.", color = ZColor.Muted, fontSize = 14.sp)
+    // Pace line, only against a budget you set: over it, or the day this pace crosses it.
+    val dayPace = MonthCycle.dayIndex(month, today).coerceAtLeast(1)
+    val paceText = when {
+        monthlyBudget <= 0 || spent <= 0 -> null
+        spent > monthlyBudget -> money(spent - monthlyBudget) + " over budget"
+        live && spent / dayPace * MonthCycle.length(month) > monthlyBudget -> {
+            val d = kotlin.math.ceil(monthlyBudget / (spent / dayPace)).toInt().coerceIn(dayPace, MonthCycle.length(month))
+            "On track to cross " + shortMoney(monthlyBudget) + " on " + dayMonth(MonthCycle.dateAt(month, d))
+        }
+        else -> null
+    }
+    if (paceText != null) Text(paceText, color = if (spent > monthlyBudget) ZColor.Warn else ZColor.Muted, fontSize = 14.sp,
+        fontWeight = FontWeight.SemiBold, style = tnum, modifier = Modifier.padding(top = 4.dp))
+    if (!smsOk && !byHand && !smsCardOff) SmsCard("Add payments automatically", askSms, onNotNow = { hideSmsCard() }, onClose = null)
     val dim = MonthCycle.length(month)
     val untilDay = if (live) MonthCycle.dayIndex(month, today) else dim
     val running = remember(inMonth, untilDay) {
@@ -118,7 +145,17 @@ private class HomeAcct(val key: String, val balance: Double?, val updated: Long,
     val todayRows = remember(rows, today) {
         rows.filter { it.date == today && (it.kind == Kind.EXPENSE || it.kind == Kind.INCOME || it.kind == Kind.REFUND) }.newestFirst()
     }
-    RecentSection(todayRows.mapIndexed { i, r ->
+    if (!smsOk && todayRows.isEmpty()) {
+        SectionTitle("Today", null, {})
+        Column(Modifier.fillMaxWidth().homeCard().background(ZColor.Card).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Nothing added today.", color = ZColor.Muted, fontSize = 14.sp)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(ZColor.Ink).clickable { addNew = true }.padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text("+  Add a payment", color = ZColor.Card, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    } else RecentSection(todayRows.mapIndexed { i, r ->
         RecentPay(i.toLong(), r.counterparty?.takeIf { it.isNotBlank() } ?: catName(r.category), catName(r.category), r.amount, TxnTime.label(r),
             TxnTime.secondsOf(r).coerceAtLeast(0) / 60, unsorted = r.category == "Unknown", received = r.direction == Dir.CREDIT)
     }, onPayment = { p -> todayRows.getOrNull(p.id.toInt())?.let { detailRow = it } },
@@ -126,6 +163,8 @@ private class HomeAcct(val key: String, val balance: Double?, val updated: Long,
 
     // Next bill: the most urgent one still open.
     openBills.firstOrNull()?.let { b -> NextBill(b, rows, today) { view = Tab.DUES } }
+
+    if (!smsOk && byHand && !smsCardOff) SmsCard("Fill in the rest automatically", askSms, onNotNow = null, onClose = { hideSmsCard() })
 
     AccountsBlock(s, inMonth, ctx)
 
@@ -136,26 +175,41 @@ private class HomeAcct(val key: String, val balance: Double?, val updated: Long,
     }
 }
 
-@Composable private fun PeriodHeader(s: AppState, live: Boolean, from: String, to: String) = with(s) {
-    @Composable fun Arrow(ic: PhIcon, label: String, on: Boolean, go: () -> Unit) = Box(Modifier.size(48.dp).alpha(if (on) 1f else 0.35f)
-        .homeCard(24.dp).background(ZColor.Card).clickable(enabled = on, onClick = go).buttonLabel(label), contentAlignment = Alignment.Center) { Duo(ic, 20.dp, ZColor.Ink) }
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Arrow(PhMore.CaretLeft, "Previous month", true) { month = Dates.shiftMonth(month, -1); daySel = 0 }
-        Column(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { rangeOpen = true }.buttonLabel("Change period"),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(Dates.monthLong(month), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.36).sp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${from.substring(8, 10).toInt()} – " + dayMonth(to), color = ZColor.Muted, fontSize = 13.sp, style = tnum)
-                Spacer(Modifier.width(4.dp)); Duo(HomeIc.CaretDown, 12.dp, ZColor.Muted)
-            }
-        }
-        Arrow(PhMore.CaretRight, "Next month", !live) { month = Dates.shiftMonth(month, 1); daySel = 0 }
-    }
-    if (!live) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+// PeriodPicker has no way back to this month, so Home keeps the chip.
+@Composable private fun BackToNow(s: AppState) = with(s) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val now = Dates.todayMonth()
         Text("Back to " + Dates.monthLong(now).substringBefore(' '), color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 4.dp).clip(CircleShape).background(ZColor.Card)
                 .clickable { month = now; daySel = 0 }.padding(horizontal = 16.dp, vertical = 10.dp))
+    }
+}
+
+@Composable private fun SmsCard(title: String, onAllow: () -> Unit, onNotNow: (() -> Unit)?, onClose: (() -> Unit)?) {
+    Spacer(Modifier.height(24.dp))
+    Column(Modifier.fillMaxWidth().homeCard().background(ZColor.Card).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(gold().copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+                Duo(HomeIc.Chat, 22.dp, ZColor.Ink, gold())
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Zelu can read bank SMS on this phone to add payments for you. Nothing leaves your phone.", color = ZColor.Muted, fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
+            if (onClose != null) Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose).buttonLabel("Not now"),
+                contentAlignment = Alignment.Center) { Duo(HomeIc.X, 18.dp, ZColor.Muted) }
+        }
+        Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(ZColor.Ink).clickable(onClick = onAllow).padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center) { Text("Allow SMS", color = ZColor.Card, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+            if (onNotNow != null) {
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(onClick = onNotNow).padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center) { Text("Not now", color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+            }
+        }
     }
 }
 
@@ -214,6 +268,20 @@ private class HomeAcct(val key: String, val balance: Double?, val updated: Long,
         Text("In your accounts", color = ZColor.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
         Text(if (hide) Privacy.MASK else money(total.sum()), color = ZColor.Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, style = tnum,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+    }
+    if (total.isEmpty()) {
+        Row(Modifier.fillMaxWidth().homeCard().background(ZColor.Card).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Duo(PhMore.Bank, 24.dp, ZColor.Ink, gold())
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Add your bank balance", color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Type it in once. Zelu takes off what you add as payments.", color = ZColor.Muted, fontSize = 13.sp)
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(ZColor.Ink).clickable { open(Page.Account(accts.first().key)) }.padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center) { Text("Add", color = ZColor.Card, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        }
+        return@with
     }
     // Swiped sideways; shaped like an ID card. The row runs to the screen edges so the next card peeks in.
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
