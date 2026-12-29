@@ -1,0 +1,28 @@
+name: Design mock check
+# Opens the design page in Chrome and measures it. Started by hand or by a push to the qa-mock branch; reads the code only.
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa-mock]
+permissions:
+  contents: read
+concurrency:
+  group: mock
+  cancel-in-progress: true
+jobs:
+  mock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the design page
+        working-directory: qa
+        run: |
+          npm init -y >/dev/null && npm i --no-audit --no-fund playwright-core@1.49.1 >/dev/null
+          timeout 700 node mock.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mock
+          retention-days: 3
+          path: qa/out
