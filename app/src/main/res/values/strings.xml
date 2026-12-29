@@ -1302,4 +1302,17 @@
     <string name="home_type_label">Add a payment, for example chai 20</string>
     <string name="home_add">Add</string>
     <string name="home_auto_cat">Sorted for you</string>
+    <!-- Revamp: Payment page, Split and Events -->
+    <string name="payment_word">Payment</string>
+    <string name="category_label">Category</string>
+    <string name="trip_or_event">Trip or event</string>
+    <string name="none_word">None</string>
+    <string name="add_a_note">Add a note</string>
+    <string name="all_payments_to">All payments to %1$s</string>
+    <string name="see_event">See event</string>
+    <string name="show_all">Show all</string>
+    <string name="copy_word">Copy</string>
+    <string name="use_for_every">Use for every %1$s payment</string>
+    <string name="add_payments">Add payments</string>
+    <string name="n_events">%1$d events</string>
 </resources>
