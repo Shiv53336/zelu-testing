@@ -50,24 +50,29 @@ fun RecentSection(
     onSeeAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val rail = ZColor.Ink.copy(alpha = 0.15f)
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 32.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Today", color = ZColor.Ink, fontSize = 18.sp, letterSpacing = (-0.45).sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onSeeAll).buttonLabel("See all payments").padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center) { Text("See all", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         }
-        Column(Modifier.fillMaxWidth()
-            .shadow(if (ZTheme.dark) 0.dp else 3.dp, RoundedCornerShape(24.dp), ambientColor = Color(0x14141414), spotColor = Color(0x14141414))
-            .clip(RoundedCornerShape(24.dp)).background(ZColor.Card).padding(horizontal = 16.dp, vertical = 8.dp)) {
-            if (today.isEmpty()) Text("No payments yet today.", color = ZColor.Muted, fontSize = 14.sp, modifier = Modifier.padding(4.dp, 16.dp))
-            today.forEachIndexed { i, p ->
-                if (i > 0) {
-                    val m = today[i - 1].minute - p.minute
-                    if (m > 90) QuietGap(kotlin.math.round(m / 60f).toInt(), rail)
-                }
-                TimelineRow(p, i, first = i == 0, last = i == today.lastIndex, rail = rail) { onPayment(p) }
+        RecentCard(today, onPayment)
+    }
+}
+
+/** The white card with the time rail: shared by Home's Today and each day on Payments. */
+@Composable internal fun RecentCard(today: List<RecentPay>, onPayment: (RecentPay) -> Unit) {
+    val rail = ZColor.Ink.copy(alpha = 0.15f)
+    Column(Modifier.fillMaxWidth()
+        .shadow(if (ZTheme.dark) 0.dp else 3.dp, RoundedCornerShape(24.dp), ambientColor = Color(0x14141414), spotColor = Color(0x14141414))
+        .clip(RoundedCornerShape(24.dp)).background(ZColor.Card).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        if (today.isEmpty()) Text("No payments yet today.", color = ZColor.Muted, fontSize = 14.sp, modifier = Modifier.padding(4.dp, 16.dp))
+        today.forEachIndexed { i, p ->
+            if (i > 0) {
+                val m = today[i - 1].minute - p.minute
+                if (m > 90) QuietGap(kotlin.math.round(m / 60f).toInt(), rail)
             }
+            TimelineRow(p, i, first = i == 0, last = i == today.lastIndex, rail = rail) { onPayment(p) }
         }
     }
 }
