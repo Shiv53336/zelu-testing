@@ -99,16 +99,16 @@ internal data class WalletCard(
 /** One card's three switches under "Card settings". */
 internal data class WalletSettings(val remind: Boolean = true, val countInBudget: Boolean = true, val showOnHome: Boolean = false)
 
-private data class Finish(val stops: List<Color>, val light: Boolean)
-private val FINISHES = listOf(
+internal data class Finish(val stops: List<Color>, val light: Boolean)
+internal val FINISHES = listOf(
     Finish(listOf(Color(0xFF5A3A22), Color(0xFF8A5A34), Color(0xFF3E2716)), false),   // copper
     Finish(listOf(Color(0xFF0F3B2E), Color(0xFF1E6B52), Color(0xFF0B2C22)), false),   // forest
     Finish(listOf(Color(0xFFE9E4DA), Color(0xFFCFC6B6), Color(0xFFF4F0E8)), true),    // pearl
     Finish(listOf(Color(0xFF1B1D22), Color(0xFF3A3D46), Color(0xFF121317)), false),   // graphite
 )
 
-private const val STEP = 62     // dp between stacked cards
-private const val CARD_H = 194  // dp
+internal const val STEP = 62     // dp between stacked cards
+internal const val CARD_H = 194  // dp
 
 @Composable internal fun CardWalletScreen(
     cards: List<WalletCard>,
@@ -239,7 +239,7 @@ private const val CARD_H = 194  // dp
     }
 }
 
-@Composable private fun WalletCardFace(c: WalletCard, f: Finish, lx: Float, ly: Float, shineKey: Int, shineDelay: Int, hidden: Boolean, still: Boolean) {
+@Composable internal fun WalletCardFace(c: WalletCard, f: Finish, lx: Float, ly: Float, shineKey: Int, shineDelay: Int, hidden: Boolean, still: Boolean) {
     val ink = if (f.light) Color(0xFF1A1A1A) else Color.White
     val sheen = remember { Animatable(-1f) }
     LaunchedEffect(shineKey) { if (shineKey > 0 && !still) { sheen.snapTo(-1f); delay(shineDelay.toLong()); sheen.animateTo(2f, tween(1100, easing = ZEaseOut)) } }
