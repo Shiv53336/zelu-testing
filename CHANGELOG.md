@@ -2,6 +2,11 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.99 (alpha) — 2026-12-29
+
+- New Split: pick people, then split equally, by amounts or by shares, with a bar showing each person's part.
+- Who paid back: see who has paid you, remind the rest, or mark them paid.
+
 ## 1.5.98 (alpha) — 2026-12-29
 
 - New look for Home, Payments, Insights and Bills, in black, gold and grey, with one month picker shared by all four.
