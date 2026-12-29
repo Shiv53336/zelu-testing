@@ -365,7 +365,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
 }
 
 @Composable internal fun BottomNav(view: Tab, modifier: Modifier, onAdd: () -> Unit = {}, onPick: (Tab) -> Unit) {
-    // Floating bar: black on light screens, dark grey on dark screens. The open tab's name pops up for a second after a tap. Five slots: Home, Payments, +, Insights, Bills.
+    // Floating bar: black on light screens, white on dark screens. The open tab's name pops up for a second after a tap. Five slots: Home, Payments, +, Insights, Bills.
     // A capsule slides (and stretches mid-way) to the open tab, gliding over the + slot; drag along the bar to scrub.
     // Custom icons drawn for Zelu: each has one coloured part that moves when its tab opens (door rises, receipt lines draw, slice spins, dot pops).
     val items = listOf(Tab.LEDGER to "Home", Tab.PAYEES to "Payments", Tab.SPEND to "Insights", Tab.DUES to "Bills")
@@ -390,13 +390,13 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
     fun tabOf(s: Float) = when { s <= 1f -> s; s >= 3f -> s - 1f; else -> 1f + (s - 1f) / 2f }.coerceIn(0f, 3f)
     val dark = ZTheme.dark
     // Glass: slightly see-through. Most phones cannot blur what is behind, so it stays 82% solid to keep the icons readable.
-    val bar = (if (dark) Color(0xFF2A2A2A) else Color(0xFF141414)).copy(alpha = 0.82f)
-    val onInk = Color.White
-    val offInk = Color(0xFF909090)
-    val gold = Color(0xFFD4B06A)
+    val bar = if (dark) Color.White.copy(alpha = 0.86f) else Color(0xFF141414).copy(alpha = 0.82f)
+    val onInk = if (dark) Color(0xFF141414) else Color.White
+    val offInk = Color(if (dark) 0xFF767676 else 0xFF909090)
+    val gold = Color(if (dark) 0xFFA8822F else 0xFFD4B06A)
     val solid = bar.copy(alpha = 1f)   // for the + sign and icon cut-outs
     val shape = RoundedCornerShape(36.dp)
-    val edge = Color.White.copy(alpha = 0.10f)
+    val edge = if (dark) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.10f)
     Box(modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth()) {
     // Name of the open tab, above its icon, for a second after it opens.
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(72.dp)) {
@@ -404,8 +404,8 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
         val a by androidx.compose.animation.core.animateFloatAsState(if (bubble) 1f else 0f, tween(if (bubble) 150 else 250), label = "bubble")
         if (a > 0f) Box(Modifier.offset(x = 6.dp + w * slotOf(sel.toFloat()) + w / 2 - 40.dp, y = (-44).dp).width(80.dp).graphicsLayer { alpha = a; translationY = (1f - a) * 6f },
             contentAlignment = Alignment.Center) {
-            Text(items[sel].second, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Unspoken
-                .clip(RoundedCornerShape(12.dp)).background(Color(0xFF141414)).padding(horizontal = 10.dp, vertical = 6.dp))
+            Text(items[sel].second, color = if (dark) Color(0xFF141414) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Unspoken
+                .clip(RoundedCornerShape(12.dp)).background(if (dark) Color(0xFFF5F5F5) else Color(0xFF141414)).padding(horizontal = 10.dp, vertical = 6.dp))
         }
     }
     Box(
