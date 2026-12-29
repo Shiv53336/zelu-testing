@@ -83,7 +83,7 @@ private const val STORY_MIN = 15
         }
         if (few) {
             StartCard(count, p == "month" && s.month == Dates.todayMonth(), onAddPayment)
-            SmsCard()
+            SmsCard(s)
         } else {
             Section("Where it went") { Bubbles(s, inPeriod, months.size) }
             Section("Your $name story") { Story(s, rows, inPeriod, p, months, totals) }
@@ -110,7 +110,8 @@ private const val STORY_MIN = 15
     }
 }
 
-@Composable private fun SmsCard() {
+@Composable private fun SmsCard(s: com.koolicream.zelu.AppState) {
+    val askSms = rememberSmsAsk(s)
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ZColor.Card).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -120,12 +121,7 @@ private const val STORY_MIN = 15
         Spacer(Modifier.width(12.dp))
         // Same route as Home's Allow: the app's settings page, where SMS can be turned on.
         Text("Allow", color = RevInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape)
-            .background(ZColor.Paper).clickable(role = Role.Button) {
-                try {
-                    ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.fromParts("package", ctx.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (e: Exception) { CrashLog.warn("Insights.allow", e) }
-            }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 16.dp))
+            .background(ZColor.Paper).clickable(role = Role.Button, onClick = askSms).heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 16.dp))
     }
 }
 

@@ -49,13 +49,6 @@ private fun methodOf(r: Row): String {
     }
 }
 
-/** Opens Android's page for Zelu, where SMS reading is switched on (the same route Home's Allow uses). */
-private fun openSmsSettings(ctx: android.content.Context) {
-    try {
-        ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            android.net.Uri.fromParts("package", ctx.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (e: Exception) { CrashLog.warn("PaymentsPage.allowSms", e) }
-}
 
 private fun dayName(d: String): String {
     val today = Dates.today()
@@ -64,6 +57,7 @@ private fun dayName(d: String): String {
 
 @Composable
 internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    val askSms = rememberSmsAsk(state)
     val ctx = LocalContext.current
     // The shared period, plus the app's search and filters (the Filters dialog the Search and Filter buttons open).
     val f = Analytics.Filter(state.period, state.month, state.customFrom, state.customTo, state.account, state.type, state.cat)
@@ -91,7 +85,7 @@ internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier
         }
         item { Box(Modifier.padding(bottom = 8.dp)) { PeriodPicker(state) } }
         if (list.isEmpty()) {
-            item { EmptyPayments(state.smsOk, onAdd) { openSmsSettings(ctx) } }
+            item { EmptyPayments(state.smsOk, onAdd) { askSms() } }
             item { PrivacyLine() }
             return@LazyColumn
         }
@@ -103,7 +97,7 @@ internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier
                     Text("Allow SMS reading and Zelu adds the rest.", color = ZColor.Muted, fontSize = 13.sp)
                 }
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(ZColor.Ink).clickable(role = Role.Button) { openSmsSettings(ctx) }
+                Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(ZColor.Ink).clickable(role = Role.Button) { askSms() }
                     .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                     Text("Allow", color = ZColor.Card, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
