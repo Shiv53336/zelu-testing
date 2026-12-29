@@ -71,7 +71,7 @@ private fun isCardAcct(a: String) = a.contains(" CC ") || a.startsWith("CC ") ||
 /** "Due tomorrow", "Overdue · due 18 Dec" … */
 private fun whenText(due: String, today: String, sms: Boolean): String {
     val k = Dates.daysBetween(today, due)
-    return when { k < 0 -> (if (sms) "Overdue · due " else "Not marked paid · due ") + prettyDay(due); k == 0 -> "Due today"; k == 1 -> "Due tomorrow"; k == 2 -> "Due in 2 days"; else -> "Due " + prettyDay(due) }
+    return when { k < 0 -> (if (sms) "Overdue · due " else "Due ") + prettyDay(due); k == 0 -> "Due today"; k == 1 -> "Due tomorrow"; k == 2 -> "Due in 2 days"; else -> "Due " + prettyDay(due) }
 }
 
 /** The bill's mark: the bank's own logo when the app has it, else a Phosphor icon by kind. */
@@ -105,18 +105,6 @@ private fun whenText(due: String, today: String, sms: Boolean): String {
         Box(Modifier.fillMaxWidth(frac.coerceIn(0.03f, 1f)).fillMaxHeight().clip(zRound(3.dp)).background(ZColor.Accent))
     }
 
-/** The month shared by every tab (AppState.month): ‹ December 2026 ›. No months after this one. */
-@Composable internal fun MonthStep(month: String, onChange: (String) -> Unit) {
-    val now = Dates.todayMonth()
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable { onChange(Dates.shiftMonth(month, -1)) }.buttonLabel("Previous month"), contentAlignment = Alignment.Center) { Ic(PhMore.CaretLeft, 18) }
-        Text(MONTH_FULL[month.substring(5, 7).toInt() - 1] + (if (month.take(4) != now.take(4)) " " + month.take(4) else ""),
-            color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Box(Modifier.size(48.dp).clip(CircleShape).then(if (month < now) Modifier.clickable { onChange(Dates.shiftMonth(month, 1)) } else Modifier).buttonLabel("Next month"),
-            contentAlignment = Alignment.Center) { Ic(PhMore.CaretRight, 18, if (month < now) ZColor.Ink else ZColor.Line) }
-    }
-}
-
 @Composable internal fun BillsPage(s: AppState) {
     val ctx = LocalContext.current
     val today = Dates.today()
@@ -135,16 +123,35 @@ private fun whenText(due: String, today: String, sms: Boolean): String {
     fun mark(r: Reminder) { s.markReminder(r.id, true); DuesUndo.show(dueName(r) + " marked paid") { s.markReminder(r.id, false) } }
     var adding by remember { mutableStateOf(false) }
     var payFor by remember { mutableStateOf<Reminder?>(null) }
+    var picking by remember { mutableStateOf(false) }
+    // The same READ_SMS/RECEIVE_SMS request onboarding makes; after "don't ask again" only app settings can grant it.
+    val smsAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res.values.isNotEmpty() && res.values.all { it }) s.smsOk = true
+        else runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.fromParts("package", ctx.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
 
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Bills", color = ZColor.Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.size(48.dp).clip(CircleShape).zCard(CircleShape).clickable { adding = true }.buttonLabel("Add bill"), contentAlignment = Alignment.Center) { Ic(PhB.Plus) }
         }
-        MonthStep(s.month) { s.month = it; s.period = "month" }
+        PeriodPicker(s)
+        // Bills work by month only: a range shows this month's bills.
+        val shownMonth = if (Period.isRange(s.period)) Dates.todayMonth() else s.month
 
-        if (all.isEmpty()) { EmptyBills { adding = true } }
-        else if (s.month != Dates.todayMonth()) PastMonth(all.filter { it.dueDate.startsWith(s.month) }, ::settled, ::bySms, s.month)
+        val manual = all.filter { it.source == "manual" }
+        if (!sms && (all.isEmpty() || (picking && all.size == manual.size))) {
+            LaunchedEffect(Unit) { picking = true }
+            BillPicker(s, manual.groupBy { dueName(it) }.map { (_, l) -> l.minBy { it.dueDate } },
+                onSave = { n, a, d, r -> s.scope.launch {
+                    withContext(Dispatchers.IO) { Storage.addManualReminder(s.context, n, a, d, r) }
+                    s.reminders = withContext(Dispatchers.IO) { Storage.loadReminders(s.context) } } },
+                onAskSms = { smsAsk.launch(arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.RECEIVE_SMS)) },
+                onDone = { picking = false })
+        }
+        else if (all.isEmpty()) { EmptyBills { adding = true } }
+        else if (shownMonth != Dates.todayMonth()) PastMonth(all.filter { it.dueDate.startsWith(shownMonth) }, ::settled, ::bySms, shownMonth)
         else {
             val open = all.filter { !settled(it) }.sortedBy { it.dueDate }
             val soon = open.filter { Dates.daysBetween(today, it.dueDate) <= 2 }
@@ -182,14 +189,14 @@ private fun whenText(due: String, today: String, sms: Boolean): String {
                 if (sms) Text("Swipe left to mark a bill paid yourself", color = ZColor.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             }
 
-            PaidFold(all.filter { settled(it) && it.dueDate.startsWith(s.month) }, sms, ::bySms)
+            PaidFold(all.filter { settled(it) && it.dueDate.startsWith(shownMonth) }, sms, ::bySms)
 
             // Bills a month: what's due this month + the loans' EMIs.
-            val month = all.filter { it.dueDate.startsWith(s.month) }
+            val month = all.filter { it.dueDate.startsWith(shownMonth) }
             val emis = month.filter { dueType(it) == DueType.EMI }.sumOf { it.amount }
             val bills = month.sumOf { it.amount } - emis
             if (month.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 24.dp).zCard(zRound(20.dp)).padding(16.dp)) {
-                Text(money(bills + emis) + " this month in bills", color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(money(bills + emis) + " a month in bills", color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(money(bills) + " bills" + (if (emis > 0) " + " + money(emis) + " loan EMIs" else ""), color = ZColor.Muted, fontSize = 13.sp)
             }
         }
