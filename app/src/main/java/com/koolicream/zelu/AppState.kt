@@ -97,6 +97,7 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
     // Split: first the choice (with people or into categories), then the people split itself.
     var splitChoice by mutableStateOf<Row?>(null)
     var peopleSplitFor by mutableStateOf<Row?>(null)
+    var paidBackFor by mutableStateOf<Row?>(null)
     var groups by mutableStateOf<Map<String, List<String>>>(emptyMap())
     var groupOf by mutableStateOf<Map<String, String>>(emptyMap())
     var duesTab by saved("duesTab", 0)

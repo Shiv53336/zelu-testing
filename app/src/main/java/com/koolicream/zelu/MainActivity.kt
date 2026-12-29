@@ -441,6 +441,7 @@ private fun AppScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.Ac
         SplitDialog(s)
         SplitChoiceDialog(s)
         PeopleSplitDialog(s)
+        PaidBackDialog(s)
         EraseDialog(s)
         if (exportOpen) ExportSheet(s)
         ReadAgainDialog(s)
