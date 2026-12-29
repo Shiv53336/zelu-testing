@@ -98,8 +98,13 @@ import java.util.Calendar
     val paidOlder = paid.filter { it.dueDate.take(7) < curMonth }
 
     Spacer(Modifier.height(4.dp))
-    // Adding a bill is the round + button above the nav bar (MainActivity), so the title stands alone.
-    Text(stringResource(R.string.dues_reminders), color = ZColor.Ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+    // The bar's + always adds a payment, so bills get their own button here.
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.dues_reminders), color = ZColor.Ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
+        Text("+ Add bill", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(zRound(24.dp)).background(ZColor.Ink.copy(alpha = 0.07f)).clickable { setAdding(true) }
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
+    }
     Spacer(Modifier.height(16.dp))
     DuesSegment(listOf(stringResource(R.string.upcoming_tab), stringResource(R.string.paid_2), stringResource(R.string.people_tab)), duesTab, onTab)
 

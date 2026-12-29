@@ -887,8 +887,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 }
                 }
             }
-            BottomNav(view, Modifier.align(Alignment.BottomCenter), if (view == Tab.DUES) "Add bill" else "Add payment",
-                { if (view == Tab.DUES) addingBill = true else addNew = true }) { view = it; daySel = 0; DuesUndo.shown = null }
+            BottomNav(view, Modifier.align(Alignment.BottomCenter), onAdd = { addNew = true }) { view = it; daySel = 0; DuesUndo.shown = null }
             if (view == Tab.DUES) DuesUndoBar(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 100.dp, start = 16.dp, end = 16.dp))
             // Back closes the Undo pill first.
             androidx.activity.compose.BackHandler(DuesUndo.shown != null) { DuesUndo.shown = null }

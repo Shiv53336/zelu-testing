@@ -38,6 +38,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.fillMaxSize
@@ -363,8 +364,8 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp))
 }
 
-@Composable internal fun BottomNav(view: Tab, modifier: Modifier, addLabel: String = "Add payment", onAdd: () -> Unit = {}, onPick: (Tab) -> Unit) {
-    // Floating bar: black on light screens, light on dark screens. Five slots: Home, Payments, +, Insights, Bills.
+@Composable internal fun BottomNav(view: Tab, modifier: Modifier, onAdd: () -> Unit = {}, onPick: (Tab) -> Unit) {
+    // Floating bar: black on light screens, dark grey on dark screens. The open tab's name pops up for a second after a tap. Five slots: Home, Payments, +, Insights, Bills.
     // A capsule slides (and stretches mid-way) to the open tab, gliding over the + slot; drag along the bar to scrub.
     // Custom icons drawn for Zelu: each has one coloured part that moves when its tab opens (door rises, receipt lines draw, slice spins, dot pops).
     val items = listOf(Tab.LEDGER to "Home", Tab.PAYEES to "Payments", Tab.SPEND to "Insights", Tab.DUES to "Bills")
@@ -374,21 +375,39 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
     val cubic = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)   // 1-(1-k)^3
     var from by remember { mutableStateOf(sel.toFloat()) }
     var to by remember { mutableStateOf(sel.toFloat()) }
-    LaunchedEffect(sel) { if (!dragging) { from = pos.value; to = sel.toFloat(); pos.animateTo(to, tween(380, easing = cubic)) } }
+    val still = com.koolicream.zelu.rememberReduceMotion()
+    var bubble by remember { mutableStateOf(false) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(sel) {
+        if (!first) bubble = true
+        first = false
+        if (!dragging) { from = pos.value; to = sel.toFloat(); if (still) pos.snapTo(to) else pos.animateTo(to, tween(380, easing = cubic)) }
+        delay(1000); bubble = false
+    }
     val scope = rememberCoroutineScope()
     // Tab index (0..3) to slot (0..4), skipping slot 2 where + sits, and back.
     fun slotOf(p: Float) = p + (p - 1f).coerceIn(0f, 1f)
     fun tabOf(s: Float) = when { s <= 1f -> s; s >= 3f -> s - 1f; else -> 1f + (s - 1f) / 2f }.coerceIn(0f, 3f)
-    val inv = !ZTheme.dark   // true = black bar
-    val bar = if (inv) Color(0xFF141414) else Color(0xFFF5F5F5)
-    val onInk = if (inv) Color.White else Color(0xFF141414)
+    val dark = ZTheme.dark
+    val bar = if (dark) Color(0xFF2A2A2A) else Color(0xFF141414)
+    val onInk = Color.White
     val offInk = Color(0xFF8A8A8A)
-    val gold = Color(if (inv) 0xFFD4B06A else 0xFFC8A04E)
+    val gold = Color(0xFFD4B06A)
     val shape = RoundedCornerShape(36.dp)
-    val edge = if (inv) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+    val edge = Color.White.copy(alpha = 0.10f)
+    Box(modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth()) {
+    // Name of the open tab, above its icon, for a second after it opens.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(72.dp)) {
+        val w = (maxWidth - 12.dp) / 5
+        val a by androidx.compose.animation.core.animateFloatAsState(if (bubble) 1f else 0f, tween(if (bubble) 150 else 250), label = "bubble")
+        if (a > 0f) Box(Modifier.offset(x = 6.dp + w * slotOf(sel.toFloat()) + w / 2 - 40.dp, y = (-44).dp).width(80.dp).graphicsLayer { alpha = a; translationY = (1f - a) * 6f },
+            contentAlignment = Alignment.Center) {
+            Text(items[sel].second, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Unspoken
+                .clip(RoundedCornerShape(12.dp)).background(Color(0xFF141414)).padding(horizontal = 10.dp, vertical = 6.dp))
+        }
+    }
     Box(
-        modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 14.dp, end = 14.dp, bottom = 16.dp)
-            .fillMaxWidth().height(72.dp)
+        Modifier.fillMaxWidth().height(72.dp)
             .shadow(18.dp, shape, ambientColor = Color.Black.copy(alpha = 0.10f), spotColor = Color.Black.copy(alpha = 0.18f))
             .clip(shape).background(bar).border(1.dp, edge, shape)
             .padding(6.dp)
@@ -410,11 +429,11 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
             val stretch = if (dragging) 10.dp else (kotlin.math.sin(t * Math.PI).toFloat() * minOf(34f, kotlin.math.abs(span) * w.value * 0.25f)).dp
             val cs = RoundedCornerShape(30.dp)
             Box(Modifier.offset(x = w * slotOf(pos.value) - stretch / 2).width(w + stretch).fillMaxHeight()
-                .clip(cs).background(if (inv) Color.White.copy(alpha = 0.14f) else Color.White))
+                .clip(cs).background(Color.White.copy(alpha = 0.14f)))
         }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             items.forEachIndexed { i, (key, label) ->
-                if (i == 2) AddSlot(addLabel, circle = onInk, plus = bar, onAdd)
+                if (i == 2) AddSlot("Add payment", circle = onInk, plus = bar, onAdd)
                 val on = i == sel
                 val src = remember { MutableInteractionSource() }
                 val dip by androidx.compose.animation.core.animateFloatAsState(if (on) 1.08f else 1f, tween(250, easing = ZEaseOut), label = "dip")
@@ -429,6 +448,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
                 }
             }
         }
+    }
     }
 }
 
