@@ -364,8 +364,8 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
     // Custom icons drawn for Zelu: each has one coloured part that moves when its tab opens (door rises, receipt lines draw, slice spins, dot pops).
     data class NavItem(val key: Tab, val label: String, val light: Long, val dark: Long)
     val items = listOf(
-        NavItem(Tab.LEDGER, "Home", 0xFFF26B1D, 0xFFFF8A3D), NavItem(Tab.PAYEES, "Payments", 0xFFE5484D, 0xFFFF6369),
-        NavItem(Tab.SPEND, "Insights", 0xFF2F80ED, 0xFF5AA2FF), NavItem(Tab.DUES, "Bills", 0xFF12A150, 0xFF3DD68C),
+        NavItem(Tab.LEDGER, "Home", 0xFFC8A04E, 0xFFD4B06A), NavItem(Tab.PAYEES, "Payments", 0xFFC8A04E, 0xFFD4B06A),
+        NavItem(Tab.SPEND, "Insights", 0xFFC8A04E, 0xFFD4B06A), NavItem(Tab.DUES, "Bills", 0xFFC8A04E, 0xFFD4B06A),
     )
     val sel = items.indexOfFirst { it.key == view }.coerceAtLeast(0)
     val pos = remember { androidx.compose.animation.core.Animatable(sel.toFloat()) }
@@ -421,7 +421,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
                         .testTag("nav-" + t.key.key).buttonLabel(t.label),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    NavGlyph(i, on, Color(if (dark) t.dark else t.light), tc,
+                    NavGlyph(i, on, if (on) Color(if (dark) 0xFFD4B06A else 0xFFC8A04E) else Color(0xFF8A8A8A), tc,
                         Modifier.size(28.dp).graphicsLayer { scaleX = dip; scaleY = dip })
                     Spacer(Modifier.height(3.dp))
                     Text(t.label, color = tc, fontSize = 11.sp,
