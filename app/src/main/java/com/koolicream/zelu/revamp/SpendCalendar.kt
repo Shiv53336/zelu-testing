@@ -144,8 +144,9 @@ fun SpendCalendarScreen(
     LaunchedEffect(Unit) { load.animateTo(2000f, tween(2000, easing = androidx.compose.animation.core.LinearEasing)) }
     val clock = { load.value }
 
-    fun close() { scope.launch { if (!still) morph.animateTo(0f, tween(280, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f))); pop = null } }
-    fun open(p: Pop, from: Rect) { origin.value = from; pop = p; scope.launch { morph.snapTo(0f); morph.animateTo(1f, tween(if (still) 0 else 340, easing = Out)) } }
+    val dim = remember { Animatable(0f) }
+    fun close() { scope.launch { launch { dim.animateTo(0f, tween(if (still) 0 else 250)) }; if (!still) morph.animateTo(0f, tween(280, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f))); pop = null } }
+    fun open(p: Pop, from: Rect) { origin.value = from; pop = p; scope.launch { launch { dim.animateTo(1f, tween(if (still) 0 else 250)) }; morph.snapTo(0f); morph.animateTo(1f, tween(if (still) 0 else 340, easing = Out)) } }
     fun go(by: Int) {
         if (overlay != null) return
         val next = shift(ym.first, ym.second, by)
@@ -197,7 +198,7 @@ fun SpendCalendarScreen(
         // Pop-up that grows out of the tapped tile and shrinks back into it.
         pop?.let { p ->
             val dens = LocalDensity.current
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = morph.value }.background(Color.Black.copy(alpha = 0.28f))
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim.value }.background(Color.Black.copy(alpha = 0.28f))
                 .clickable(MutableInteractionSource(), null) { close() })
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val o = origin.value
