@@ -86,7 +86,7 @@ fun RecentSection(
             while (y < size.height) { drawRect(rail, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, dash)); y += dash * 2 }
         }
         Spacer(Modifier.width(12.dp))
-        Text("$hours h quiet", color = ZColor.Muted.copy(alpha = 0.7f), fontSize = 12.sp)
+        Text("$hours h quiet", color = ZColor.Muted, fontSize = 12.sp)
     }
 }
 
@@ -94,7 +94,7 @@ fun RecentSection(
     val icon = when { p.unsorted -> PhMore.Question; p.received -> RecentIn; else -> PhMore.forCategory(p.category) ?: PhMore.Receipt }
     val card = ZColor.Card
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).zPress().clickable(onClick = onTap), verticalAlignment = Alignment.CenterVertically) {
-        Text(p.time, color = ZColor.Muted.copy(alpha = 0.7f), fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1,
+        Text(p.time, color = ZColor.Muted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End, maxLines = 1,
             style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.width(TimeW))
         Spacer(Modifier.width(12.dp - 4.dp))
         // rail with the dot; the line stops at the first and last dot
