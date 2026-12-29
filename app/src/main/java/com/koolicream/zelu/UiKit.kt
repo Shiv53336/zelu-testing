@@ -389,10 +389,12 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
     fun slotOf(p: Float) = p + (p - 1f).coerceIn(0f, 1f)
     fun tabOf(s: Float) = when { s <= 1f -> s; s >= 3f -> s - 1f; else -> 1f + (s - 1f) / 2f }.coerceIn(0f, 3f)
     val dark = ZTheme.dark
-    val bar = if (dark) Color(0xFF2A2A2A) else Color(0xFF141414)
+    // Glass: slightly see-through. Most phones cannot blur what is behind, so it stays 82% solid to keep the icons readable.
+    val bar = (if (dark) Color(0xFF2A2A2A) else Color(0xFF141414)).copy(alpha = 0.82f)
     val onInk = Color.White
-    val offInk = Color(0xFF8A8A8A)
+    val offInk = Color(0xFFB0B0B0)
     val gold = Color(0xFFD4B06A)
+    val solid = bar.copy(alpha = 1f)   // for the + sign and icon cut-outs
     val shape = RoundedCornerShape(36.dp)
     val edge = Color.White.copy(alpha = 0.10f)
     Box(modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth()) {
@@ -433,7 +435,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
         }
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             items.forEachIndexed { i, (key, label) ->
-                if (i == 2) AddSlot("Add payment", circle = onInk, plus = bar, onAdd)
+                if (i == 2) AddSlot("Add payment", circle = onInk, plus = solid, onAdd)
                 val on = i == sel
                 val src = remember { MutableInteractionSource() }
                 val dip by androidx.compose.animation.core.animateFloatAsState(if (on) 1.08f else 1f, tween(250, easing = ZEaseOut), label = "dip")
@@ -444,7 +446,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     // Icons only; the tab name is still read out by TalkBack.
-                    NavGlyph(i, on, if (on) gold else offInk, tc, bar, Modifier.size(30.dp).graphicsLayer { scaleX = dip; scaleY = dip })
+                    NavGlyph(i, on, if (on) gold else offInk, tc, solid, Modifier.size(30.dp).graphicsLayer { scaleX = dip; scaleY = dip })
                 }
             }
         }
@@ -490,7 +492,7 @@ private val navCalBody by lazy { androidx.compose.ui.graphics.vector.PathParser(
             k.animateTo(1f, tween(if (i == 2) 700 else if (i == 3) 400 else 450, easing = ZEaseOut))
         } else { k.snapTo(1f); k2.snapTo(1f) }
     }
-    val a = if (on) 1f else 0.55f
+    val a = 1f   // closed tabs are already grey (set by the bar), so no extra fade
     val paper = cut
     Canvas(modifier) {
         val u = size.minDimension / 24f
