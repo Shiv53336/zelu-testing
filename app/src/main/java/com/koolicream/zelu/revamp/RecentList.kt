@@ -2,7 +2,7 @@ package com.koolicream.zelu
 
 // Revamp Home: "Today" timeline. Payments on a time rail, newest first, with "N h quiet" for long gaps.
 // A gold dot marks a payment that still needs a category. Then the privacy line.
-// Not wired into a page yet.
+// Shown on Home (revamp/HomePage.kt).
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.sp
 data class RecentPay(val id: Long, val name: String, val category: String, val amount: Double, val time: String, val minute: Int,
                      val unsorted: Boolean = false, val received: Boolean = false)
 
-private val RecentLock by lazy { PhIcon(phVec("LockT", "M216,96V208a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8H208A8,8,0,0,1,216,96Z"), phVec("LockL", "M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z")) }
 private val Gold = Color(0xFFC8A04E)
 private val RecentIn by lazy { PhIcon(phVec("InT", "M168,192H64V88Z"), phVec("InL", "M197.66,58.34a8,8,0,0,0-11.32,0L116,128.69,69.66,82.34A8,8,0,0,0,56,88V192a8,8,0,0,0,8,8H168a8,8,0,0,0,5.66-13.66L127.31,140l70.35-70.34A8,8,0,0,0,197.66,58.34ZM72,184V107.31l38.34,38.34h0L148.69,184Z")) }
 private val RailW = 2.dp; private val TimeW = 58.dp
@@ -52,7 +51,7 @@ fun RecentSection(
     modifier: Modifier = Modifier,
 ) {
     val rail = ZColor.Ink.copy(alpha = 0.15f)
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 32.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Today", color = ZColor.Ink, fontSize = 18.sp, letterSpacing = (-0.45).sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onSeeAll).buttonLabel("See all payments").padding(horizontal = 4.dp),
@@ -69,11 +68,6 @@ fun RecentSection(
                 }
                 TimelineRow(p, i, first = i == 0, last = i == today.lastIndex, rail = rail) { onPayment(p) }
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            DuoIcon(RecentLock, 16.dp, ZColor.Muted)
-            Spacer(Modifier.width(8.dp))
-            Text("Everything stays on this phone.", color = ZColor.Muted, fontSize = 13.sp)
         }
     }
 }
@@ -118,7 +112,3 @@ fun RecentSection(
     }
 }
 
-@Composable private fun DuoIcon(ic: PhIcon, size: androidx.compose.ui.unit.Dp, tint: Color) = Box(Modifier.size(size)) {
-    Icon(ic.tone, null, Modifier.fillMaxSize(), tint = tint.copy(alpha = 0.2f))
-    Icon(ic.line, null, Modifier.fillMaxSize(), tint = tint)
-}
