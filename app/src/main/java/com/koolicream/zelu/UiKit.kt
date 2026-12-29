@@ -424,10 +424,8 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
                         .testTag("nav-" + key.key).buttonLabel(label),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
-                    NavGlyph(i, on, if (on) gold else offInk, tc, bar, Modifier.size(28.dp).graphicsLayer { scaleX = dip; scaleY = dip })
-                    Spacer(Modifier.height(3.dp))
-                    Text(label, color = tc, fontSize = 11.sp,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, modifier = Unspoken)
+                    // Icons only; the tab name is still read out by TalkBack.
+                    NavGlyph(i, on, if (on) gold else offInk, tc, bar, Modifier.size(30.dp).graphicsLayer { scaleX = dip; scaleY = dip })
                 }
             }
         }
