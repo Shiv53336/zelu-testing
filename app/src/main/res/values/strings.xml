@@ -1313,6 +1313,9 @@
     <string name="show_all">Show all</string>
     <string name="copy_word">Copy</string>
     <string name="use_for_every">Use for every %1$s payment</string>
+    <string name="a_day_amount">%1$s a day</string>
+    <string name="biggest_word">Biggest</string>
+    <string name="recent_word">Recent</string>
     <string name="add_payments">Add payments</string>
     <string name="n_events">%1$d events</string>
 </resources>

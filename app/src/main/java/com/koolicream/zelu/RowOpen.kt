@@ -79,7 +79,7 @@ internal object RowOpen {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip2((if (t.category == "Unknown") stringResource(R.string.categorise_pill) else t.category) + " ▾", ZColor.Ink) { if (s != null) sorting = true else onDetails(t) }
-                if (s != null && payee != null && visits >= 1) Chip2((if (visits == 1) stringResource(R.string.one_visit) else stringResource(R.string.n_visits, visits)) + " ›", ZColor.Accent) {
+                if (s != null && payee != null && visits >= 1) Chip2((if (visits == 1) stringResource(R.string.one_visit) else stringResource(R.string.n_visits, visits)) + " ›", ZColor.Ink) {
                     RowOpen.id = null
                     // From a list shown in a window (All payments), close it first, or the page opens behind it.
                     if (t.kind == Kind.INCOME || t.kind == Kind.EXPENSE) s.drill = null
@@ -106,7 +106,7 @@ internal object RowOpen {
                 if (writing) Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                     androidx.compose.material3.OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.note_hint)) })
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Text(stringResource(R.string.save), color = ZColor.Accent, fontWeight = FontWeight.SemiBold,
+                        Text(stringResource(R.string.save), color = ZColor.Ink, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.clip(zRound(12.dp)).clickable { s.setNote(t.id.substringBefore('#'), draft.trim()); writing = false }.padding(12.dp))
                     }
                 } else if (!note.isNullOrBlank()) Text(note, color = ZColor.Ink, fontSize = 14.sp,
@@ -124,7 +124,7 @@ internal object RowOpen {
             }
             if (eventPicking && s != null) EventChooser(stringResource(R.string.add_to_event), Events.of(t), onDismiss = { eventPicking = false }) {
                 eventPicking = false; s.setEvent(listOf(t.id.substringBefore('#')), it) }
-            Text(stringResource(R.string.all_details) + " ›", color = ZColor.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            Text(stringResource(R.string.all_details) + " ›", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clip(zRound(12.dp)).clickable { onDetails(t) }.padding(horizontal = 12.dp, vertical = 8.dp))
         }
     }
@@ -138,7 +138,7 @@ private val SHADOW_INK = androidx.compose.ui.graphics.Color(0xFF18123C)
     Column(modifier.heightIn(min = 56.dp).clip(zRound(12.dp)).background(if (on) ZColor.Ink else ZColor.Tile).zPress().clickable { onClick() }
         .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        androidx.compose.material3.Icon(icon, null, tint = if (on) ZColor.Card else ZColor.Accent, modifier = Modifier.size(20.dp))
+        androidx.compose.material3.Icon(icon, null, tint = if (on) ZColor.Card else ZColor.Ink, modifier = Modifier.size(20.dp))
         Spacer(Modifier.height(4.dp))
         FitText(label, if (on) ZColor.Card else ZColor.Ink, 12f, FontWeight.SemiBold)
     }
@@ -167,7 +167,7 @@ private val SMS_AMT = Regex("""(?i)(?:rs\.?|inr|₹)\s*:?\s*([\d,]+(?:\.\d{1,2})
             append(t.raw)
             SMS_AMT.findAll(t.raw).firstOrNull { kotlin.math.abs((it.groupValues[1].replace(",", "").toDoubleOrNull() ?: -1.0) - ms) < 0.005 }?.let { m ->
                 val g = m.groups[1]!!.range
-                addStyle(androidx.compose.ui.text.SpanStyle(color = ZColor.Accent, fontWeight = FontWeight.SemiBold), g.first, g.last + 1)
+                addStyle(androidx.compose.ui.text.SpanStyle(color = ZColor.Ink, fontWeight = FontWeight.SemiBold), g.first, g.last + 1)
             }
         }
     }
