@@ -90,11 +90,11 @@ object SplitMarks {
                 }
             }
             Spacer(Modifier.height(16.dp))
-            @Composable fun option(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, go: () -> Unit) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(zRound(16.dp)).zPress().clickable { go() }.padding(horizontal = 8.dp, vertical = 12.dp),
+            @Composable fun option(icon: PhIcon, title: String, sub: String, go: () -> Unit) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(zRound(16.dp)).zPress().clickable { go() }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(ZColor.Accent.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.Icon(icon, null, tint = ZColor.Accent, modifier = Modifier.size(24.dp))
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(ZColor.Tile), contentAlignment = Alignment.Center) {
+                        DuoIcon(icon, 24.dp, ZColor.Ink)
                     }
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
@@ -102,12 +102,14 @@ object SplitMarks {
                         Spacer(Modifier.height(4.dp))
                         Text(sub, color = ZColor.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                     }
-                    ZGlyph("›", color = ZColor.Muted, fontSize = 20.sp, modifier = Unspoken)
+                    DuoIcon(DIc.CaretRight, 16.dp, ZColor.Muted)
                 }
             }
-            option(androidx.compose.material.icons.Icons.Rounded.Group, stringResource(R.string.split_with_people), stringResource(R.string.split_with_people_sub)) { s.splitChoice = null; s.peopleSplitFor = t }
-            SheetDivider(72.dp)
-            option(androidx.compose.material.icons.Icons.Rounded.GridView, stringResource(R.string.split_into_categories), stringResource(R.string.split_into_categories_sub)) { s.splitChoice = null; s.splitFor = t }
+            Column(Modifier.fillMaxWidth().rvCard().padding(vertical = 4.dp)) {
+                option(DIc.UsersThree, stringResource(R.string.split_with_people), stringResource(R.string.split_with_people_sub)) { s.splitChoice = null; s.peopleSplitFor = t }
+                RvDivider()
+                option(DIc.ArrowsSplit, stringResource(R.string.split_into_categories), stringResource(R.string.split_into_categories_sub)) { s.splitChoice = null; s.splitFor = t }
+            }
             Spacer(Modifier.height(8.dp))
             QuietButton(stringResource(R.string.cancel), Modifier.align(Alignment.CenterHorizontally)) { s.splitChoice = null }
         }
@@ -164,14 +166,8 @@ private const val YOU = "\u0000you"
     Dialog(onDismissRequest = { s.peopleSplitFor = null }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().zPage().statusBarsPadding().padBarGap().imePadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TopIcon(stringResource(R.string.back), onClick = { s.peopleSplitFor = null }) { ZGlyph("‹", color = ZColor.Ink, fontSize = 22.sp, modifier = Unspoken) }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.split_amount_title, money(total)), color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    MutedText(niceName(t.counterparty ?: t.category) + " · " + prettyDate(t.date), 13)
-                }
-            }
+            RvTopBar(stringResource(R.string.split_amount_title, money(total)), { s.peopleSplitFor = null })
+            MutedText(niceName(t.counterparty ?: t.category) + " · " + prettyDate(t.date), 13)
             SheetLabel(stringResource(R.string.split_with_label))
             // People as round avatars in one sideways row: Contacts first, then your groups, then people you share money with.
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -191,12 +187,12 @@ private const val YOU = "\u0000you"
             // A few people picked together can be kept as a group, to pick them in one tap next time.
             if (n >= 3 && chosenGroup == null) {
                 Spacer(Modifier.height(8.dp))
-                if (!naming) QuietButton(stringResource(R.string.save_as_group), color = ZColor.Accent) { naming = true }
+                if (!naming) QuietButton(stringResource(R.string.save_as_group), color = ZColor.Ink) { naming = true }
                 else Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = groupName, onValueChange = { groupName = it }, singleLine = true, modifier = Modifier.weight(1f),
                         placeholder = { Text(stringResource(R.string.group_name)) })
                     Spacer(Modifier.width(8.dp))
-                    QuietButton(stringResource(R.string.save), color = ZColor.Accent) {
+                    QuietButton(stringResource(R.string.save), color = ZColor.Ink) {
                         if (groupName.isNotBlank()) { s.saveGroup(groupName.trim(), people.filter { it != YOU }); naming = false }
                     }
                 }
@@ -212,12 +208,12 @@ private const val YOU = "\u0000you"
             }
             Spacer(Modifier.height(16.dp))
             // Everyone's share: you first, then each person picked.
-            Column(Modifier.fillMaxWidth().zCard(zRound(20.dp))) {
+            Column(Modifier.fillMaxWidth().rvCard()) {
                 people.forEachIndexed { i, p ->
                     if (i > 0) SheetDivider(64.dp)
                     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         val label = if (p == YOU) youLabel else niceName(p)
-                        PersonAvatar(initials(label), false, 36.dp, strong = p == YOU)
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(ZColor.Tile), contentAlignment = Alignment.Center) { DuoIcon(DIc.User, 20.dp, ZColor.Ink) }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(label, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -235,7 +231,7 @@ private const val YOU = "\u0000you"
             }
         }
         // The one main action, pinned under the thumb, saying what it will do. Above it, what is still missing.
-        Column(Modifier.fillMaxWidth().background(ZColor.Card).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             val hint = when {
                 n < 2 -> stringResource(R.string.split_add_someone)
                 kotlin.math.abs(left) >= 0.5 -> if (left > 0) stringResource(R.string.left_to_assign, money(left)) else stringResource(R.string.too_much, money(-left))
@@ -244,7 +240,7 @@ private const val YOU = "\u0000you"
             Text(hint, color = ZColor.Muted, fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             val others = n - 1
-            PrimaryButton(if (others >= 1) stringResource(R.string.split_with_n, money(total), others, if (others == 1) stringResource(R.string.person_word) else stringResource(R.string.people_word))
+            RvPrimaryButton(if (others >= 1) stringResource(R.string.split_with_n, money(total), others, if (others == 1) stringResource(R.string.person_word) else stringResource(R.string.people_word))
                 else stringResource(R.string.split_amount_title, money(total)), ok) {
                 s.savePeopleSplit(t, shares[YOU] ?: 0.0, people.filter { it != YOU }.map { it to (shares[it] ?: 0.0) }, chosenGroup)
                 s.peopleSplitFor = null
