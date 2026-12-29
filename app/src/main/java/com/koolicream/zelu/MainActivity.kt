@@ -766,83 +766,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 }
                 when (pageView) {
                     Tab.LEDGER -> RevampHome(s)
-                    Tab.SPEND -> {
-                        // Last month, compared fairly: only up to today's date while this month is running, and without EMI
-                        // when this month's view leaves it out. (Comparing part of this month with all of last month showed
-                        // "▼10%" right above a same-days "▲112%".)
-                        val prevByCat = remember(rows, period, month, account, excludeEmi, cat, MonthCycle.rule) { if (period == "month") {
-                            val cutDay = if (month == Dates.todayMonth()) MonthCycle.dayIndex(month, Dates.today()) else 99
-                            val prevM = Dates.shiftMonth(month, -1)
-                            Analytics.categoryTotals(rows.filter { MonthCycle.dayIndex(prevM, it.date) <= cutDay }, prevM, account)
-                                .let { m -> if (excludeEmi && cat != "EMI") m - "EMI" else m }
-                        } else emptyMap() }
-                        val isMonth = f.period == "month"
-                        // Patterns are about everyday spending: EMI and rent land on one fixed day and would make that
-                        // weekday look the heaviest, so they are left out (unless that is the filter).
-                        val fixedCats = setOf("EMI", "Rent")
-                        val flexShown = remember(shown, cat) { if (cat in fixedCats) shown else shown.filter { it.category !in fixedCats } }
-                        // Every month's spending under the same filters, for the twelve-month strip.
-                        val spendRows = remember(rows, account, excludeEmi, cat) {
-                            rows.filter { (it.kind == Kind.EXPENSE || Analytics.isPairedRefund(it)) && (account == "All" || it.account == account) &&
-                                !(excludeEmi && it.category == "EMI") && (cat == "All" || it.category == cat) }
-                        }
-                        // The same number as Home: spending less refunds linked to it.
-                        val total = remember(shown) { Analytics.summarize(shown).spent }
-                        // One page: the month and its strip, the categories, three patterns, and the days.
-                        BucketsView(shown, prevByCat, budgets, { budgetsOpen = true },
-                            monthlyBudget = monthlyBudget, onEditMonthly = { budgetDlg = true }, onOpenCategory = { open(Page.Category(it)) },
-                            showSummary = false, showCategories = true,
-                            slot = {
-                                if (isMonth) MonthCard(spendRows, month, total, if (cat == "All") monthlyBudget else budgets[cat] ?: 0.0, { month = it; daySel = 0 },
-                                    fixedPayees = fixedPlan.map { it.payee }, tabRows = if (excludeEmi && cat != "EMI") rows.filter { it.category != "EMI" } else rows,
-                                    onSetBudget = { v -> if (cat == "All") scope.launch { withContext(Dispatchers.IO) { Storage.saveMonthlyBudget(context, v) }; monthlyBudget = v } else setBudget(cat, v) })
-                                else if (f.period == "week") DayBars(spendRows, Dates.shiftDays(Dates.today(), -6), Dates.today())
-                                // A whole past year (picked from the all-time bars) gets the same month bars as this year.
-                                else if (f.period in setOf("3m", "6m", "year", "all") || fullYear(f) != null) PeriodCard(spendRows, if (fullYear(f) != null) "year" else f.period, total,
-                                    { m -> period = "month"; month = m; daySel = 0 },
-                                    { y -> if (y == Dates.todayMonth().take(4)) period = "year" else { customFrom = "$y-01-01"; customTo = "$y-12-31"; period = "custom" }; daySel = 0 },
-                                    year = fullYear(f) ?: Dates.todayMonth().take(4))
-                            },
-                            prevLabel = sameDaysLabel(month),
-                            footer = { if (shown.none { Events.of(it) != null }) EventsBlock(rows, shown, onNew = { newEventOpen = true }) { open(Page.Event(it)) } },
-                            eventsTab = if (shown.any { Events.of(it) != null }) ({ EventsTab(rows, shown, onNew = { newEventOpen = true }, onGroup = { renameEvents(it) }) { open(Page.Event(it)) } }) else null,
-                        ) { title, rs -> drill = title to rs }
-                        val wFrom: String; val wTo: String
-                        if (isMonth) {
-                            wFrom = MonthCycle.range(month).first
-                            wTo = if (month == Dates.todayMonth()) Dates.today() else MonthCycle.range(month).second
-                        } else {
-                            val ds = shown.filter { it.kind == Kind.EXPENSE }.map { it.date }
-                            wFrom = ds.minOrNull() ?: Dates.today(); wTo = (ds.maxOrNull() ?: Dates.today()).coerceAtMost(Dates.today())
-                        }
-                        // A month's patterns: by default the last 4 weeks up to today (or to that month's end), so each weekday
-                        // counts four times and the cards are steady from the 1st; or this month only, with the switch.
-                        val pFrom: String; val pTo: String; val pRows: List<Row>
-                        if (isMonth && patternsLast4) {
-                            pTo = wTo; pFrom = Dates.shiftDays(wTo, -27)
-                            pRows = spendRows.filter { it.kind == Kind.EXPENSE && (cat in fixedCats || it.category !in fixedCats) }
-                        } else { pFrom = wFrom; pTo = wTo; pRows = flexShown }
-                        val pats = spendPatterns(pRows, pFrom, pTo)
-                        // Which pattern is open, and which of its bars: the calendar below rings the days that bar's payments fall on.
-                        var pOpen by remember { mutableStateOf<Int?>(null) }
-                        var pPick by remember { mutableStateOf<Int?>(null) }
-                        val mark = pOpen?.let { o -> pats.getOrNull(o)?.let { p ->
-                            val c = (pPick ?: p.top).coerceIn(0, p.labels.lastIndex)
-                            PatternMark(p.short + " · " + p.labels[c], p.rowsFor(c).map { it.date }.toSet())
-                        } }
-                        PatternsBlock(pats, { detailRow = it }, pOpen, pPick, { pOpen = it }, { pPick = it },
-                            last4 = if (isMonth) patternsLast4 else null, onLast4 = { patternsLast4 = it }, onSeeAll = { t, r -> drill = t to r })
-                        if (isMonth) {
-                            // Your spending: the calendar, in vs out and vs usual behind one switch. The picked day's payments stay under it.
-                            val calBlock: @Composable (Boolean, Boolean) -> Unit = { cal, list -> DailyCalendarBlock(rows, shown, f, month, account, daySel,
-                                { daySel = if (daySel == it) 0 else it }, { detailRow = it }, showCal = cal, showList = list, excludeEmi = excludeEmi && cat != "EMI",
-                                budget = if (cat == "All") monthlyBudget else budgets[cat] ?: 0.0,
-                                mark = mark, onClearMark = { pOpen = null; pPick = null }, onMonth = { month = it; daySel = 0 }) }
-                            // The days of the month: the calendar, and the picked day's payments under it (In vs out and Vs usual are tabs on the month card).
-                            calBlock(true, false)
-                            calBlock(false, true)
-                        }
-                    }
+                    Tab.SPEND -> InsightsPage(s)
                     Tab.BUCKETS -> {
                         // While the month runs, the same days of last month: day 8 against 1–8 Oct, never all of October.
                         val prevByCat = remember(rows, period, month, account, MonthCycle.rule) { if (period == "month") {
@@ -854,10 +778,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                             monthlyBudget = monthlyBudget, onEditMonthly = { budgetDlg = true }, onOpenCategory = { open(Page.Category(it)) },
                             prevLabel = sameDaysLabel(month)) { title, rows -> drill = title to rows }
                     }
-                    Tab.PAYEES -> PayeesView(shown, { title, rows -> drill = title to rows },
-                        remember(rows, fixed) { Analytics.fixedSet(rows, Dates.todayMonth(), fixed) }, rows,
-                        periodLabel = rangeLabel,
-                        onOpenPayee = { open(Page.Payee(it)) }, onMerge = { from, into -> renamePayee(from, into) })
+                    Tab.PAYEES -> PaymentsPage(s, onAdd = { addNew = true })
                     Tab.INVEST -> InvestView(rows) { title, r -> drill = title to r }
                     Tab.DUES -> BillsPage(s)
                 }
