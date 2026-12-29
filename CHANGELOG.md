@@ -2,6 +2,15 @@
 
 Each release lists what users see. Newest first.
 
+## 1.5.98 (alpha) — 2026-12-29
+
+- New look for Home, Payments, Insights and Bills, in black, gold and grey, with one month picker shared by all four.
+- Home shows your accounts with bank logos, the next bill, and how fast you're spending against your budget.
+- Bills shows credit cards as a stack, loans with EMIs, and the next 30 days.
+- Without SMS reading, every tab works with what you add, and asks once to allow SMS.
+- Bills without SMS: pick what you pay every month (Jio, Airtel, rent, EMI…) and set the amount and day.
+- Payment page, splitting, and events are redesigned to match.
+
 ## 1.5.97 (internal) — 2026-12-29
 
 - First launch: the coin stays the 3D coin as it tips into the bar on the reading screen.

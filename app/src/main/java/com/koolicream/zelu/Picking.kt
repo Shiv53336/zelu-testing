@@ -128,7 +128,7 @@ object Picking {
     // One note, or one name, for every picked payment ("Ekdant renovation", "Google Play"), replacing what they had.
     if (noting) TextForAll(stringResource(R.string.note_for_n, rows.size), stringResource(R.string.note_hint), Notes.recent(),
         onDismiss = { noting = false }) { noting = false; onNote(rows, it); Picking.clear() }
-    if (naming) TextForAll(stringResource(R.string.rename_n, rows.size), rows.first().counterparty?.let { niceName(it) } ?: "",
+    if (naming) TextForAll(stringResource(R.string.rename_n, rows.size), rows.firstOrNull()?.counterparty?.let { niceName(it) } ?: "",
         rows.mapNotNull { it.counterparty?.let { c -> niceName(c) } }.distinct().take(6),
         onDismiss = { naming = false }) { naming = false; onRename(rows, it.trim()); Picking.clear() }
     val inEvents = rows.mapNotNull { Events.of(it) }.distinct()

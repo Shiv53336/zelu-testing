@@ -230,7 +230,7 @@ internal const val CARD_H = 194  // dp
             // Details of the open card.
             val oc = cards.getOrNull(openIdx)
             AnimatedVisibility(oc != null, enter = fadeIn(tween(300, 150)) + slideInVertically(tween(400, 150, ZEaseOut)) { it / 12 }, exit = fadeOut(tween(150))) {
-                val c = oc ?: cards[0]
+                val c = oc ?: cards.firstOrNull() ?: return@AnimatedVisibility
                 CardDetails(c, settings[c.account] ?: WalletSettings(), c.account in hidden,
                     onHide = { hidden = if (c.account in hidden) hidden - c.account else hidden + c.account },
                     onSettings = { onSettings(c.account, it) }, onRowClick = onRowClick)
