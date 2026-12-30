@@ -35,9 +35,11 @@ import androidx.compose.ui.unit.sp
 /** A sheet from the bottom: a handle, rounded top, the card colour. Drag down, tap outside or Back closes it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun ZSheet(onDismiss: () -> Unit, state: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                                color: Color = ZColor.Card, content: @Composable ColumnScope.() -> Unit) {
+                                color: Color = ZColor.Card, slimHandle: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = color, tonalElevation = 0.dp,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), contentWindowInsets = { WindowInsets(0) }) {
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), contentWindowInsets = { WindowInsets(0) },
+        // slimHandle: the design's small bar close to the top, on Payments' sheets.
+        dragHandle = { if (slimHandle) Box(Modifier.padding(vertical = 8.dp).size(40.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(ZColor.Line)) else androidx.compose.material3.BottomSheetDefaults.DragHandle() }) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding(), content = content)
     }
 }

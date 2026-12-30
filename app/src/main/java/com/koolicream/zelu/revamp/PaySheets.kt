@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -20,17 +22,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -53,9 +58,10 @@ data class PayFilter(val type: String = "All", val cats: Set<String> = emptySet(
             r.amount >= min && (max == null || r.amount <= max) && (day == null || r.date == day)
 }
 
-/** The category a payment shows under in the filter: "To sort" when nothing sorted it, "From people" for money in. */
+/** The category a payment shows under, in the list and in the filter: "To sort" when nothing sorted it, "Received" for plain money in. */
 internal fun payCat(r: Row): String = when {
     r.kind == Kind.EXPENSE && r.category == "Unknown" -> "To sort"
+    r.kind == Kind.INCOME && r.category in setOf("Income", "Transfer", "Unknown") -> "Received"
     else -> catName(r.category)
 }
 
@@ -72,21 +78,26 @@ private fun niceTop(v: Double): Double {
     // The top of the range: most payments fit under it; anything larger counts as "and over".
     val top = remember(rows) { niceTop(rows.map { it.amount }.sorted().let { if (it.isEmpty()) 0.0 else it[(it.size * 0.9).toInt().coerceAtMost(it.size - 1)] }) }
     val n = rows.count { t.matches(it, method(it)) }
-    ZSheet(onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Filter", color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("Reset", color = if (t.count > 0) ZColor.Ink else ZColor.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = t.count > 0) { t = PayFilter() }.padding(horizontal = 12.dp, vertical = 14.dp))
-                RvCircle(DIc.X, "Close", onDismiss)
+    ZSheet(onDismiss, slimHandle = true) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Filter", color = ZColor.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.44).sp, modifier = Modifier.weight(1f))
+                Row(Modifier.heightIn(min = 44.dp).alpha(if (t.count > 0) 1f else 0.35f).clip(CircleShape).clickable(enabled = t.count > 0, role = Role.Button) { t = PayFilter() }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    DuoIcon(PayReset, 16.dp, ZColor.Ink)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Reset", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.width(8.dp))
+                SheetClose(onDismiss)
             }
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
                 // Type
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ZColor.Paper).padding(4.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(24.dp)).background(PayKey).padding(4.dp)) {
                     listOf("All", "Spent", "Received").forEach { k ->
-                        Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp)).background(if (t.type == k) ZColor.Card else Color.Transparent)
+                        Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(20.dp)).background(if (t.type != k) Color.Transparent else if (ZTheme.dark) Color(0xFF333333) else ZColor.Card)
                             .clickable(role = Role.RadioButton) { t = t.copy(type = k) }, contentAlignment = Alignment.Center) {
-                            Text(k, color = if (t.type == k) ZColor.Ink else ZColor.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(k, color = if (t.type == k) ZColor.Ink else RevMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -95,21 +106,28 @@ private fun niceTop(v: Double): Double {
                 val counts = base.groupingBy { payCat(it) }.eachCount()
                 val keys = (counts.keys + t.cats).distinct().sortedWith(compareBy({ it != "To sort" }, { -(counts[it] ?: 0) }))
                 FilterHead("Category", t.cats.size)
-                keys.chunked(3).forEach { line ->
-                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                keys.chunked(4).forEach { line ->
+                    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         line.forEach { k ->
                             val on = k in t.cats; val m = counts[k] ?: 0
-                            val tint = if (k == "To sort") SortGold else catColor(k)
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (on) tint.copy(alpha = 0.14f) else ZColor.Paper)
+                            val tint = catTint(k)
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (on) tint.copy(alpha = 0.12f) else Color.Transparent)
                                 .then(if (on) Modifier.border(2.dp, tint, RoundedCornerShape(16.dp)) else Modifier)
-                                .clickable(role = Role.Checkbox) { t = t.copy(cats = if (on) t.cats - k else t.cats + k) }.padding(12.dp)) {
-                                DuoIcon(if (k == "To sort") PhMore.Question else PhMore.forCategory(k) ?: PhMore.Receipt, 22.dp, tint)
-                                Spacer(Modifier.height(8.dp))
-                                Text(k, color = ZColor.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(if (m == 1) "1 payment" else "$m payments", color = ZColor.Muted, fontSize = 12.sp, maxLines = 1)
+                                .toggleable(on, role = Role.Checkbox) { t = t.copy(cats = if (on) t.cats - k else t.cats + k) }.padding(2.dp, 10.dp, 2.dp, 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box {
+                                    CatTile(k)
+                                    if (on) Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(24.dp).clip(CircleShape).background(ZColor.Card).padding(2.dp)
+                                        .clip(CircleShape).background(ZColor.Ink), contentAlignment = Alignment.Center) {
+                                        androidx.compose.material3.Icon(DIc.Check.line, null, Modifier.size(12.dp), tint = ZColor.Card)
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                FitText(k, ZColor.Ink, 12.sp, fontWeight = FontWeight.SemiBold, minScale = 0.5f)
+                                FitText(if (m == 1) "1 payment" else "$m payments", RevMuted, 11.sp, minScale = 0.5f)
                             }
                         }
-                        repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
                 // Amount range
@@ -122,40 +140,74 @@ private fun niceTop(v: Double): Double {
                 })
                 RangeSlider(value = t.min.toFloat().coerceIn(0f, top.toFloat())..hi.toFloat().coerceIn(0f, top.toFloat()), valueRange = 0f..top.toFloat(), steps = 29,
                     onValueChange = { r -> t = t.copy(min = r.start.toDouble(), max = if (r.endInclusive >= top.toFloat()) null else r.endInclusive.toDouble()) },
-                    colors = SliderDefaults.colors(thumbColor = ZColor.Ink, activeTrackColor = ZColor.Ink, inactiveTrackColor = ZColor.Line,
-                        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent))
+                    startThumb = { RangeThumb() }, endThumb = { RangeThumb() },
+                    track = { st ->
+                        // The design's thin line, dark between the two ends.
+                        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(PayKey)) {
+                            val a = (st.activeRangeStart / top.toFloat()).coerceIn(0f, 1f); val b = (st.activeRangeEnd / top.toFloat()).coerceIn(0f, 1f)
+                            Row(Modifier.fillMaxSize()) {
+                                if (a > 0f) Spacer(Modifier.weight(a))
+                                if (b > a) Box(Modifier.weight(b - a).fillMaxHeight().background(ZColor.Ink))
+                                if (b < 1f) Spacer(Modifier.weight(1f - b))
+                            }
+                        }
+                    })
                 // Paid with
                 val methods = remember(rows) { rows.map(method).filter { it.isNotBlank() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key } }
                 if (methods.size > 1) {
                     FilterHead("Paid with", t.methods.size)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        methods.take(3).forEach { k ->
+                    methods.chunked(3).forEach { line -> Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        line.forEach { k ->
                             val on = k in t.methods
                             val m = rows.count { t.copy(methods = setOf(k)).matches(it, method(it)) }
-                            Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(if (on) ZColor.Ink else ZColor.Paper)
-                                .clickable(role = Role.Checkbox) { t = t.copy(methods = if (on) t.methods - k else t.methods + k) }.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text(k, color = if (on) ZColor.Paper else ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                Text("$m", color = if (on) ZColor.Paper else ZColor.Muted, fontSize = 12.sp)
+                            Column(Modifier.weight(1f).heightIn(min = 84.dp).clip(RoundedCornerShape(16.dp)).background(if (on) ZColor.Card else PayKey)
+                                .then(if (on) Modifier.border(2.dp, ZColor.Ink, RoundedCornerShape(16.dp)) else Modifier)
+                                .toggleable(on, role = Role.Checkbox) { t = t.copy(methods = if (on) t.methods - k else t.methods + k) }.padding(4.dp, 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                                DuoIcon(if (k == "UPI") PhMore.DeviceMobile else if (k == "Cash") PhMore.Money else if (k.endsWith(" card")) PhMore.CreditCard else PhMore.Bank, 24.dp, ZColor.Ink)
+                                FitText(k, ZColor.Ink, 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, minScale = 0.6f)
+                                Text("$m", color = RevMuted, fontSize = 11.sp)
                             }
                         }
-                    }
+                        repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
+                    } }
                 }
                 Spacer(Modifier.height(16.dp))
             }
-            PrimaryButton(if (n == 0) "No payments match" else if (n == 1) "Show 1 payment" else "Show $n payments", n > 0, Modifier.padding(vertical = 16.dp)) { onApply(t) }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(PayKey))
+            SheetPill(if (n == 0) "No payments match" else if (n == 1) "Show 1 payment" else "Show $n payments", n > 0, Modifier.fillMaxWidth().padding(20.dp, 12.dp, 20.dp, 20.dp)) { onApply(t) }
         }
     }
 }
 
 @Composable private fun FilterHead(t: String, on: Int, value: String? = null) =
-    Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(t, color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(t, color = RevMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         if (on > 0) Text("$on", color = ZColor.Paper, fontSize = 11.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clip(CircleShape).background(ZColor.Ink).padding(horizontal = 7.dp, vertical = 2.dp))
-        if (value != null) Text(value, color = ZColor.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        if (value != null) FitText(value, ZColor.Ink, 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
     }
+
+/** The colour and two-tone tile of a category in these sheets, the same as in the list. */
+private fun catTint(k: String): Color = when (k) { "To sort" -> SortGold; "Received" -> payIcon(false, true, k).second; else -> catColor(k) }
+@Composable private fun CatTile(k: String) = Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(payTile(catTint(k))), contentAlignment = Alignment.Center) {
+    InkDuo(payIcon(k == "To sort", k == "Received", k).first, 22.dp, catTint(k))
+}
+
+@Composable private fun RangeThumb() = Box(Modifier.size(24.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(ZColor.Card).border(2.dp, ZColor.Ink, CircleShape))
+
+/** The round grey × at a sheet's top. */
+@Composable private fun SheetClose(onClick: () -> Unit) = Box(Modifier.size(44.dp).clip(CircleShape).background(PayKey).clickable(role = Role.Button, onClick = onClick)
+    .semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) { DuoIcon(DIc.X, 18.dp, ZColor.Ink) }
+
+/** The sheet's main button: a 56 tall black pill, soft grey until it can be pressed. */
+@Composable private fun SheetPill(text: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) =
+    Box(modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)).background(if (enabled) ZColor.Ink else PayKey).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        FitText(text, if (enabled) ZColor.Card else RevMuted, 16.sp, fontWeight = FontWeight.SemiBold, minScale = 0.6f, modifier = Modifier.padding(horizontal = 12.dp))
+    }
+
+private val PayReset by lazy { PhIcon(phVec("PayResetT", "M216,128a88,88,0,1,1-88-88A88,88,0,0,1,216,128Z"), phVec("PayResetL", "M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z")) }
 
 /**
  * Sort, one payment at a time: "1 of 3", "What was this?", the payment, category tiles, "Do the same for all N payments
@@ -173,38 +225,39 @@ private fun niceTop(v: Double): Double {
     val x = byId.getValue(ids[cur])
     val payee = x.counterparty?.takeIf { it.isNotBlank() }
     val sameCount = if (payee == null) 1 else s.rows.count { it.counterparty == payee && it.kind == Kind.EXPENSE && it.category == "Unknown" }
+    // The same name as in the list, not the bank's capitals.
+    val shown = rowTitle(x)
     fun next() { pick = null; same = true; i = cur + 1 }
-    ZSheet(onClose) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (ids.size > 1) "${cur + 1} of ${ids.size}" else "Sort", color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                RvCircle(DIc.X, "Close", onClose)
+    ZSheet(onClose, slimHandle = true) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (ids.size > 1) "${cur + 1} of ${ids.size}" else "Sort", color = RevMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                SheetClose(onClose)
             }
-            Text("What was this?", color = ZColor.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Row(Modifier.fillMaxWidth().padding(vertical = 16.dp).clip(RoundedCornerShape(16.dp)).background(ZColor.Paper).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                PhTile(pick?.let { PhMore.forCategory(it) } ?: PhMore.Question, pick?.let { catColor(it) } ?: SortGold, PhMove.POP, play = pick, tileSize = 44.dp, iconSize = 22.dp, corner = 12.dp)
+            Text("What was this?", color = ZColor.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.44).sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(16.dp)).background(PayKey).padding(12.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PhTile(pick?.let { PhMore.forCategory(it) } ?: PhMore.Question, pick?.let { catColor(it) } ?: SortGold, PhMove.POP, play = pick, tileSize = 44.dp, iconSize = 22.dp, corner = 12.dp,
+                    tileColor = payTile(pick?.let { catColor(it) } ?: SortGold))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(payee ?: "Payment", color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(prettyDate(x.date) + " · " + TxnTime.label(x), color = ZColor.Muted, fontSize = 13.sp, maxLines = 1)
+                    Text(shown, color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOf(prettyDate(x.date), TxnTime.label(x), methodOf(x)).filter { it.isNotBlank() }.joinToString(" · "), color = RevMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                FitText(money(x.amount), ZColor.Ink, 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(max = 110.dp))
+                FitText(money(x.amount), ZColor.Ink, 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(max = 110.dp))
             }
             val cats = remember { (Classifier.CATEGORIES.keys + CustomCats.names).filter { it != "Investment" && it != "EMI" }.distinct() }
             Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                 cats.chunked(4).forEach { line ->
-                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         line.forEach { c ->
                             val on = c == pick
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.RadioButton) { pick = c }.padding(vertical = 6.dp),
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(if (on) PayKey else Color.Transparent)
+                                .then(if (on) Modifier.border(2.dp, ZColor.Ink, RoundedCornerShape(16.dp)) else Modifier)
+                                .selectable(on, role = Role.RadioButton) { pick = c }.padding(2.dp, 8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(catColor(c).copy(alpha = 0.14f))
-                                    .then(if (on) Modifier.border(2.dp, ZColor.Ink, RoundedCornerShape(16.dp)) else Modifier), contentAlignment = Alignment.Center) {
-                                    DuoIcon(PhMore.forCategory(c) ?: PhMore.Receipt, 22.dp, catColor(c))
-                                }
+                                CatTile(c)
                                 Spacer(Modifier.height(6.dp))
-                                Text(c, color = if (on) ZColor.Ink else ZColor.Muted, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                FitText(c, ZColor.Ink, 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, minScale = 0.5f)
                             }
                         }
                         repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }
@@ -214,14 +267,14 @@ private fun niceTop(v: Double): Double {
             if (payee != null) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Checkbox) { same = !same },
                 verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(same, { same = it }, colors = CheckboxDefaults.colors(checkedColor = ZColor.Ink, checkmarkColor = ZColor.Paper))
-                Text(if (sameCount > 1) "Do the same for all $sameCount payments to $payee" else "Next time, sort $payee by itself",
+                Text(if (sameCount > 1) "Do the same for all $sameCount payments to $shown" else "Next time, sort $shown by itself",
                     color = ZColor.Ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(ZColor.Paper).clickable(role = Role.Button) { next() },
-                    contentAlignment = Alignment.Center) { Text("Skip", color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
-                PrimaryButton(pick?.let { "Save as $it" } ?: "Pick a category", pick != null, Modifier.weight(2f)) {
-                    val c = pick ?: return@PrimaryButton
+                Box(Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)).background(PayKey).clickable(role = Role.Button) { next() }.padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.Center) { Text("Skip", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                SheetPill(pick?.let { "Save as $it" } ?: "Pick a category", pick != null, Modifier.weight(1f)) {
+                    val c = pick ?: return@SheetPill
                     s.decide(x.id, Kind.EXPENSE, c, payee, same && payee != null)
                     next()
                 }
@@ -235,7 +288,7 @@ private fun niceTop(v: Double): Double {
  * the way the app shows them: 2499, 2,499, ₹2,499 or 60.50.
  */
 internal fun payMatches(r: Row, f: String, method: String): Boolean {
-    val words = listOf(r.counterparty ?: "", rowTitle(r), catName(r.category), Notes.of(r) ?: "", r.account, AccountBook.displayName(r.account), method,
+    val words = listOf(r.counterparty ?: "", rowTitle(r), catName(r.category), payCat(r), Notes.of(r) ?: "", r.account, AccountBook.displayName(r.account), method,
         if (r.source == "manual") r.raw else "")
     if (words.any { it.lowercase().contains(f) }) return true
     val num = f.replace(",", "").replace("₹", "").replace("rs.", "").replace("rs", "").trim()
@@ -265,11 +318,11 @@ internal fun payMatches(r: Row, f: String, method: String): Boolean {
                 Spacer(Modifier.width(10.dp))
                 BasicTextField(q, { q = it.take(40) }, singleLine = true, textStyle = TextStyle(color = ZColor.Ink, fontSize = 16.sp), cursorBrush = SolidColor(ZColor.Ink),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), modifier = Modifier.weight(1f).focusRequester(focus),
-                    decorationBox = { inner -> if (q.isEmpty()) Text("Swiggy, 2,499, groceries, a note", color = ZColor.Muted, fontSize = 16.sp); inner() })
+                    decorationBox = { inner -> if (q.isEmpty()) Text("Swiggy, 2,499, groceries, a note", color = RevMuted, fontSize = 16.sp); inner() })
                 if (q.isNotEmpty()) RvCircle(DIc.X, "Clear search") { q = "" }
             }
             Text(if (f.isEmpty()) "Names, amounts like 2,499, notes or a card" else if (hits.isEmpty()) "Nothing found for \u201C${q.trim()}\u201D" else
-                (if (hits.size == 1) "1 payment" else "${hits.size} payments"), color = ZColor.Muted, fontSize = 13.sp, modifier = Modifier.padding(4.dp, 10.dp))
+                (if (hits.size == 1) "1 payment" else "${hits.size} payments"), color = RevMuted, fontSize = 13.sp, modifier = Modifier.padding(4.dp, 10.dp))
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(hits.groupBy { it.date }.toList(), key = { it.first }) { (day, list) ->
                     Column {
@@ -283,14 +336,14 @@ internal fun payMatches(r: Row, f: String, method: String): Boolean {
 }
 
 /** One payment as a row of the time-rail card. The name is written as on the payment's own page ("Krishna Stores", or
- *  "Card payment" when the message names no one); the method is short ("HDFC", "UPI") so the category keeps its room. */
+ *  "Card payment" when the message names no one), with how it was paid beside the category: "Food · HDFC card". */
 internal fun payToRecent(r: Row, method: String): RecentPay {
     val sec = TxnTime.secondsOf(r)
     val unsorted = r.kind == Kind.EXPENSE && r.category == "Unknown"
     val named = r.counterparty?.takeIf { it.isNotBlank() }
-    return RecentPay(r.id.hashCode().toLong(), if (unsorted || named != null) rowTitle(r) else catName(r.category), catName(r.category), r.amount,
+    return RecentPay(r.id.hashCode().toLong(), if (unsorted || named != null) rowTitle(r) else payCat(r), payCat(r), r.amount,
         TxnTime.label(r), if (sec < 0) -1 else sec / 60,
-        unsorted = unsorted, received = r.direction == Dir.CREDIT, method = method.removeSuffix(" card"),
+        unsorted = unsorted, received = r.direction == Dir.CREDIT, method = method,
         off = r.id in Analytics.notCounted, brand = named ?: "", picked = Picking.has(r))
 }
 

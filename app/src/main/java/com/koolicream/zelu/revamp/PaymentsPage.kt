@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,11 +27,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 private val PayGold = Color(0xFFC8A04E)
-private val Tnum = TextStyle(fontFeatureSettings = "tnum")
+/** Figures of equal width, in the page's own letters (a bare TextStyle would fall back to the phone's system font). */
+private val Tnum: TextStyle @Composable get() = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
 
 private val PaySearch by lazy { PhIcon(phVec("SrT", "M192,112a80,80,0,1,1-80-80A80,80,0,0,1,192,112Z"),
     phVec("SrL", "M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z")) }
@@ -59,7 +63,7 @@ private fun dayName(d: String): String {
 }
 
 @Composable
-internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier = Modifier) = PlainSpacing {
     val askSms = rememberSmsAsk(state)
     // The shared period, then the page's own filter (the Filter sheet) on top.
     val f = Analytics.Filter(state.period, state.month, state.customFrom, state.customTo, state.account, state.type, state.cat)
@@ -67,9 +71,11 @@ internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier
     // only Zelu's own hidden rows (duplicates and such) are left out.
     val inPeriod = remember(state.rows, f, Analytics.notCounted) { Analytics.filter(state.rows, f).filter { r -> r.kind != Kind.IGNORE || r.id in Analytics.notCounted }
         .newestFirst() }
-    val pf = state.payFilter
+    // One day picked in Insights belongs to its own month: stepping to another month drops it, or that month would look empty.
+    val pf = state.payFilter.let { x -> if (x.day != null && MonthCycle.monthOf(x.day) !in Period.months(state.period, state.month)) x.copy(day = null) else x }
+    LaunchedEffect(pf) { if (pf != state.payFilter) state.payFilter = pf }
     val list = remember(inPeriod, pf) { if (pf.count == 0) inPeriod else inPeriod.filter { pf.matches(it, methodOf(it)) } }
-    val unsortedIds = list.filter { it.kind == Kind.EXPENSE && it.category == "Unknown" }.map { it.id }
+    val unsortedIds = list.filter { it.kind == Kind.EXPENSE && it.category == "Unknown" && it.id !in Analytics.notCounted }.map { it.id }
     // The same totals as Home: a refund matched to its purchase comes off the spending; switched-off payments count nowhere.
     val sum = remember(list, Analytics.notCounted) { Analytics.summarize(list.filter { it.id !in Analytics.notCounted }) }
     // "Payments" beside "Spent" counts what you paid for: not money in, refunds or moves between your own accounts.
@@ -82,42 +88,48 @@ internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier
 
     LazyColumn(modifier.fillMaxSize().background(ZColor.Paper).semantics { paneTitle = "Payments" },
         contentPadding = PaddingValues(top = 8.dp, bottom = if (Picking.active) 152.dp else 120.dp)) {
+        // Nothing at all yet: the design's first page, a title and one card. No month to step to and nothing to search.
+        if (state.rows.isEmpty()) {
+            item {
+                Box(Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
+                    Text("Payments", color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
+                }
+            }
+            item { EmptyPayments(state, onAdd, askSms) }
+            return@LazyColumn
+        }
         // The design's one row: the month with its arrows, then search, filter and people.
         item {
-            Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { PeriodPicker(state, compact = true) }
                 RoundTone(PaySearch, "Search") { state.searchOpen = true }
                 Spacer(Modifier.width(8.dp))
-                RoundTone(PaySliders, if (pf.count > 0) "Filter, ${pf.count} on" else "Filter", count = pf.count) { state.controlsOpen = true }
+                RoundTone(PaySliders, if (pf.count > 0) "Filter, ${pf.count} on" else "Filter", count = pf.count, tint = RevMuted) { state.controlsOpen = true }
                 Spacer(Modifier.width(8.dp))
                 RoundTone(DIc.UsersThree, "Money with people") { state.payeesOpen = true }
             }
         }
         if (inPeriod.isEmpty()) {
-            if (!state.smsOk) item { SmsNudgeCard { askSms() } }
-            item { EmptyPayments(state, onAdd) }
-            item { PrivacyLine() }
+            item { EmptyPayments(state, onAdd, askSms) }
             return@LazyColumn
         }
         if (!state.smsOk) item { SmsNudgeCard { askSms() } }
         item {
-            // Each total is drawn smaller when it doesn't fit, never cut: a cut "+₹12,34,56" reads as a smaller amount.
-            Row(Modifier.fillMaxWidth().padding(4.dp, 8.dp, 4.dp, 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Stat("Spent", if (hide) Privacy.MASK else money(sum.spent.coerceAtLeast(0.0)), ZColor.Ink, Modifier.weight(1f))
-                Stat("Money in", if (hide) Privacy.MASK else "+" + money(sum.income), InGreen, Modifier.weight(1f))
-                Stat("Payments", groupIndian(paidCount.toLong()), ZColor.Ink, Modifier.weight(0.7f))
-            }
+            Totals(listOf(
+                Triple("Spent", if (hide) Privacy.MASK else money(sum.spent.coerceAtLeast(0.0)), ZColor.Ink),
+                Triple("Money in", if (hide) Privacy.MASK else "+" + money(sum.income), InGreen),
+                Triple("Payments", groupIndian(paidCount.toLong()), ZColor.Ink)))
         }
         // The filters that are on, each with ×, and Clear all.
         if (pf.count > 0) item { FilterChips(pf) { state.payFilter = it } }
         if (unsortedIds.isNotEmpty() && pf.count == 0) item {
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(20.dp)).background(lerp(ZColor.Card, PayGold, 0.15f))
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(20.dp)).background(lerp(ZColor.Card, RvGold, 0.15f))
                 .clickable(role = Role.Button) { state.sortIds = unsortedIds }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                PhTile(PhMore.Question, PayGold, PhMove.RISE, play = "sort" + unsortedIds.size, tileSize = 44.dp, iconSize = 22.dp, corner = 12.dp, once = true)
+                PhTile(PhMore.Question, PayGold, PhMove.RISE, play = "sort" + unsortedIds.size, tileSize = 44.dp, iconSize = 22.dp, corner = 12.dp, once = true, tileColor = payTile(PayGold))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("${unsortedIds.size} to sort", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(if (unsortedIds.size == 1) "Tell Zelu what this was" else "Tell Zelu what these were", color = ZColor.Muted, fontSize = 13.sp)
+                    Text(if (unsortedIds.size == 1) "Tell Zelu what this was" else "Tell Zelu what these were", color = RevMuted, fontSize = 13.sp)
                 }
                 Spacer(Modifier.width(12.dp))
                 Text("Sort", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -125,25 +137,25 @@ internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier
         }
         if (list.isEmpty()) item {
             // Filtered to nothing: say so, and offer the way back (not the first-use card, as if there were no payments).
-            Column(Modifier.fillMaxWidth().padding(top = 24.dp).clip(RoundedCornerShape(20.dp)).background(ZColor.Card).padding(24.dp),
+            Column(Modifier.fillMaxWidth().padding(top = 32.dp).clip(RoundedCornerShape(24.dp)).background(ZColor.Card).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("No payments match", color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Text("No payments match", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(4.dp))
-                Text("Try removing a filter.", color = ZColor.Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                Text("Try removing a filter.", color = RevMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
-                Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(ZColor.Ink.copy(alpha = 0.08f)).clickable(role = Role.Button) { state.payFilter = PayFilter() }
-                    .padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-                    Text("Clear filters", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.heightIn(min = 40.dp).clip(CircleShape).background(PayKey).clickable(role = Role.Button) { state.payFilter = PayFilter() }
+                    .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                    Text("Clear filters", color = ZColor.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
         items(days, key = { it.first }) { (day, rows) ->
             Column {
-                Row(Modifier.fillMaxWidth().padding(4.dp, 20.dp, 4.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(4.dp, 20.dp, 4.dp, 8.dp).heightIn(min = 22.4.dp), verticalAlignment = Alignment.Bottom) {
                     // Drawn smaller rather than broken in the middle of the word at large text.
                     FitText(dayName(day), ZColor.Ink, 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), minScale = 0.7f)
                     val sp = Analytics.summarize(rows.filter { it.id !in Analytics.notCounted }).spent
-                    if (sp > 0) Text("Spent " + (if (hide) Privacy.MASK else money(sp)), color = ZColor.Muted, fontSize = 13.sp, style = Tnum, maxLines = 1)
+                    if (sp > 0) Text("Spent " + (if (hide) Privacy.MASK else money(sp)), color = RevMuted, fontSize = 13.sp, style = Tnum, maxLines = 1)
                 }
                 RecentCard(rows.map { r -> payToRecent(r, methodOf(r)) }, onPayment = { p ->
                     val r = rows.firstOrNull { it.id.hashCode().toLong() == p.id } ?: return@RecentCard
@@ -178,7 +190,7 @@ internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier
             else -> money(pf.min) + "–" + money(pf.max)
         } to pf.copy(min = 0.0, max = null))
     }
-    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         chips.forEach { (label, without) ->
             Box(Modifier.heightIn(min = 40.dp).clip(CircleShape).background(ZColor.Ink).clickable(role = Role.Button) { set(without) }
@@ -186,84 +198,112 @@ internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier
                 Text("$label  ×", color = ZColor.Paper, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Box(Modifier.heightIn(min = 40.dp).clip(CircleShape).clickable(role = Role.Button) { set(PayFilter()) }.padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center) { Text("Clear all", color = ZColor.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+        Box(Modifier.heightIn(min = 40.dp).clip(CircleShape).clickable(role = Role.Button) { set(PayFilter()) }.padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center) { Text("Clear all", color = RevMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
     }
 }
 
-@Composable private fun Stat(label: String, value: String, color: Color, modifier: Modifier) =
-    Column(modifier) {
-        FitText(label, ZColor.Muted, 12.sp, minScale = 0.7f)
-        FitText(value, color, 20.sp, fontWeight = FontWeight.SemiBold, style = Tnum, minScale = 0.45f)
+/** Spent, Money in and Payments across the page, each as wide as its own figure. When they don't fit, all three are drawn
+ *  smaller together, never cut: a cut "+₹12,34,56" reads as a smaller amount. */
+@Composable private fun Totals(items: List<Triple<String, String, Color>>) = BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp)) {
+    val tm = rememberTextMeasurer()
+    val base = LocalTextStyle.current
+    val small = base.copy(fontSize = 12.sp)
+    // The design's size: 5.4% of the screen's width, from 17 to 22.
+    val full = ((maxWidth.value + 40f) * 0.054f).coerceIn(17f, 22f)
+    fun big(k: Float) = base.copy(fontSize = (full * k).sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02f * full * k).sp, fontFeatureSettings = "tnum")
+    val room = constraints.maxWidth; val gaps = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.roundToPx() } * (items.size - 1)
+    val k = remember(items, room, base, gaps) {
+        fun w(k: Float) = gaps + items.sumOf { (l, v, _) -> maxOf(tm.measure(l, small, softWrap = false).size.width, tm.measure(v, big(k), softWrap = false).size.width) }
+        var x = 1f; while (x > 0.45f && w(x) > room) x -= 0.05f; x
     }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        items.forEach { (label, value, color) ->
+            Column {
+                Text(label, color = RevMuted, style = small, maxLines = 1, softWrap = false)
+                Text(value, color = color, style = big(k), maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+/** The design's soft grey behind quiet buttons and tiles. */
+internal val PayKey: Color get() = if (ZTheme.dark) Color(0xFF262626) else Color(0xFFEFEFEF)
 
 /** A round header button with a duotone icon. When filters are on ([count]) it turns black with the number in a gold badge. */
-@Composable private fun RoundTone(ic: PhIcon, label: String, count: Int = 0, onClick: () -> Unit) {
+@Composable private fun RoundTone(ic: PhIcon, label: String, count: Int = 0, tint: Color = ZColor.Ink, onClick: () -> Unit) {
     val on = count > 0
-    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
         Box(Modifier.size(44.dp).clip(CircleShape).background(if (on) ZColor.Ink else ZColor.Card).clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-            val fg = if (on) ZColor.Card else ZColor.Ink
-            Box(Modifier.size(20.dp)) {
+            val fg = if (on) ZColor.Card else tint
+            Box(Modifier.size(16.dp)) {
                 Icon(ic.tone, null, Modifier.fillMaxSize(), tint = fg.copy(alpha = 0.2f)); Icon(ic.line, null, Modifier.fillMaxSize(), tint = fg)
             }
         }
-        if (on) Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(ZColor.Paper).padding(1.dp).clip(CircleShape).background(PayGold),
+        if (on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(22.dp).clip(CircleShape).background(ZColor.Paper).padding(2.dp).clip(CircleShape).background(RvGold),
             contentAlignment = Alignment.Center) {
-            Text("$count", color = Color(0xFF141414), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            FitText("$count", Color(0xFF141414), 11.sp, fontWeight = FontWeight.Bold, minScale = 0.5f)
         }
     }
 }
 
 @Composable private fun PrivacyLine() =
     Row(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(16.dp)) {
-            Icon(PayLock.tone, null, Modifier.fillMaxSize(), tint = ZColor.Muted.copy(alpha = 0.2f)); Icon(PayLock.line, null, Modifier.fillMaxSize(), tint = ZColor.Muted)
+        Box(Modifier.size(15.dp)) {
+            Icon(PayLock.tone, null, Modifier.fillMaxSize(), tint = RevMuted.copy(alpha = 0.2f)); Icon(PayLock.line, null, Modifier.fillMaxSize(), tint = RevMuted)
         }
-        Spacer(Modifier.width(8.dp))
-        Text("Everything stays on this phone.", color = ZColor.Muted, fontSize = 13.sp)
+        Spacer(Modifier.width(6.dp))
+        Text("Everything stays on this phone.", color = RevMuted, fontSize = 13.sp)
     }
 
 /** No payments in the period: one line that names the month, and what to do. A month that is over makes no promise. */
-@Composable private fun EmptyPayments(s: AppState, onAdd: () -> Unit) {
+@Composable private fun EmptyPayments(s: AppState, onAdd: () -> Unit, askSms: () -> Unit) {
     val current = !Period.isRange(s.period) && s.month == Dates.todayMonth() || Period.isRange(s.period)
     val month = Dates.monthLong(s.month)
-    Column(Modifier.fillMaxWidth().padding(top = 40.dp).clip(RoundedCornerShape(20.dp)).background(ZColor.Card).padding(24.dp),
+    Column(Modifier.fillMaxWidth().padding(top = 40.dp).rvCard().padding(16.dp, 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(32.dp)) {
-            Icon(PhMore.Receipt.tone, null, Modifier.fillMaxSize(), tint = PayGold.copy(alpha = 0.3f))
+            Icon(PhMore.Receipt.tone, null, Modifier.fillMaxSize(), tint = ZColor.Ink.copy(alpha = 0.3f))
             Icon(PhMore.Receipt.line, null, Modifier.fillMaxSize(), tint = ZColor.Ink)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(6.dp))
         Text(if (Period.isRange(s.period)) "No payments yet" else if (current) "No payments in $month yet" else "No payments in $month",
             color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(when {
             !current -> "Nothing was paid or added this month."
-            s.smsOk -> "They show up here as your bank SMS come in."
+            s.smsOk -> "They show up here as your SMS come in."
             else -> "Payments you add show here."
-        }, color = ZColor.Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+        }, color = RevMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
         if (current) {
             Spacer(Modifier.height(16.dp))
-            Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(ZColor.Ink).clickable(role = Role.Button, onClick = onAdd).padding(horizontal = 20.dp),
-                contentAlignment = Alignment.Center) { Text("Add a payment", color = ZColor.Card, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+            Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(ZColor.Ink).clickable(role = Role.Button, onClick = onAdd).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center) { Text("Add a payment", color = if (ZTheme.dark) Color(0xFF141414) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        }
+        // The one way to turn SMS on here; the separate card shows only beside a list.
+        if (!s.smsOk) {
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = askSms).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                Text("Or let Zelu add them from bank SMS", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            }
         }
     }
 }
 
 /** No SMS permission: a message icon, a thin gold edge, the promise, and a quiet Allow. */
 @Composable private fun SmsNudgeCard(onAllow: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(20.dp)).background(ZColor.Card)
-        .border(1.dp, PayGold.copy(alpha = 0.6f), RoundedCornerShape(20.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        DuoIcon(DIc.ChatText, 28.dp, AskGold)
+    Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp).clip(RoundedCornerShape(20.dp)).background(if (ZTheme.dark) Color(0xFF1E1E1E) else ZColor.Card)
+        .border(1.dp, PayGold.copy(alpha = 0.4f), RoundedCornerShape(20.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        DuoIcon(DIc.ChatCircleText, 28.dp, ZColor.Ink)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Only payments you added", color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text("Allow SMS reading and Zelu adds the rest. Nothing leaves your phone.", color = ZColor.Muted, fontSize = 13.sp)
+            Text("Only payments you added", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Allow SMS reading and Zelu adds the rest for you. Nothing leaves your phone.", color = RevMuted, fontSize = 12.sp, lineHeight = 1.6.em)
         }
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(12.dp))
         Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(ZColor.Ink.copy(alpha = 0.08f)).clickable(role = Role.Button, onClick = onAllow)
-            .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            .widthIn(min = 96.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
             Text("Allow", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
