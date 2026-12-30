@@ -6,7 +6,7 @@ on:
     branches: [zelu-test-build]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: test-check
@@ -53,6 +53,11 @@ jobs:
           profile: pixel_6
           disk-size: 4096M
           script: python3 tools/test-check/drive.py
-      - uses: actions/upload-artifact@v4
+      # Only made-up payments are in these pictures and logs.
+      - name: Put the results on the test-check-out branch
         if: always()
-        with: { name: test-check, path: out/, retention-days: 7 }
+        run: |
+          mkdir -p "$RUNNER_TEMP/res" && cp -r out/. "$RUNNER_TEMP/res/" && cd "$RUNNER_TEMP/res" && rm -f *.apk && touch log.txt
+          git init -q -b test-check-out && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Check ${GITHUB_RUN_NUMBER} of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-check-out
