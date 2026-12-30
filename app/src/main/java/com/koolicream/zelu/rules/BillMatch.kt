@@ -4,9 +4,13 @@ package com.koolicream.zelu
 
 // Bills that look paid from the payments themselves: a debit to the same payee for the same amount within ±5 days of
 // the due date, or a card bill payment landing on that card up to 25 days before. Each payment is used at most once.
-internal fun autoSettledReminders(reminders: List<Reminder>, rows: List<Row>): Set<String> {
+internal fun autoSettledReminders(reminders: List<Reminder>, rows: List<Row>): Set<String> =
+    matchedPayments(reminders, rows).keys + replacedCardBills(reminders)
+
+/** Bill id to the payment that settles it, for bills that look paid from the payments themselves. */
+internal fun matchedPayments(reminders: List<Reminder>, rows: List<Row>): Map<String, Row> {
     val used = HashSet<String>()
-    val matched = HashSet<String>()
+    val matched = LinkedHashMap<String, Row>()
     reminders.sortedBy { it.dueDate }.forEach { r ->
         val cp = r.counterparty?.lowercase()?.trim()
         if (cp.isNullOrEmpty()) return@forEach
@@ -23,16 +27,21 @@ internal fun autoSettledReminders(reminders: List<Reminder>, rows: List<Row>): S
                         (cardWindow.contains(row.date) && r.account.isNotBlank() && row.account == r.account && row.category == "Card bill")
                 }
         }
-        if (debit != null) { used.add(debit.id); matched.add(r.id) }
+        if (debit != null) { used.add(debit.id); matched[r.id] = debit }
     }
-    // A card's newer statement replaces the older one (it carries over anything unpaid), so an older bill for the
-    // same card no longer shows as due or overdue next to it.
+    return matched
+}
+
+/** A card's newer statement replaces the older one (it carries over anything unpaid), so an older bill for the same card
+ *  no longer shows as due or overdue next to it. Replaced is not the same as paid: nobody may have paid it. */
+internal fun replacedCardBills(reminders: List<Reminder>): Set<String> {
+    val replaced = HashSet<String>()
     fun isCard(r: Reminder) = r.minAmount != null || r.account.contains(" CC ") || r.account.startsWith("CC ") || r.account.endsWith(" CC")
     reminders.filter { isCard(it) && it.account.isNotBlank() }.groupBy { it.account }.values.forEach { bills ->
         val latest = bills.maxOf { it.dueDate }
-        bills.filter { it.dueDate < latest }.forEach { matched.add(it.id) }
+        bills.filter { it.dueDate < latest }.forEach { replaced.add(it.id) }
     }
-    return matched
+    return replaced
 }
 
 // A card's bill to show: the oldest unpaid one, overdue included (up to 45 days late), settled the same way as on Dues.

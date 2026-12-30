@@ -6,7 +6,12 @@ package com.koolicream.zelu
 /** Bills from SMS, then whatever else goes out on a schedule: your Fixed plan, each loan's next EMI, and payees Zelu
  *  sees paid every 1, 3, 6 or 12 months at a steady amount and date. One already listed for the same name within
  *  5 days is not added again. */
-internal fun scheduledDues(ctx: android.content.Context, sms: List<Reminder>, rows: List<Row>, today: String): List<Reminder> {
+internal fun scheduledDues(ctx: android.content.Context, sms: List<Reminder>, rows: List<Row>, today: String): List<Reminder> =
+    // Loan EMIs a month after the last one (impliedDues also covers autopays, which the SMS bills already hold).
+    scheduledDues(sms, rows, today, Storage.loadFixedPlan(ctx), Storage.notFixed(ctx), impliedDues(ctx, emptyList(), emptyList(), rows, today))
+
+/** The same from what is stored: your [plan], the payees you said are [notFixed], and each loan's next EMI ([emis]). */
+internal fun scheduledDues(sms: List<Reminder>, rows: List<Row>, today: String, plan: List<FixedItem>, notFixed: Set<String>, emis: List<Reminder>): List<Reminder> {
     val out = sms.toMutableList()
     fun known(name: String, date: String): Boolean {
         if (name.isBlank()) return false
@@ -16,13 +21,11 @@ internal fun scheduledDues(ctx: android.content.Context, sms: List<Reminder>, ro
                 kotlin.math.abs(Dates.daysBetween(r.dueDate, date)) <= 5 }
     }
     fun addAll(list: List<Reminder>) = list.forEach { if (!known(it.counterparty ?: "", it.dueDate)) out += it }
-    val plan = Storage.loadFixedPlan(ctx)
     addAll(planReminders(plan, rows, today))
-    // Loan EMIs a month after the last one (impliedDues also covers autopays, which the SMS bills already hold).
-    addAll(impliedDues(ctx, emptyList(), emptyList(), rows, today).map { it.copy(source = "loan", recurring = false) }
+    addAll(emis.map { it.copy(source = "loan", recurring = false) }
         .map { r -> r.copy(done = rows.any { it.direction == Dir.DEBIT && it.date.take(7) == r.dueDate.take(7) && it.date >= Dates.shiftDays(r.dueDate, -5) &&
             (it.counterparty ?: "") == r.counterparty }) })
-    val spotted = FixedPlan.suggestions(rows, plan, Storage.notFixed(ctx), today.take(7)).map { it.item }
+    val spotted = FixedPlan.suggestions(rows, plan, notFixed, today.take(7)).map { it.item }
     addAll(planReminders(spotted, rows, today, "repeat"))
     return out
 }
@@ -41,6 +44,12 @@ internal fun planReminders(items: List<FixedItem>, rows: List<Row>, today: Strin
 /** Dues that have no bill SMS of their own: each live autopay's next debit, and each loan's next EMI (a month after
  *  the last one). One already in [reminders] for the same name within 5 days is not added twice. */
 internal fun impliedDues(ctx: android.content.Context, reminders: List<Reminder>, mandates: List<Mandate>, rows: List<Row>, today: String): List<Reminder> {
+    val closed = Storage.closedLoans(ctx); val notLoans = LoanExtras.notLoans(ctx)
+    return impliedDues(reminders, mandates, findLoans(ctx, rows).filterKeys { it !in closed && it !in notLoans }, today)
+}
+
+/** The same from the loans already found ([loans]: name to its payments). */
+internal fun impliedDues(reminders: List<Reminder>, mandates: List<Mandate>, loans: Map<String, List<Row>>, today: String): List<Reminder> {
     val out = mutableListOf<Reminder>()
     fun known(name: String, date: String) = (reminders + out).any { r ->
         val a = (r.counterparty ?: "").lowercase(); val b = name.lowercase()
@@ -58,8 +67,7 @@ internal fun impliedDues(ctx: android.content.Context, reminders: List<Reminder>
         val d = rollFrom(md.nextDate ?: return@forEach, today)
         if (!known(md.merchant, d)) out += Reminder("auto-${md.key}-$d", d, md.amount ?: 0.0, null, md.merchant, md.account, true, "autopay", "mandate")
     }
-    val closed = Storage.closedLoans(ctx); val notLoans = LoanExtras.notLoans(ctx)
-    findLoans(ctx, rows).filterKeys { it !in closed && it !in notLoans }.forEach { (name, rs) ->
+    loans.forEach { (name, rs) ->
         val debits = rs.filter { it.direction == Dir.DEBIT }.sortedByDescending { it.date }
         if (debits.isEmpty()) return@forEach
         val last = debits.first().date
