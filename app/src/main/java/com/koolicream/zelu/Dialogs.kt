@@ -238,6 +238,7 @@ import androidx.compose.ui.window.Dialog
 
 // One category's monthly limit, from the design: a sheet with the amount large, what you usually spend, three quick
 // amounts, "Save limit" and "Remove limit". [usual] is the usual month's spending in this category (0 when not known).
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable internal fun CategoryBudgetDialog(category: String, current: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit, usual: Double = 0.0) {
     var amt by remember { mutableStateOf(if (current > 0) current.toLong().toString() else "") }
     ZSheet(onDismiss) {

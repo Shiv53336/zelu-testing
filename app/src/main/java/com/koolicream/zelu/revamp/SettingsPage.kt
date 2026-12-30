@@ -63,7 +63,7 @@ import androidx.compose.ui.window.DialogProperties
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ZColor.Card)) {
                     rows.forEachIndexed { i, (ic, label, act) ->
                         if (i > 0) HorizontalDivider(color = ZColor.Line, thickness = 1.dp, modifier = Modifier.padding(start = 68.dp))
-                        SetRow(ic, label, act)
+                        SetRow(ic, label, onClick = act)
                     }
                 }
                 Spacer(Modifier.height(12.dp))

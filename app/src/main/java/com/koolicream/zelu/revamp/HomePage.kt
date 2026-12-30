@@ -380,6 +380,7 @@ private class HomeAcct(val key: String, val balance: Double?, val updated: Long,
  * Type a bank balance: which account (a known one, or a name you type) and the amount on a keypad. Kept as the
  * account's balance today; payments after it are taken off, as with a balance read from SMS.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable private fun BalanceSheet(s: AppState, start: String, known: List<String>, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
