@@ -35,7 +35,15 @@ android {
     // ZELU_KEYSTORE_PASSWORD, ZELU_KEY_ALIAS); CI writes it to ZELU_KEYSTORE_PATH. No key is kept in the repo.
     // A local build without them signs with the debug key, which can't update an installed release.
     val releaseKey = System.getenv("ZELU_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+    // The test version's own key (test-build.yml): the same for every build, so a newer one installs over the last.
+    val testKey = System.getenv("ZELU_TEST_KEY")?.takeIf { it.isNotBlank() }
     signingConfigs {
+        if (testKey != null) create("trial") {
+            storeFile = file(testKey)
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (releaseKey != null) create("release") {
             storeFile = file(releaseKey)
             storePassword = System.getenv("ZELU_KEYSTORE_PASSWORD")
@@ -64,7 +72,7 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".trial"
             versionNameSuffix = "-test"
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("trial") ?: signingConfigs.getByName("debug")
             matchingFallbacks += "release"
         }
     }

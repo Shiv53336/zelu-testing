@@ -89,11 +89,11 @@ def main():
     # Now restore it in Zelu Test, through the phone's own file picker, as a person would.
     sh(f"am force-stop {T}"); start(T); time.sleep(4); backup_menu()
     tap(r"^Restore from a backup", scroll=3); time.sleep(3); shot("picker"); texts("picker")
-    if not find(r"zelu-backup", 3):
+    if not find(r"^zelu-backup", 3):
         tap(r"Show roots"); tap(r"^Downloads?$"); time.sleep(1)
         if find(r"^Zelu$", 3): tap(r"^Zelu$")
         texts("picker, Downloads"); shot("picker-downloads")
-    tap(r"zelu-backup"); time.sleep(3); shot("restore-ask"); texts("restore ask")
+    tap(r"^zelu-backup"); time.sleep(3); shot("restore-ask"); texts("restore ask")
     tap(r"^Restore$"); time.sleep(4); shot("restore-password"); type_into_field("test1234"); sh("input keyevent 4"); time.sleep(1); tap(r"^Restore$"); time.sleep(8)
     shot("restored"); texts("restored")
     sh("input keyevent 4"); time.sleep(1); start(T)
@@ -103,7 +103,7 @@ def main():
     res = {
         "sample payments shown": "₹" in s["payments"] and "SMS" not in s["home"][:200],
         "restored payments shown": bool(re.search("Backup Test Cafe", r["payments"], re.I)),
-        "samples gone after restore": not re.search("Zepto|Uber|Netflix|Groww", r["payments"] + r["bills"] + again, re.I),
+        "samples gone after restore": "₹666" in r["payments"] and "Payments | 3 |" in r["payments"] and "Payments | 3 |" in again and not re.search("Zomato|1291|8823", r["home"] + r["bills"], re.I),
         "still there after reopening": bool(re.search("Backup Test Cafe", again, re.I)),
         "no crash": T not in crash,
         "nothing asked about sample accounts": "accounts found" not in s["home"],
