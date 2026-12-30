@@ -1068,9 +1068,9 @@ import androidx.compose.ui.window.Dialog
         }
         if (editing) {
             // Picking a category saves it, closes the sheet and says so. The switch under the grid moves this payee's other
-            // payments too; it starts off, so the choice is yours every time.
+            // payments too; it starts on, as in the design, and you can switch it off for a one-off.
             val payee = t.counterparty?.takeIf { it.isNotBlank() }
-            var all by remember(t.id) { mutableStateOf(false) }
+            var all by remember(t.id) { mutableStateOf(true) }
             fun pick(kind: Kind, c: String) {
                 val canAll = payee != null && onReclassifyOnly != null && visits > 1 && kind != Kind.INCOME && kind != Kind.IGNORE
                 val every = canAll && all
