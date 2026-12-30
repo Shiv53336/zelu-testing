@@ -14,6 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +31,7 @@ import androidx.compose.ui.window.DialogProperties
 @Composable internal fun SettingsPage(s: AppState) {
     val ctx = LocalContext.current
     fun close() { s.settingsOpen = false }
+    var calc by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     fun go(f: () -> Unit) { close(); f() }
     val rows: List<Triple<PhIcon, String, () -> Unit>> = listOf(
         Triple(PhMore.Wallet, "Accounts and cards") { go { s.stage = Stage.ACCOUNTS } },
@@ -42,6 +45,7 @@ import androidx.compose.ui.window.DialogProperties
     )
     Dialog({ close() }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         PageWindow()
+        if (calc) CalculatorDialog { calc = false }
         Column(Modifier.fillMaxSize().background(ZColor.Paper).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundIconButton(PhMore.CaretLeft, "Back", true) { close() }
@@ -69,6 +73,8 @@ import androidx.compose.ui.window.DialogProperties
                 }
                 Spacer(Modifier.height(12.dp))
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(ZColor.Card)) {
+                    SetRow(PhMore.Receipt, "Calculator") { calc = true }
+                    HorizontalDivider(color = ZColor.Line, thickness = 1.dp, modifier = Modifier.padding(start = 68.dp))
                     SetRow(PhMore.Wrench, "More settings", dot = s.missedCount > s.missedSeen) { go { s.menuSection = null; s.menuOpen = true } }
                 }
                 Text("Everything stays on this phone.", color = ZColor.Muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 24.dp),

@@ -1,0 +1,231 @@
+package com.koolicream.zelu
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+
+// The parts every screen of the new look shares: round buttons, the top bar, the bottom bar and the sheet.
+
+/** Pressing shrinks a control a little (140 ms), as in the mock; nothing else moves. */
+internal fun Modifier.pressable(scale: Float = 0.97f, enabled: Boolean = true, role: Role = Role.Button, label: String? = null, onClick: () -> Unit): Modifier = composed {
+    val src = remember { MutableInteractionSource() }
+    val down by src.collectIsPressedAsState()
+    val k by animateFloatAsState(if (down) scale else 1f, tween(140, easing = Look.easeOut), label = "press")
+    graphicsLayer { scaleX = k; scaleY = k }
+        .clickable(interactionSource = src, indication = null, enabled = enabled, role = role, onClickLabel = label, onClick = onClick)
+}
+
+/** The one round button: 48, the card colour, a soft shadow. Disabled it fades and lies flat. */
+@Composable internal fun RoundButton(icon: String, label: String, enabled: Boolean = true, fill: Color = Look.colors.card, onClick: () -> Unit) =
+    RoundButton(label, enabled, fill, onClick) { LineIcon(icon, Look.colors.ink) }
+
+@Composable internal fun RoundButton(label: String, enabled: Boolean = true, fill: Color = Look.colors.card, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val fade by animateFloatAsState(if (enabled) 1f else 0.35f, tween(200), label = "round")
+    Box(Modifier.size(48.dp).pressable(0.94f, enabled, onClick = onClick).semantics { contentDescription = label }
+        .alpha(fade).raised(CircleShape, if (enabled) Look.colors.low else emptyList(), fill), contentAlignment = Alignment.Center) { content() }
+}
+
+/** The moon and sun switch: the spot glides to the one in use. */
+@Composable internal fun DarkSwitch() {
+    val ctx = LocalContext.current; val c = Look.colors; val dark = ZTheme.dark
+    val x by animateDpAsState(if (dark) 4.dp else 48.dp, tween(360, easing = Look.easeDrawer), label = "spot")
+    Box(Modifier.size(96.dp, 48.dp).clip(RoundedCornerShape(24.dp)).background(c.chip)
+        .toggleable(dark, role = Role.Switch) { on ->
+            ZTheme.dark = on
+            ctx.getSharedPreferences("zelu_theme", android.content.Context.MODE_PRIVATE).edit().putBoolean("dark", on).apply()
+        }.semantics { contentDescription = "Dark theme" }) {
+        Box(Modifier.offset(x, 4.dp).size(44.dp, 40.dp).raised(RoundedCornerShape(20.dp), c.low, c.card))
+        Row(Modifier.padding(4.dp)) {
+            Box(Modifier.size(44.dp, 40.dp), contentAlignment = Alignment.Center) { MoonIcon(dark, if (dark) c.ink else c.ink3) }
+            Box(Modifier.size(44.dp, 40.dp), contentAlignment = Alignment.Center) { SunIcon(!dark, if (dark) c.ink3 else c.ink) }
+        }
+    }
+}
+
+internal val TopBarHeight = 64.dp
+private const val LONGEST_TITLE = "Payments"
+
+/**
+ * The bar at the top of every tab: "zelu" on Home, the tab's name on the others, then the eye, the light and dark switch and
+ * the menu. It stays put while the page scrolls under it. All four names share one size, the largest at which the longest
+ * still fits whole, so none is ever cut on a narrow phone.
+ */
+@Composable internal fun ZeluTopBar(title: String?, onMenu: () -> Unit, modifier: Modifier = Modifier) {
+    val c = Look.colors; val ctx = LocalContext.current; val hidden = Privacy.hideBalance
+    val narrow = LocalConfiguration.current.screenWidthDp <= 370
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().background(c.page).statusBarsPadding().height(TopBarHeight).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            BoxWithConstraints(Modifier.weight(1f)) {
+                if (title == null) Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Zelu"; heading() }) {
+                    Text("zelu", color = c.ink, style = Look.text(if (narrow) 24f else 26f, FontWeight.SemiBold, Look.fonts.word, spacing = (-0.01f).em), maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+                    Spacer(Modifier.width(2.dp))
+                    Box(Modifier.alignBy { it.measuredHeight }.size(7.dp).background(c.ink, CircleShape))
+                } else {
+                    val style = Look.text(26f, FontWeight.SemiBold, Look.fonts.title, spacing = (-0.01f).em)
+                    val measurer = rememberTextMeasurer(); val density = LocalDensity.current
+                    val room = with(density) { (maxWidth - 8.dp).toPx() }
+                    val size = remember(room, style, density) { measurer.measure(LONGEST_TITLE, style, softWrap = false, maxLines = 1).size.width.let { w -> if (w <= room) 26f else (26f * room / w * 0.99f) } }
+                    Text(title, color = c.ink, style = style.copy(fontSize = size.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, modifier = Modifier.semantics { heading() })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(if (narrow) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                RoundButton(if (hidden) "Show amounts" else "Hide amounts", onClick = { Privacy.setBalance(ctx, !hidden) }) { EyeIcon(hidden, c.ink) }
+                DarkSwitch()
+                RoundButton(LineIcons.MENU, "Menu", onClick = onMenu)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(16.dp).background(Brush.verticalGradient(listOf(c.page, c.page.copy(alpha = 0f)))))
+    }
+}
+
+private val TABS = listOf(Tab.LEDGER to "Home", Tab.PAYEES to "Payments", Tab.SPEND to "Insights", Tab.DUES to "Bills")
+
+/** The floating bar: four tabs round a black +, which turns into a cross while Add is open. [due]: bills late or due today. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable internal fun ZeluBottomBar(view: Tab, due: Int, adding: Boolean, modifier: Modifier = Modifier, onAdd: () -> Unit, onAddHold: () -> Unit, onPick: (Tab) -> Unit) {
+    val c = Look.colors; val haptic = LocalHapticFeedback.current
+    Row(modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(12.dp).widthIn(max = 560.dp).fillMaxWidth()
+        .raised(RoundedCornerShape(36.dp), c.high, c.bar).height(72.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        TABS.forEachIndexed { i, (tab, name) ->
+            if (i == 2) Box(Modifier.width(72.dp), contentAlignment = Alignment.Center) {
+                val src = remember { MutableInteractionSource() }
+                val down by src.collectIsPressedAsState()
+                val k by animateFloatAsState(if (down) 0.94f else 1f, tween(140, easing = Look.easeOut), label = "plus")
+                val turn by animateFloatAsState(if (adding) 45f else 0f, tween(300, easing = Look.easeOut), label = "turn")
+                Box(Modifier.size(60.dp).graphicsLayer { scaleX = k; scaleY = k }
+                    .combinedClickable(src, null, role = Role.Button, onLongClickLabel = "Say a payment", onLongClick = {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onAddHold() }, onClick = onAdd)
+                    .testTag("add-transaction").semantics { contentDescription = "Add payment" }
+                    .raised(CircleShape, c.mid, c.plus), contentAlignment = Alignment.Center) {
+                    LineIcon(LineIcons.PLUS, c.onPlus, Modifier.rotate(turn), 28.dp, 2.4f)
+                }
+            }
+            val on = tab == view
+            Column(Modifier.weight(1f).height(64.dp).pressable(0.95f, role = Role.Tab) { onPick(tab) }.testTag("nav-" + tab.key)
+                .semantics { contentDescription = if (tab == Tab.DUES && due > 0) "$name, $due need you" else name; selected = on },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Box(Modifier.size(24.dp)) {
+                    TabIcon(tab, on, if (on) c.ink else c.ink3, c.bar)
+                    if (tab == Tab.DUES && due > 0) Box(Modifier.offset(13.dp, (-8).dp).wrapContentSize(Alignment.TopStart, unbounded = true).background(c.bar, RoundedCornerShape(11.dp)).padding(2.dp)
+                        .background(c.accent, RoundedCornerShape(9.dp)).height(18.dp).widthIn(min = 18.dp).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+                        Text(if (due > 99) "99+" else "$due", color = c.onAccent, style = Look.text(11f, FontWeight.SemiBold, line = 18.sp), maxLines = 1, softWrap = false,
+                            modifier = Modifier.clearAndSetSemantics {})
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                FitText(name, if (on) c.ink else c.ink3, 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, style = Look.text(12f), minScale = 0.45f,
+                    modifier = Modifier.clearAndSetSemantics {})
+            }
+        }
+    }
+}
+
+/** A sheet from the bottom, with a title, an optional line under it and a round close button. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable internal fun LookSheet(title: String, sub: String? = null, closeButton: Boolean = true, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val c = Look.colors
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.sheet, contentColor = c.ink,
+        tonalElevation = 0.dp, scrimColor = SheetScrim, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), contentWindowInsets = { WindowInsets(0) },
+        dragHandle = { Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(40.dp, 4.dp).background(c.line, CircleShape)) } }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, color = c.ink, style = Look.text(21f, FontWeight.SemiBold, Look.fonts.title), modifier = Modifier.semantics { heading() })
+                    if (sub != null) Text(sub, color = c.ink2, style = Look.text(13f), modifier = Modifier.padding(top = 4.dp))
+                }
+                if (closeButton) { Spacer(Modifier.width(12.dp)); RoundButton(LineIcons.CLOSE, "Close", fill = c.key, onClick = onDismiss) }
+            }
+            content()
+        }
+    }
+}
+
+/** A full-width button: solid ink for the main one, words alone for the other. */
+@Composable internal fun WideButton(text: String, solid: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val c = Look.colors
+    Box(modifier.fillMaxWidth().heightIn(min = 48.dp).pressable(enabled = enabled, onClick = onClick).alpha(if (enabled) 1f else 0.4f)
+        .clip(RoundedCornerShape(24.dp)).background(if (solid) c.ink else Color.Transparent), contentAlignment = Alignment.Center) {
+        Text(text, color = if (solid) c.page else c.ink, style = Look.text(16f, FontWeight.SemiBold))
+    }
+}
+
+/** A row that opens something, with a thin line under it. */
+@Composable internal fun SheetRow(icon: String?, text: String, detail: String? = null, onClick: () -> Unit) {
+    val c = Look.colors
+    Column(Modifier.fillMaxWidth().pressable(0.985f, onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 55.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) { LineIcon(icon, c.ink); Spacer(Modifier.width(12.dp)) }
+            Text(text, color = c.ink, style = Look.text(15f, FontWeight.Medium), modifier = Modifier.weight(1f))
+            if (detail != null) Text(detail, color = c.ink3, style = Look.text(13f), modifier = Modifier.padding(horizontal = 12.dp))
+            LineIcon(LineIcons.RIGHT, c.ink3, size = 16.dp)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+    }
+}

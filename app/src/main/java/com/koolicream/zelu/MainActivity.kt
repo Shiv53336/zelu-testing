@@ -515,61 +515,28 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
             launch { pageShift.animateTo(0f, tween(260, easing = ZEaseOut)) }
             pageAlpha.animateTo(1f, tween(200, easing = ZEaseOut))
         }
-        val glass = androidx.compose.ui.graphics.rememberGraphicsLayer()   // the page, recorded so the bottom bar can blur it
+        // Bills with their marks, read once for Home's safe line and the count on the Bills tab.
+        val book = rememberBillBook(s)
+        val due = remember(book, reminderState) { book?.let { billsNeedingYou(it.bills, reminderState, it.auto, Dates.today()) } ?: 0 }
+        var menuSheet by remember { mutableStateOf(false) }
         Box(Modifier.fillMaxSize().zPage()) {
-            // Page colour behind the status bar, drawn on top, so scrolled content never runs under the clock.
-            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(ZColor.Paper)
-                .align(Alignment.TopCenter).zIndex(1f))
+            // The top bar is drawn over the page, so what scrolls slides under it and under the clock.
+            ZeluTopBar(when (view) { Tab.LEDGER -> null; Tab.PAYEES -> "Payments"; Tab.DUES -> "Bills"; else -> "Insights" }, onMenu = { menuSheet = true },
+                Modifier.align(Alignment.TopCenter).zIndex(1f))
+            if (menuSheet) MenuSheet(s) { menuSheet = false }
             Column(
                 Modifier.fillMaxSize()
-                    .drawWithContent { glass.record { this@drawWithContent.drawContent() }; drawLayer(glass) }
                     // Payments is a long list that scrolls by itself (a LazyColumn). A list like that inside a page that also
                     // scrolls crashes the app, so on Payments the page stays still and the list fills the rest of the screen.
-                    // Home's pace colour behind the top of the page, edge to edge, fading out under the month's chart.
-                    .drawBehind {
-                        val c = HomeWash.color
-                        if (view == Tab.LEDGER && c != null && HomeWash.bottom > 0f) {
-                            val end = HomeWash.bottom
-                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to c, 0.7f to c, 1f to c.copy(alpha = 0f), startY = 0f, endY = end),
-                                size = androidx.compose.ui.geometry.Size(size.width, end))
-                        }
-                    }
                     .then(if (view == Tab.PAYEES) Modifier else Modifier.verticalScroll(pageScroll))
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    // The top follows the phone's real status bar (zero where Android already keeps the page below it),
-                    // then the design's 10dp gap, so no empty strip on older phones and no camera cut-out over the logo.
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(start = if (view == Tab.PAYEES || view == Tab.DUES || view == Tab.LEDGER || view == Tab.SPEND) 16.dp else 18.dp, end = if (view == Tab.PAYEES || view == Tab.DUES || view == Tab.LEDGER || view == Tab.SPEND) 16.dp else 18.dp, top = 10.dp, bottom = when (view) { Tab.PAYEES -> 0.dp; Tab.DUES, Tab.LEDGER -> 180.dp; else -> 120.dp }),
+                    .padding(horizontal = when (view) { Tab.LEDGER -> 0.dp; Tab.PAYEES, Tab.DUES, Tab.SPEND -> 16.dp; else -> 18.dp })
+                    .padding(top = TopBarHeight + if (view == Tab.LEDGER) 0.dp else 8.dp, bottom = when (view) { Tab.PAYEES -> 0.dp; Tab.DUES -> 180.dp; Tab.LEDGER -> 136.dp; else -> 120.dp }),
             ) {
                 val advActiveTop = type != "all" || cat != "All" || query.isNotBlank() || account != "All" || excludeEmi
-                var calcOpen by remember { mutableStateOf(false) }
-                // Bills and Payments start with their own title, as in the design: the old logo, greeting, calculator and
-                // menu row (and the old month bar below) stay on Home and Insights.
+                // Bills and Payments ask for messages access in their own cards.
                 val ownHeader = view == Tab.DUES || view == Tab.PAYEES
-                // Home: the design's top bar, only the eye that hides amounts and the sun and moon switch, then the menu.
-                if (view == Tab.LEDGER) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    if (loading) { CheckingPill(); Spacer(Modifier.weight(1f)) }
-                    val hidden = Privacy.hideBalance
-                    TopIcon(if (hidden) "Show amounts" else "Hide amounts", onClick = { Privacy.setBalance(screen, !hidden) }) {
-                        DuoIcon(if (hidden) PhMore.EyeSlash else PhMore.Eye, 22.dp, ZColor.Ink)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    ThemeToggle()
-                    Spacer(Modifier.width(8.dp))
-                    TopIcon(stringResource(R.string.menu), onClick = { settingsOpen = true }, dot = missedCount > missedSeen, dotLabel = "new messages to check") { MenuIcon() }
-                }
-                else if (!ownHeader) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { BrandBar(Profile.name(screen)) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (loading) CheckingPill()
-                        // Filters live on the lists themselves (All transactions), so Home always shows everything.
-                        TopIcon(stringResource(R.string.calculator), onClick = { calcOpen = true }) { CalcIcon() }
-                        TopIcon(stringResource(R.string.menu), onClick = { settingsOpen = true }, dot = missedCount > missedSeen, dotLabel = "new messages to check") { MenuIcon() }
-                    }
-                }
-                if (calcOpen) CalculatorDialog { calcOpen = false }
-                if (!ownHeader) Spacer(Modifier.height(14.dp))
 
                 // A new account showed up in your messages after you set things up.
                 val pendingAccts = remember(accountBook, registry, acctConfirmed) {
@@ -578,7 +545,9 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     else accountBook.orEmpty().filter { !it.declined && it.key !in registry && it.count > 0 && !it.key.equals("cash", ignoreCase = true) && it.key != "manual" &&
                         !it.key.equals(screen.getString(R.string.cash_label), ignoreCase = true) && (it.count >= 2 || it.balance != null || it.limit != null || it.type == "loan") }
                 }
-                pendingAccts.firstOrNull()?.let { c ->
+                // Home answers only how the month is going, as in the mock: what needs an answer from you waits at the top of Bills.
+                if (view == Tab.DUES) { UpdateBanner(); SetupCards() }
+                if (view == Tab.DUES) pendingAccts.firstOrNull()?.let { c ->
                     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).zCard(zRound(20.dp)).border(1.dp, ZColor.Accent, zRound(20.dp))
                         .clickable { stage = Stage.ACCOUNTS }.padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -723,9 +692,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     }
                 }
 
-
-                Spacer(Modifier.height(8.dp))
-                if (notifBlocked) Row(
+                if (notifBlocked && view == Tab.DUES) Row(
                     Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(zRound(16.dp)).background(ZColor.OrangeSoft)
                         .clickable { fixNotif() }.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -743,7 +710,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 Column(Modifier.fillMaxWidth().then(if (view == Tab.PAYEES) Modifier.weight(1f) else Modifier).graphicsLayer { alpha = pageAlpha.value * intro.value; translationY = (1f - intro.value) * 48.dp.toPx(); translationX = pageShift.value * 24.dp.toPx() }) {
                 val pageView = view
                 // A burst of spending around a flight or hotel: offer to group it as an event, once per trip.
-                if (pageView == Tab.LEDGER) {
+                if (pageView == Tab.DUES) {
                     val hints = remember { context.getSharedPreferences("zelu_hints", android.content.Context.MODE_PRIVATE) }
                     var tripNo by remember { mutableStateOf(hints.getStringSet("trip_no", emptySet()) ?: emptySet()) }
                     val trip = remember(rows, Events.byId, tripNo, Events.ready) { if (!Events.ready) null else TripGuess.find(rows, Dates.today(), tripNo) { Events.of(it) != null } }
@@ -775,7 +742,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 }
                 // You owe someone (they paid for you) and a payment to them has just gone out: ask if it is the payback.
                 // Yes settles what you owe and keeps the payment out of your spending, so it isn't counted twice.
-                if (pageView == Tab.LEDGER) {
+                if (pageView == Tab.DUES) {
                     val hints = remember { context.getSharedPreferences("zelu_hints", android.content.Context.MODE_PRIVATE) }
                     var payNo by remember { mutableStateOf(hints.getStringSet("payback_no", emptySet()) ?: emptySet()) }
                     val ask = remember(rows, repaid, payNo) {
@@ -813,7 +780,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     }
                 }
                 // The first read stopped before the oldest messages: say from when, and offer the rest.
-                if (pageView == Tab.LEDGER && olderSkippedFrom > 0L && !loading) Row(Modifier.fillMaxWidth().padding(top = 10.dp)
+                if (pageView == Tab.DUES && olderSkippedFrom > 0L && !loading) Row(Modifier.fillMaxWidth().padding(top = 10.dp)
                     .zCard(zRound(20.dp), outline = true)
                     .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.payments_from, prettyDate(Dates.fmtMs(olderSkippedFrom))), color = ZColor.InkSoft, fontSize = 13.sp,
@@ -824,7 +791,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                         .clickable { dismissOlder() }.padding(10.dp))
                 }
                 when (pageView) {
-                    Tab.LEDGER -> RevampHome(s)
+                    Tab.LEDGER -> HomePage(s, book)
                     Tab.SPEND -> InsightsPage(s)
                     Tab.BUCKETS -> {
                         // While the month runs, the same days of last month: day 8 against 1–8 Oct, never all of October.
@@ -843,7 +810,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 }
                 }
             }
-            BottomNav(view, Modifier.align(Alignment.BottomCenter), glass = glass, onAdd = { addNew = true }, onAddHold = { voiceOpen = true }) { view = it; daySel = 0; DuesUndo.shown = null }
+            ZeluBottomBar(view, due, addNew, Modifier.align(Alignment.BottomCenter), onAdd = { addNew = true }, onAddHold = { voiceOpen = true }) { view = it; daySel = 0; DuesUndo.shown = null }
             if (view == Tab.DUES) DuesUndoBar(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 100.dp, start = 16.dp, end = 16.dp))
             // Back closes the Undo pill first.
             androidx.activity.compose.BackHandler(DuesUndo.shown != null) { DuesUndo.shown = null }
@@ -867,6 +834,8 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
             var leaveAsk by remember { mutableStateOf(false) }
             androidx.activity.compose.BackHandler(page == null && !Picking.active && view != startTab) { if (view == Tab.SPEND && daySel != 0) daySel = 0 else { view = startTab; daySel = 0 } }
             androidx.activity.compose.BackHandler(page == null && !Picking.active && view == startTab && !leaveAsk) { leaveAsk = true }
+            // On Home, Back leaves a past month or a longer period first.
+            androidx.activity.compose.BackHandler(page == null && !Picking.active && view == Tab.LEDGER && !s.homePeriod.isNow) { s.showOnHome(HomePeriod()) }
             if (leaveAsk) LeaveSheet(onStay = { leaveAsk = false }, onLeave = { leaveAsk = false; generateSequence(backView.context) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull()?.finish() })
             // Picking several payments: Back ends picking first; the bar moves them all to one category.
             androidx.activity.compose.BackHandler(Picking.active) { Picking.clear() }
