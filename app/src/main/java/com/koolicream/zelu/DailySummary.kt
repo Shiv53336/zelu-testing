@@ -41,8 +41,10 @@ object DailySummary {
         if (sp.getString("last", "") == today) return
 
         val rows = Storage.loadRows(context)
+        // The app may not be open, so the month rule (calendar or payday) is not loaded yet.
+        MonthCycle.load(context)
         // Same totals as the app's screens: expenses less refunds, transfers excluded.
-        val todayCats = Analytics.categoryTotals(rows, today, "All")
+        val todayCats = Analytics.categoryTotalsBetween(rows, today, today, "All")
         val spent = todayCats.values.sum()
         if (spent <= 0) return
         val month = Dates.todayMonth()

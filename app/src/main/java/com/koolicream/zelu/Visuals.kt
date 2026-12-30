@@ -55,6 +55,11 @@ class Pal(val name: String, val light: PalSet, val dark: PalSet, val style: Stri
 
 val PALETTES: List<Pal> = listOf(
     // The new Home themes: an ink hero card with one highlight colour, or a deep blue card. Same layout in all.
+    // The revamp design's own look: grey page, white cards, near-black text and black buttons; black and charcoal in
+    // dark. New installs start here. Gold is kept for small accents (dots, lines), never for text.
+    Pal("Zelu",
+        PalSet(0xFFF5F5F5, 0xFFFFFFFF, 0xFF141414, 0xFF5F6B6A, 0xFFE6E6E6, 0xFF141414, 0xFFFFFFFF, 0xFF1F8A4C, 0xFFD64545),
+        PalSet(0xFF0B0B0B, 0xFF1A1A1A, 0xFFEEEEEE, 0xFF9AA9A9, 0xFF2C2C2C, 0xFFEEEEEE, 0xFF0B0B0B, 0xFF4CC38A, 0xFFF07070)),
     Pal("Ink + Amber",
         PalSet(0xFFF1F2F2, 0xFFFFFFFF, 0xFF1C1E1D, 0xFF6F7372, 0xFFE9EAEA, 0xFF1C1E1D, 0xFFFFFFFF, 0xFF1F8A4C, 0xFFC4501E),
         PalSet(0xFF0F0F10, 0xFF1A1A1C, 0xFFEDEDED, 0xFF9A9D9C, 0xFF2A2A2D, 0xFFEDEDED, 0xFF0F0F10, 0xFF4CC38A, 0xFFE8864A)),
@@ -117,8 +122,9 @@ object ZStyle {
         androidx.compose.ui.text.font.Font(R.font.ibmplexmono_regular, androidx.compose.ui.text.font.FontWeight.Normal),
         androidx.compose.ui.text.font.Font(R.font.ibmplexmono_semibold, androidx.compose.ui.text.font.FontWeight.SemiBold),
         androidx.compose.ui.text.font.Font(R.font.ibmplexmono_bold, androidx.compose.ui.text.font.FontWeight.SemiBold)) }
-    /** Body text family, or null for the system font. */
-    val text: androidx.compose.ui.text.font.FontFamily? get() = if (passbook) plexSans else null
+    /** Body text family, or null for the system font. The design is Inter everywhere, so every theme uses it except
+     *  Passbook (IBM Plex) and Apple (the phone's own font, as on an iPhone). Before, only first launch used Inter. */
+    val text: androidx.compose.ui.text.font.FontFamily? get() = when { passbook -> plexSans; apple -> null; else -> FlFont }
     /** Family for money amounts: typewriter figures in Passbook. */
     val num: androidx.compose.ui.text.font.FontFamily? get() = if (passbook) plexMono else null
     /** Passbook squares every rounded corner off to at most 4dp; other themes keep theirs. */
@@ -214,14 +220,16 @@ fun zRound(r: androidx.compose.ui.unit.Dp) = androidx.compose.foundation.shape.R
 private val OLD_PALETTES = listOf("Sand", "Ocean", "Ocean", "Ocean", "Ocean", "Peach", "Ocean", "Mono")
 private val REMOVED_PALETTES = mapOf("Ice" to "Aurora", "Mint" to "Graphite", "Sage" to "Graphite", "Volt" to "Graphite", "Lagoon" to "Aurora", "Ocean" to "Aurora", "Lavender" to "Aurora", "Peach" to "Aurora", "Ember" to "Aurora", "Mono" to "Graphite", "Sand" to "Graphite", "Minimal" to "Graphite", "Rose" to "Aurora")
 
+const val DEFAULT_PALETTE = "Zelu"
+
 fun paletteIndex(sp: android.content.SharedPreferences): Int {
     // Themes that are gone move to the closest one left. A new install (nothing saved yet) and anything unknown open on
-    // Aurora; people who already picked a colour keep it.
+    // the design's own look, "Zelu"; people who already picked a colour keep it.
     val old = if (sp.contains("palette")) OLD_PALETTES.getOrNull(sp.getInt("palette", 0)) else null
-    val saved = sp.getString("colours", null) ?: old ?: "Aurora"
+    val saved = sp.getString("colours", null) ?: old ?: DEFAULT_PALETTE
     val name = REMOVED_PALETTES[saved] ?: saved
     val i = PALETTES.indexOfFirst { it.name == name }
-    return if (i >= 0) i else PALETTES.indexOfFirst { it.name == "Aurora" }.coerceAtLeast(0)
+    return if (i >= 0) i else PALETTES.indexOfFirst { it.name == DEFAULT_PALETTE }.coerceAtLeast(0)
 }
 
 fun savePalette(sp: android.content.SharedPreferences, index: Int) {

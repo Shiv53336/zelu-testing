@@ -35,9 +35,8 @@ object WeeklySummary {
     }
 
     private fun weekTotals(rows: List<Row>, endDate: String): Map<String, Double> {
-        val m = HashMap<String, Double>()
-        for (i in 0 until 7) Analytics.categoryTotals(rows, Dates.shiftDays(endDate, -i), "All").forEach { (k, v) -> m[k] = (m[k] ?: 0.0) + v }
-        return m
+        // The seven days that end on endDate, both ends included.
+        return Analytics.categoryTotalsBetween(rows, Dates.shiftDays(endDate, -6), endDate, "All")
     }
 
     fun notifyWeek(context: Context) {
@@ -48,6 +47,8 @@ object WeeklySummary {
         if (sp.getString("last", "") == today) return
 
         val rows = Storage.loadRows(context)
+        // The app may not be open, so the month rule (calendar or payday) is not loaded yet.
+        MonthCycle.load(context)
         val thisWeek = weekTotals(rows, today)
         val spent = thisWeek.values.sum()
         if (spent <= 0) return

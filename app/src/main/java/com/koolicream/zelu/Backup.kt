@@ -7,7 +7,10 @@ import org.json.JSONObject
 // budgets, plan, refund answers, settings, theme), so a new phone or a reinstall doesn't lose it.
 object Backup {
     // Settings kept as preferences. The app lock is left out on purpose: it belongs to the phone it was set on.
-    private val PREF_FILES = listOf("zelu_theme", "zelu_prefs", "zelu_ui", "zelu_notify", "zelu_menu", "zelu_hints")
+    // The name, the month rule (calendar or payday) and the loan details are settings too: without them a restore on a new
+    // phone moved every monthly total back to the 1st and lost the loans.
+    private val PREF_FILES = listOf("zelu_theme", "zelu_prefs", "zelu_ui", "zelu_notify", "zelu_menu", "zelu_hints",
+        "zelu_profile", "zelu_month", "loan_terms")
 
     fun export(context: Context): String {
         val files = JSONObject()
@@ -22,8 +25,9 @@ object Backup {
         for (name in PREF_FILES) {
             val o = JSONObject()
             for ((k, v) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) {
-                val t = when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; is Float -> "f"; is String -> "s"; else -> null }
-                if (t != null) o.put(k, JSONObject().put("t", t).put("v", v))
+                val t = when (v) { is Boolean -> "b"; is Int -> "i"; is Long -> "l"; is Float -> "f"; is String -> "s"; is Set<*> -> "ss"; else -> null }
+                val value: Any? = if (v is Set<*>) org.json.JSONArray(v.filterIsInstance<String>()) else v
+                if (t != null) o.put(k, JSONObject().put("t", t).put("v", value))
             }
             prefs.put(name, o)
         }
@@ -67,13 +71,17 @@ object Backup {
         val names = files.keys().asSequence().toList()
         if (names.any { it.contains('/') || it.contains("..") || !(it.endsWith(".json") || it.endsWith(".txt")) }) return false
         try {
+            // "Replaces everything on this phone": anything the backup has no file for (a budget, note or rule added since,
+            // or payments when the backup had none) is cleared first, so nothing newer is left mixed in.
+            Storage.clearAllExcept(context, names.toSet())
             for (n in names) java.io.File(context.filesDir, n).writeAtomic(files.getString(n))
             // The restored files replace what the database holds on the next read.
             Storage.filesWritten(context)
             val prefs = root.optJSONObject("prefs")
             if (prefs != null) for (name in PREF_FILES) {
                 val o = prefs.optJSONObject(name) ?: continue
-                val e = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+                // The backup's settings replace this phone's: a setting the backup doesn't have goes back to its default.
+                val e = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
                 // A backup from before palettes were saved by name: its old "palette" number should win.
                 if (o.has("palette") && !o.has("colours")) e.remove("colours")
                 for (k in o.keys()) {
@@ -84,10 +92,13 @@ object Backup {
                         "l" -> e.putLong(k, item.getLong("v"))
                         "f" -> e.putFloat(k, item.getDouble("v").toFloat())
                         "s" -> e.putString(k, item.getString("v"))
+                        "ss" -> item.optJSONArray("v")?.let { a -> e.putStringSet(k, (0 until a.length()).map { a.getString(it) }.toSet()) }
                     }
                 }
-                e.apply()
+                e.commit()
             }
+            MonthCycle.load(context)
+            Privacy.load(context)
             return true
         } catch (_: Exception) {
             return false

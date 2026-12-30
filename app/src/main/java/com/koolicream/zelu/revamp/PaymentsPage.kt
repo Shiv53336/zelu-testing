@@ -73,7 +73,7 @@ internal fun PaymentsPage(state: AppState, onAdd: () -> Unit, modifier: Modifier
     val shown = if (onlyUnsorted) list.filter { it.kind == Kind.EXPENSE && it.category == "Unknown" } else list
     val days = remember(shown) { shown.groupBy { it.date }.toList() }
 
-    LazyColumn(modifier.fillMaxSize().background(ZColor.Paper), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 120.dp)) {
+    LazyColumn(modifier.fillMaxSize().background(ZColor.Paper), contentPadding = PaddingValues(top = 8.dp, bottom = 120.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Payments", color = ZColor.Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))

@@ -233,7 +233,7 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
                 drawCircle(dot.copy(alpha = p), 3.5.dp.toPx(), Offset(x(days), y(shownExpected)), style = Stroke(2.dp.toPx()))
                 val ye = y(shownExpected)
                 // Beside its dot on the right (the budget label is on the left), kept inside the chart.
-                val fl = measurer.measure("≈ " + money(shownExpected), TextStyle(color = dot.copy(alpha = p), fontSize = 12.sp, fontWeight = FontWeight.SemiBold), softWrap = false)
+                val fl = measurer.measure("≈ " + money(shownExpected), TextStyle(color = color.copy(alpha = p), fontSize = 12.sp, fontWeight = FontWeight.SemiBold), softWrap = false)
                 val fw = fl.size.width.toFloat(); val fh = fl.size.height.toFloat()
                 val fo = placeLabel(fw, fh, listOf(
                     Offset(x(days) - fw - 6.dp.toPx(), ye - fh - 6.dp.toPx()),

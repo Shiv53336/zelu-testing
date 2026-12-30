@@ -57,6 +57,7 @@ class ZeluWidget : AppWidgetProvider() {
                 return v
             }
 
+            MonthCycle.load(context)   // the app may not be open, so the month rule is not loaded yet
             val month = Dates.todayMonth()
             val prevMonth = Dates.shiftMonth(month, -1)
             val today = Dates.today()
@@ -65,7 +66,7 @@ class ZeluWidget : AppWidgetProvider() {
             // Same totals as the app's screens: expenses less refunds, transfers excluded.
             val cats = Analytics.categoryTotals(rows, month, "All")
             val spent = cats.values.sum()
-            val todaySpent = Analytics.categoryTotals(rows, today, "All").values.sum()
+            val todaySpent = Analytics.categoryTotalsBetween(rows, today, today, "All").values.sum()
             val budget = Storage.loadMonthlyBudget(context)
 
             // Running totals by day, this month and last, for the chart and the comparison.

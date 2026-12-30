@@ -163,8 +163,15 @@ object Analytics {
 
     // Expense totals by category for one month/account — used for month-over-month deltas.
     fun categoryTotals(rows: List<Row>, month: String, account: String): Map<String, Double> {
-        val m = HashMap<String, Double>()
         val (from, to) = MonthCycle.range(month)
+        return categoryTotalsBetween(rows, from, to, account)
+    }
+
+    // The same totals for any run of days, both ends included (yyyy-MM-dd). A single day is from == to. The evening and
+    // Sunday summaries and the widget use this: categoryTotals only understands a month name, and given a day it
+    // returned nothing (or, with a payday month, the whole month).
+    fun categoryTotalsBetween(rows: List<Row>, from: String, to: String, account: String): Map<String, Double> {
+        val m = HashMap<String, Double>()
         rows.filter { it.kind == Kind.EXPENSE && it.date in from..to && (account == "All" || it.account == account) }
             .forEach { m[it.category] = (m[it.category] ?: 0.0) + it.amount }
         rows.filter { it.kind == Kind.REFUND && it.category != "Refund" && it.date in from..to && (account == "All" || it.account == account) }

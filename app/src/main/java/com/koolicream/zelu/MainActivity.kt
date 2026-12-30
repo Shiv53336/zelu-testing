@@ -185,7 +185,7 @@ class MainActivity : FragmentActivity() {
         applyRecentsPrivacy()
         securityPrefs().registerOnSharedPreferenceChangeListener(lockPrefListener)
         val sp = getSharedPreferences("zelu_theme", MODE_PRIVATE)
-        // New installs start light (Aurora, dark off); a choice made in Look always wins.
+        // New installs start light on the design's own look ("Zelu", dark off); a choice made in Look always wins.
         ZTheme.dark = sp.getBoolean("dark", false)
         ZTheme.palette = paletteIndex(sp)
         Privacy.load(this)
@@ -304,6 +304,8 @@ fun ZeluApp() {
         // Best-effort local reminder on open: nudge about bills due within 3 days.
         LaunchedEffect(stage, reminders) {
             if (stage != Stage.APP) return@LaunchedEffect
+            // Remember that setup is done, so the first-run questions never come back on the next open.
+            context.getSharedPreferences("zelu_ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("onboarded", true).apply()
             // Daily 9 AM check runs in the background (DueReceiver); this just makes sure it's scheduled.
             DueReminders.schedule(context)
             DailySummary.schedule(context)
@@ -320,6 +322,17 @@ fun ZeluApp() {
                 if (smsOk && System.currentTimeMillis() - lastScan > 60_000L) rescan(quick = true)
                 return@LaunchedEffect
             }
+            // Setup was finished before (with or without SMS, maybe with only bills typed in): open straight to the app.
+            // Checking only for payments brought the coin, name, month and SMS questions back every time.
+            val ui = context.getSharedPreferences("zelu_ui", android.content.Context.MODE_PRIVATE)
+            if (ui.getBoolean("onboarded", false) || reminders.isNotEmpty()) {
+                smsOk = hasPerm(); stage = Stage.APP
+                if (smsOk) rescan()
+                return@LaunchedEffect
+            }
+            // The person is already answering the first-run questions (with animations off the start screen can finish
+            // before loading does): leave them where they are instead of putting the start screen back.
+            if (stage != Stage.SPLASH) return@LaunchedEffect
             // The animated start screen plays once, on a fresh install. After that Zelu opens straight to your money; the
             // phone's own launch screen covers the load.
             if (!hasPerm() && rows.isEmpty()) {
@@ -499,9 +512,11 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
             Column(
                 Modifier.fillMaxSize()
                     .drawWithContent { glass.record { this@drawWithContent.drawContent() }; drawLayer(glass) }
-                    .verticalScroll(pageScroll)
+                    // Payments is a long list that scrolls by itself (a LazyColumn). A list like that inside a page that also
+                    // scrolls crashes the app, so on Payments the page stays still and the list fills the rest of the screen.
+                    .then(if (view == Tab.PAYEES) Modifier else Modifier.verticalScroll(pageScroll))
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 18.dp, end = 18.dp, top = 46.dp, bottom = if (view == Tab.DUES || view == Tab.LEDGER) 180.dp else 120.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = 46.dp, bottom = when (view) { Tab.PAYEES -> 0.dp; Tab.DUES, Tab.LEDGER -> 180.dp; else -> 120.dp }),
             ) {
                 val advActiveTop = type != "all" || cat != "All" || query.isNotBlank() || account != "All" || excludeEmi
                 var calcOpen by remember { mutableStateOf(false) }
@@ -681,7 +696,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     Text(stringResource(R.string.turn_on), color = ZColor.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 // Only the new page is drawn, fading in. A Column (not a Box) so the page's parts stack top to bottom.
-                Column(Modifier.fillMaxWidth().graphicsLayer { alpha = pageAlpha.value * intro.value; translationY = (1f - intro.value) * 48.dp.toPx(); translationX = pageShift.value * 24.dp.toPx() }) {
+                Column(Modifier.fillMaxWidth().then(if (view == Tab.PAYEES) Modifier.weight(1f) else Modifier).graphicsLayer { alpha = pageAlpha.value * intro.value; translationY = (1f - intro.value) * 48.dp.toPx(); translationX = pageShift.value * 24.dp.toPx() }) {
                 val pageView = view
                 // A burst of spending around a flight or hotel: offer to group it as an event, once per trip.
                 if (pageView == Tab.LEDGER) {
@@ -779,7 +794,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                             monthlyBudget = monthlyBudget, onEditMonthly = { budgetDlg = true }, onOpenCategory = { open(Page.Category(it)) },
                             prevLabel = sameDaysLabel(month)) { title, rows -> drill = title to rows }
                     }
-                    Tab.PAYEES -> PaymentsPage(s, onAdd = { addNew = true })
+                    Tab.PAYEES -> PaymentsPage(s, onAdd = { addNew = true }, modifier = Modifier.weight(1f))
                     Tab.INVEST -> InvestView(rows) { title, r -> drill = title to r }
                     Tab.DUES -> BillsPage(s)
                 }
@@ -795,7 +810,8 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     .clip(zRound(14.dp)).background(ZColor.Ink).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(u.first, color = ZColor.Paper, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.undo), color = ZColor.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    // Plain text in the bar's own light colour: the accent could match the bar (Graphite, Ink themes) and vanish.
+                    Text(stringResource(R.string.undo), color = ZColor.Paper, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clip(zRound(10.dp)).clickable { undoLast() }.padding(horizontal = 14.dp, vertical = 12.dp))
                 }
             }

@@ -438,13 +438,32 @@ object Storage {
     fun lastRead(context: Context): Long = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("last_read", 0L)
     fun newestBank(context: Context): Long = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("newest_bank", 0L)
 
-    // Deletes everything Zelu keeps on this phone (files and saved settings). Theme and app lock are left alone.
+    // Deletes everything Zelu keeps on this phone: files, the database and every saved setting (name, month rule, loan
+    // details, theme, Hide amounts, first-run answers). Only the app lock is left alone: it protects the phone, not data.
     fun eraseAll(context: Context): Unit = synchronized(lock) {
         context.filesDir.listFiles()?.forEach { if (it.isFile) it.delete() }
         clearTransactions(context)
         try { store(context).let { it.clearAllKv(); it.clearAllDocs() } } catch (e: Exception) { CrashLog.warn("Erase decisions", e) }
         epoch++
-        for (n in listOf(PREFS, "zelu_backup", "zelu_recap")) context.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().apply()
+        for (n in zeluPrefNames(context)) if (n != KEEP_ON_ERASE) context.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    private const val KEEP_ON_ERASE = "zelu_security"
+
+    // Every settings file Zelu itself writes. Read from the phone's own list, so a setting added later is never missed;
+    // files that Android libraries keep there (WorkManager and the like) are left alone.
+    internal fun zeluPrefNames(context: Context): List<String> {
+        val dir = java.io.File(context.applicationInfo.dataDir, "shared_prefs")
+        val onDisk = dir.listFiles()?.map { it.name.removeSuffix(".xml") }.orEmpty()
+        val known = listOf(PREFS, "zelu_backup", "zelu_recap", "zelu_profile", "zelu_month", "loan_terms", "zelu_theme", "zelu_ui")
+        return (onDisk.filter { isZeluPref(it) } + known).distinct()
+    }
+    internal fun isZeluPref(name: String) = name.startsWith("zelu_") || name.startsWith("demo_") || name == "loan_terms" || name == "revamp_home"
+
+    /** Before a backup is restored: empties every saved file the backup doesn't carry, and the payments if it has none. */
+    fun clearAllExcept(context: Context, keep: Set<String>): Unit = synchronized(lock) {
+        for (n in KV_FILES + DOC_FILES) if (n !in keep) importText(context, n, null)
+        if (TXN_FILE !in keep) clearTransactions(context)
     }
 
     /** Deletes every stored payment (Erase everything, and a fresh sample). */
