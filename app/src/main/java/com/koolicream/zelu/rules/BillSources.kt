@@ -1,0 +1,102 @@
+package com.koolicream.zelu
+
+// Where bills come from besides the bank's messages (your plan, loans, autopays, payments that repeat), and what a bill is
+// called: plain rules, no screen code. Moved here from the old Dues and Home pages as they were.
+
+/** Bills from SMS, then whatever else goes out on a schedule: your Fixed plan, each loan's next EMI, and payees Zelu
+ *  sees paid every 1, 3, 6 or 12 months at a steady amount and date. One already listed for the same name within
+ *  5 days is not added again. */
+internal fun scheduledDues(ctx: android.content.Context, sms: List<Reminder>, rows: List<Row>, today: String): List<Reminder> {
+    val out = sms.toMutableList()
+    fun known(name: String, date: String): Boolean {
+        if (name.isBlank()) return false
+        val b = name.lowercase(); val w = b.split(Regex("[^a-z0-9]+")).firstOrNull { it.length >= 3 } ?: b
+        return out.any { r -> val a = (r.counterparty ?: "").lowercase()
+            a.isNotBlank() && (a.contains(w) || b.contains(a.split(Regex("[^a-z0-9]+")).firstOrNull { it.length >= 3 } ?: a)) &&
+                kotlin.math.abs(Dates.daysBetween(r.dueDate, date)) <= 5 }
+    }
+    fun addAll(list: List<Reminder>) = list.forEach { if (!known(it.counterparty ?: "", it.dueDate)) out += it }
+    val plan = Storage.loadFixedPlan(ctx)
+    addAll(planReminders(plan, rows, today))
+    // Loan EMIs a month after the last one (impliedDues also covers autopays, which the SMS bills already hold).
+    addAll(impliedDues(ctx, emptyList(), emptyList(), rows, today).map { it.copy(source = "loan", recurring = false) }
+        .map { r -> r.copy(done = rows.any { it.direction == Dir.DEBIT && it.date.take(7) == r.dueDate.take(7) && it.date >= Dates.shiftDays(r.dueDate, -5) &&
+            (it.counterparty ?: "") == r.counterparty }) })
+    val spotted = FixedPlan.suggestions(rows, plan, Storage.notFixed(ctx), today.take(7)).map { it.item }
+    addAll(planReminders(spotted, rows, today, "repeat"))
+    return out
+}
+
+/** Fixed-plan items paid every 3, 6 or 12 months, as dues on their next date (this month's, if it falls now). A payment to
+ *  the item's payee that month marks it paid. */
+internal fun planReminders(items: List<FixedItem>, rows: List<Row>, today: String, source: String = "plan"): List<Reminder> = items.filter { it.every <= 1 || it.months.isNotEmpty() }.mapNotNull { i ->
+    var ym = today.take(7); var g = 0
+    while (!FixedPlan.dueIn(i, ym) && g++ < 12) ym = Dates.shiftMonth(ym, 1)
+    if (!FixedPlan.dueIn(i, ym)) return@mapNotNull null
+    val d = ym + "-" + i.day.coerceIn(1, Dates.daysInMonth(ym)).toString().padStart(2, '0')
+    val paid = FixedPlan.paidBy(i, ym, rows) != null
+    Reminder("$source-${i.id.ifBlank { i.payee }}-$ym", d, i.amount, null, i.name, "", false, "$source:${i.every}", source, paid)
+}
+
+/** Dues that have no bill SMS of their own: each live autopay's next debit, and each loan's next EMI (a month after
+ *  the last one). One already in [reminders] for the same name within 5 days is not added twice. */
+internal fun impliedDues(ctx: android.content.Context, reminders: List<Reminder>, mandates: List<Mandate>, rows: List<Row>, today: String): List<Reminder> {
+    val out = mutableListOf<Reminder>()
+    fun known(name: String, date: String) = (reminders + out).any { r ->
+        val a = (r.counterparty ?: "").lowercase(); val b = name.lowercase()
+        val w = b.split(Regex("[^a-z0-9]+")).firstOrNull { it.length >= 3 } ?: b
+        (a.contains(w) || b.contains(a.take(6).ifBlank { "\u0000" })) && kotlin.math.abs(Dates.daysBetween(r.dueDate, date)) <= 5 }
+    fun rollFrom(d0: String, notBefore: String): String {
+        var d = d0; var g = 0
+        while (d < notBefore && g++ < 60) {
+            val ym = Dates.shiftMonth(d.take(7), 1)
+            d = ym + "-" + minOf(d0.substring(8, 10).toInt(), Dates.daysInMonth(ym)).toString().padStart(2, '0')
+        }
+        return d
+    }
+    mandates.filter { it.status == "active" || it.status == "scheduled" }.forEach { md ->
+        val d = rollFrom(md.nextDate ?: return@forEach, today)
+        if (!known(md.merchant, d)) out += Reminder("auto-${md.key}-$d", d, md.amount ?: 0.0, null, md.merchant, md.account, true, "autopay", "mandate")
+    }
+    val closed = Storage.closedLoans(ctx); val notLoans = LoanExtras.notLoans(ctx)
+    findLoans(ctx, rows).filterKeys { it !in closed && it !in notLoans }.forEach { (name, rs) ->
+        val debits = rs.filter { it.direction == Dir.DEBIT }.sortedByDescending { it.date }
+        if (debits.isEmpty()) return@forEach
+        val last = debits.first().date
+        val next0 = Dates.shiftMonth(last.take(7), 1) + "-" + minOf(last.substring(8, 10).toInt(), Dates.daysInMonth(Dates.shiftMonth(last.take(7), 1))).toString().padStart(2, '0')
+        // A loan that stopped more than two months ago is likely closed; don't invent an EMI for it.
+        if (Dates.daysBetween(next0, today) > 40) return@forEach
+        val emi = debits.take(3).map { it.amount }.sorted().let { it[it.size / 2] }
+        if (!known(name, next0)) out += Reminder("loan-$name-$next0", next0, emi, null, name, debits.first().account, true, "EMI loan", "loan")
+    }
+    return out
+}
+
+// The EMI the bank usually takes from this lender: the middle of the last three EMI debits. A one-off payment to the
+// same lender (a top-up or a part-payment) can't pass for the monthly EMI this way.
+internal fun usualEmi(name: String, rows: List<Row>): Double? {
+    val key = name.lowercase().take(8)
+    if (key.isBlank()) return null
+    val emis = rows.filter { it.direction == Dir.DEBIT && it.category == "EMI" && (it.counterparty ?: "").lowercase().startsWith(key) }
+        .sortedByDescending { it.date }.take(3).map { it.amount }.sorted()
+    return emis.getOrNull(emis.size / 2)
+}
+
+// The amount to show for a due: for an EMI, the usual monthly debit when the reminder's amount is far off it.
+internal fun shownAmount(r: Reminder, rows: List<Row>): Double {
+    if (dueType(r) != DueType.EMI) return r.amount
+    val u = usualEmi(r.counterparty ?: "", rows) ?: return r.amount
+    return if (r.amount > u * 2.5) u else r.amount
+}
+
+internal fun dueName(r: Reminder): String {
+    val n = niceName(r.counterparty?.takeIf { it.isNotBlank() } ?: "Bill")
+    // "Union Bank OF" (cut off in the SMS) reads as the bank's full name.
+    return fullBankName(n)
+        .replace(Regex("\\s*[•·]+\\s*\\d{4}\\s*bill$", RegexOption.IGNORE_CASE), " card bill")
+}
+
+/** Bank names as people write them: "Union Bank OF" (cut off in the SMS) → "Union Bank of India", "Hdfc" → "HDFC". */
+internal fun fullBankName(n: String): String =
+    n.replace(Regex("(?i)^union bank of?$"), "Union Bank of India").replace(Regex("(?i)^hdfc$"), "HDFC Bank").replace(Regex("(?i)\\bhdfc\\b"), "HDFC")
+        .replace(Regex("(?i)\\bicici\\b"), "ICICI").replace(Regex("(?i)\\bsbi\\b"), "SBI")
