@@ -88,6 +88,9 @@ private fun Modifier.cardShadow(r: Dp) = if (ZTheme.dark) this else this.shadow(
 // Big amounts: tight letters and even digits, as in the design.
 private val BigNum = androidx.compose.ui.text.TextStyle(letterSpacing = (-0.03f).em, lineHeight = 1.15f.em, fontFeatureSettings = "tnum")
 
+/** The page behind Insights in the design. */
+internal val InsPage get() = if (ZTheme.dark) ZColor.Paper else Color(0xFFF2F2F4)
+
 private fun calDate(d: String) = CalDate(d.take(4).toInt(), d.substring(5, 7).toInt() - 1, d.substring(8, 10).toInt())
 private fun ymd(c: CalDate) = "%04d-%02d-%02d".format(c.y, c.m + 1, c.d)
 private fun catIcon(c: String) = PhMore.forCategory(c) ?: PhMore.Question

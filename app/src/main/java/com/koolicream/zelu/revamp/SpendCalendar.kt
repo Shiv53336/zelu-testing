@@ -313,6 +313,15 @@ internal fun SpendCalendarScreen(
     }
 }
 
+// The month's shades: solid for the biggest days, grey for the fuller ones. A day counts as fuller above a quarter of the
+// biggest day, and the top 40% of the days with spending always do: with one rent or EMI day in the month, every other day
+// fell under that quarter and the calendar was left all white. The design's own month shades about ten days.
+private fun dayLevels(days: List<Double>): (Double) -> Int {
+    val s = days.filter { it > 0 }.sorted(); val max = s.lastOrNull() ?: 0.0
+    val fuller = if (s.size >= 5) s[(s.size * 0.6).toInt()] else Double.MAX_VALUE
+    return { v -> val l = heat(v, max); if (l in 1..2 && v >= fuller) 3 else l }
+}
+
 private fun heat(v: Double, max: Double) = if (v <= 0 || max <= 0) 0 else (v / max).let { if (it > 0.6) 4 else if (it > 0.25) 3 else if (it > 0.06) 2 else 1 }
 
 // The design keeps the month calm: only bigger days are shaded (9% ink), the biggest ones are solid, small days are just their number.
@@ -320,8 +329,7 @@ private fun heat(v: Double, max: Double) = if (v <= 0 || max <= 0) 0 else (v / m
 
 @Composable private fun dayColor(d: CalDate, today: CalDate, spendOn: (CalDate) -> Double, billsIn: (Int, Int) -> List<CalBill>): Color {
     if (before(today, d)) return ZColor.Card
-    val max = (1..daysIn(d.y, d.m)).maxOf { spendOn(CalDate(d.y, d.m, it)) }
-    return heatColor(heat(spendOn(d), max)).let { if (it == Color.Transparent) ZColor.Card else it }
+    return heatColor(dayLevels((1..daysIn(d.y, d.m)).map { spendOn(CalDate(d.y, d.m, it)) })(spendOn(d))).let { if (it == Color.Transparent) ZColor.Card else it }
 }
 
 @Composable
@@ -333,7 +341,7 @@ private fun MonthPage(
 ) {
     val n = daysIn(y, m); val first = firstCol(y, m)
     val spend = (1..n).map { spendOn(CalDate(y, m, it)) }
-    val max = spend.maxOrNull() ?: 0.0
+    val levelOf = remember(spend) { dayLevels(spend) }
     val bills = billsIn(y, m)
     val selRow = if (sel.y == y && sel.m == m) (first + sel.d - 1) / 7 else 0
     val shape = RoundedCornerShape(22.dp)
@@ -341,7 +349,8 @@ private fun MonthPage(
     Box(Modifier.padding(bottom = 4.dp)) {
         Box(Modifier.matchParentSize().padding(horizontal = 8.dp).offset(y = 4.dp)
             .background(lerp(surf, Color.Black, 0.12f), RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)))
-        Box(Modifier.shadow(6.dp, shape, ambientColor = Teal.shadow.copy(alpha = 0.10f), spotColor = Teal.shadow.copy(alpha = 0.08f)).clip(shape).background(surf)) {
+        // The design's wide, soft shadow: a hard edge around the white made it look glossy.
+        Box(Modifier.lift(shape, 2).clip(shape).background(surf)) {
         Column(Modifier.fillMaxWidth().animateContentSize(tween(if (rememberReduceMotion()) 0 else 450, easing = Out)).padding(12.dp)) {
             // Header: ‹ Nov   December   Jan ›
             Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -371,7 +380,7 @@ private fun MonthPage(
                         }) {
                             if (d in 1..n) {
                                 val date = CalDate(y, m, d)
-                                DayTile(date, today, spend[d - 1], max, bills.filter { it.date == date }, selected == date,
+                                DayTile(date, today, spend[d - 1], levelOf(spend[d - 1]), bills.filter { it.date == date }, selected == date,
                                     blank = blank, mod = Modifier.onGloballyPositioned { tileRects[d] = it.boundsInRoot() }) { onDay(date) }
                             }
                         }
@@ -386,7 +395,7 @@ private fun MonthPage(
 }
 
 @Composable
-private fun DayTile(date: CalDate, today: CalDate, spent: Double, max: Double, bills: List<CalBill>, selected: Boolean, blank: Boolean = false, mod: Modifier, onTap: () -> Unit) {
+private fun DayTile(date: CalDate, today: CalDate, spent: Double, level: Int, bills: List<CalBill>, selected: Boolean, blank: Boolean = false, mod: Modifier, onTap: () -> Unit) {
     if (blank) {
         val isToday = date == today
         Box(mod.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(ZColor.Card)
@@ -402,7 +411,7 @@ private fun DayTile(date: CalDate, today: CalDate, spent: Double, max: Double, b
     val states = bills.map { stateOf(it, today) }
     val late = BillState.LATE in states
     val due = future && bills.isNotEmpty()
-    val lvl = if (future) 0 else heat(spent, max)
+    val lvl = if (future) 0 else level
     // Today is a ring with a bold number; only when it is one of the biggest days is it also solid, with a second ring inside.
     // As in the design: a coming or late bill shows only its icon on the day; future days have no box, only a grey number.
     val bg = if (isToday && lvl < 4) Color.Transparent else heatColor(lvl)
