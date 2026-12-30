@@ -410,7 +410,7 @@ else listOf(Color(0xFF141414) to Color.White, Color(0xFFFBE6D6) to Color(0xFF5A2
     val plan = perMonth * n
     val planWord = if (s.monthlyBudget > 0) "plan" else "your usual month"
     val bigDay = remember(inPeriod) { inPeriod.groupBy { it.date }.mapValues { Analytics.summarize(it.value).spent }.maxByOrNull { it.value } }
-    val name = Period.name(p, months.last())
+    val name = if (n == 1) Dates.monthLong(months.first()) else Period.name(p, months.last())
     val frames = mutableListOf<Frame>()
     val c0 = frameColors(0)
     frames += Frame(c0.first, c0.second) { fg ->
