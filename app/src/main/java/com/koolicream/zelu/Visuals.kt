@@ -58,8 +58,8 @@ val PALETTES: List<Pal> = listOf(
     // The revamp design's own look: grey page, white cards, near-black text and black buttons; black and charcoal in
     // dark. New installs start here. Gold is kept for small accents (dots, lines), never for text.
     Pal("Zelu",
-        PalSet(0xFFF5F5F5, 0xFFFFFFFF, 0xFF141414, 0xFF5F6B6A, 0xFFE6E6E6, 0xFF141414, 0xFFFFFFFF, 0xFF1F8A4C, 0xFFD64545),
-        PalSet(0xFF0B0B0B, 0xFF1A1A1A, 0xFFEEEEEE, 0xFF9AA9A9, 0xFF2C2C2C, 0xFFEEEEEE, 0xFF0B0B0B, 0xFF4CC38A, 0xFFF07070)),
+        PalSet(0xFFF5F5F5, 0xFFFFFFFF, 0xFF141414, 0xFF6B6B6B, 0xFFE8E8E8, 0xFF141414, 0xFFFFFFFF, 0xFF1F8A4C, 0xFFD64545),
+        PalSet(0xFF0B0B0B, 0xFF1A1A1A, 0xFFF5F5F5, 0xFFA3A3A3, 0xFF2A2A2A, 0xFFF5F5F5, 0xFF141414, 0xFF4CC38A, 0xFFF07070)),
     Pal("Ink + Amber",
         PalSet(0xFFF1F2F2, 0xFFFFFFFF, 0xFF1C1E1D, 0xFF6F7372, 0xFFE9EAEA, 0xFF1C1E1D, 0xFFFFFFFF, 0xFF1F8A4C, 0xFFC4501E),
         PalSet(0xFF0F0F10, 0xFF1A1A1C, 0xFFEDEDED, 0xFF9A9D9C, 0xFF2A2A2D, 0xFFEDEDED, 0xFF0F0F10, 0xFF4CC38A, 0xFFE8864A)),
@@ -266,8 +266,8 @@ object ZColor {
     val Ink get() = Color(s.ink)
     val InkSoft get() = mix(Color(s.ink), Color(s.paper), 0.22f)
     val Muted get() = Color(s.muted)
-    // Dividers a little stronger on light themes, so rows and cards separate clearly.
-    val Line get() = if (ZTheme.dark) Color(s.line) else mix(Color(s.line), Color(s.ink), 0.10f)
+    // Dividers a little stronger on the other light themes, so rows and cards separate clearly; the design's own look keeps its line.
+    val Line get() = if (ZTheme.dark || PALETTES.getOrNull(ZTheme.palette)?.name == DEFAULT_PALETTE) Color(s.line) else mix(Color(s.line), Color(s.ink), 0.10f)
     val Accent get() = Color(s.accent)
     val AccentInk get() = Color(s.accentInk)
     val Income get() = Color(s.income)
