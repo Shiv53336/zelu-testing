@@ -57,7 +57,11 @@ internal class PayAccounts(all: Collection<String>, private val typeOf: (String)
         val twice = plain.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
         plain.mapValues { (k, n) -> if (n in twice) AccountBook.numberOf(k)?.let { "$n $it" } ?: n else n }
     }
-    private fun bare(k: String): String = if (isCash(k)) "Cash" else (AccountBook.bankOf(k) ?: return AccountBook.displayName(k)).let { b -> if (typeOf(k) == "card" && !b.contains("card", ignoreCase = true)) "$b card" else b }
+    private fun bare(k: String): String {
+        if (isCash(k)) return "Cash"
+        val b = AccountBook.bankOf(k) ?: return AccountBook.displayName(k)
+        return if (typeOf(k) == "card" && !b.contains("card", ignoreCase = true)) "$b card" else b
+    }
     val keys: Set<String> get() = names.keys
     fun short(k: String): String = names[k] ?: bare(k)
     /** "Your bank, Savings •• 0000", "Credit card, •• 0000", "Cash in hand". */
@@ -81,3 +85,7 @@ internal fun payLast(date: String, today: String): String = when (date) {
 }
 /** "December", with the year when it isn't this one. */
 internal fun payMonth(m: String, today: String): String = Dates.monthLong(m) + if (m.take(4) != MonthCycle.monthOf(today).take(4)) " " + m.take(4) else ""
+
+/** A bank message with its amounts dotted out, for when amounts are hidden. */
+internal fun withoutAmounts(raw: String): String = AMOUNT_IN_TEXT.replace(raw, HOME_MASK)
+private val AMOUNT_IN_TEXT = Regex("""(?:\b(?:rs|inr)\b\.?|₹)\s*\d[\d,]*(?<!,)(?:\.\d+)?""", RegexOption.IGNORE_CASE)
