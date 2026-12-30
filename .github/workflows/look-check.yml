@@ -16,6 +16,9 @@ jobs:
   look:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix: { api: [34, 35] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -32,9 +35,9 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           arch: x86_64
-          target: default
+          target: ${{ matrix.api == 34 && 'default' || 'google_apis' }}
           profile: pixel_6
           disk-size: 4096M
           script: python3 tools/look-check/look.py
@@ -43,6 +46,6 @@ jobs:
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/res" && cp -r out/. "$RUNNER_TEMP/res/" && cd "$RUNNER_TEMP/res" && rm -f *.apk && touch log.txt
-          git init -q -b look-check-out && git add -A
+          git init -q -b look-check-out-${{ matrix.api }} && git add -A
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Pictures of ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" look-check-out
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" look-check-out-${{ matrix.api }}
