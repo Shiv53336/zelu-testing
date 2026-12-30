@@ -112,7 +112,7 @@ object TestSample {
 
         when (dom) {
             1 -> { val t = at(9, 5); add("AX-HDFCBK-S", "Update! INR 1,12,500.00 deposited in HDFC Bank A/c XX5997 on ${f("dd-MMM-yy", t).uppercase()} for NEFT Cr-CITI0000002-ACME TECHNOLOGIES PVT LTD-SALARY-CITIN26274512398.Avl bal INR 1,68,210.40", t); paidCard(0, at(20, 10)) }
-            2 -> hdfc("SURESH PATIL", 24_000.0, at(9, 30))
+            2 -> { val t = at(9, 30); add("VM-SBIUPI-T", "Dear UPI user A/C X4821 debited by 24000.0 on date ${f("ddMMMyy", t)} trf to SURESH PATIL Refno ${ref()}. Remarks: House rent. If not u? call 1800111109. -SBI", t) }
             3 -> hdfc("ACT FIBERNET", 825.0, at(10, 20))
             4 -> hdfc("MSEDCL", powerBefore, at(11, 12))
             5 -> { val t = at(7, 45); add("AX-HDFCBK-S", "Rs.${two(EMI)} debited from HDFC Bank A/c XX5997 on ${f("dd-MM-yy", t)} towards EMI for Loan A/c XX7782. Next EMI of Rs.${two(EMI)} will be debited on ${f("dd-MM-yy", on(5))}.", t) }

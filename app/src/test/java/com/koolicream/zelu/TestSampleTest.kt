@@ -25,7 +25,7 @@ class TestSampleTest {
                 continue
             }
             val r = Classifier.classify(t, emptyList())
-            if (r.category == "Unknown" && "KULKARNI" !in m.body && "NAIR" !in m.body && "PATIL" !in m.body) problems.add("Unknown category: " + m.body.take(80))
+            if (r.category == "Unknown" && "KULKARNI" !in m.body && "NAIR" !in m.body) problems.add("Unknown category: " + m.body.take(80))
             cats[r.category] = (cats[r.category] ?: 0) + 1
         }
         println("Sample categories: $cats\nBills: $bills")
