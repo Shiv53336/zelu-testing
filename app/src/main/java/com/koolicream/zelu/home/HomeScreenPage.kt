@@ -67,20 +67,6 @@ import kotlinx.coroutines.withContext
 internal const val HOME_MASK = "₹••••"
 private fun amount(v: Double) = if (Privacy.hideBalance) HOME_MASK else money(v)
 
-/** Bills with their marks, worked out once off the main thread, for Home's safe line and the count on the Bills tab. */
-internal class BillBook(val bills: List<Reminder>, val auto: Set<String>)
-
-@Composable internal fun rememberBillBook(s: AppState): BillBook? {
-    val ctx = LocalContext.current; val today = Dates.today()
-    val book by produceState<BillBook?>(null, s.reminders, s.rows, s.fixedPlan, today) {
-        value = withContext(Dispatchers.Default) {
-            try { allBills(ctx, s.reminders, s.rows, today).let { BillBook(it, autoSettledReminders(it, s.rows)) } }
-            catch (e: Exception) { CrashLog.warn("BillBook", e); null }
-        }
-    }
-    return book
-}
-
 /** What Home needs from the app's state, worked out again only when one of them changes. */
 private class HomeState(val numbers: HomeNumbers, val view: HomeView, val period: HomePeriod)
 
@@ -102,7 +88,7 @@ private class HomeState(val numbers: HomeNumbers, val view: HomeView, val period
     val monthEnd = MonthCycle.range(h.numbers.now).second
     val safe = remember(book, s.reminderState, s.monthlyBudget, v.total, s.excludeEmi) {
         if (!p.isNow || book == null) null
-        else safeToSpend(s.monthlyBudget, v.total, book.bills, s.reminderState, book.auto, Dates.today(), monthEnd, s.excludeEmi)
+        else safeToSpend(s.monthlyBudget, v.total, book.now.left.map { it.bill }, s.reminderState, book.auto, Dates.today(), monthEnd, s.excludeEmi)
     }
     Column(Modifier.fillMaxWidth().testTag("home")) {
         Column(Modifier.padding(horizontal = 16.dp)) {
