@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Zelu Test" only: no SMS access. Google Play Protect in India stops an app installed from a browser or a chat when it
+     asks to read SMS, so this version leaves both permissions and the SMS receiver out and shows made-up payments
+     (TestBuild.kt). The real app's manifest, src/main/AndroidManifest.xml, is not changed. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
+
+    <application>
+        <receiver android:name=".SmsReceiver" tools:node="remove" />
+    </application>
+</manifest>

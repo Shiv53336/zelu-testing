@@ -196,6 +196,7 @@ class MainActivity : FragmentActivity() {
         Privacy.load(this)
         IncomeCats.load(this)
         Demo.load(this)
+        TestBuild.prepare(this)
         setContent {
             val scheme = if (ZTheme.dark)
                 androidx.compose.material3.darkColorScheme(primary = ZColor.Accent, onPrimary = ZColor.AccentInk,

@@ -9,6 +9,7 @@ object SmsReader {
     // Every message received between two moments (milliseconds), newest first.
     fun readInboxBetween(context: Context, fromMs: Long, toMs: Long): List<RawSms> {
         if (context is DemoContext) return Demo.messages().filter { it.date in fromMs..toMs }
+        if (TestBuild.on(context)) return TestBuild.inbox(context).filter { it.date in fromMs..toMs }
         val out = ArrayList<RawSms>()
         val cols = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE)
         context.contentResolver.query(
@@ -27,7 +28,7 @@ object SmsReader {
     data class Mandate(val key: String, val from: String, val to: String, val date: Long)
 
     fun readMandates(context: Context): List<Mandate> {
-        if (context is DemoContext) return emptyList()
+        if (context is DemoContext || TestBuild.on(context)) return emptyList()
         val out = ArrayList<Mandate>()
         runCatching {
             context.contentResolver.query(Telephony.Sms.Inbox.CONTENT_URI, arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
@@ -48,6 +49,7 @@ object SmsReader {
     fun readInbox(context: Context, limit: Int = 2000): List<RawSms> {
         // Sample data mode reads made-up bank messages, never the real inbox.
         if (context is DemoContext) return Demo.messages().take(limit)
+        if (TestBuild.on(context)) return TestBuild.inbox(context).take(limit)
         val out = ArrayList<RawSms>()
         val cols = arrayOf(
             Telephony.Sms.ADDRESS,

@@ -97,6 +97,7 @@ object Backup {
                 }
                 e.commit()
             }
+            TestBuild.ownData(context)
             MonthCycle.load(context)
             Privacy.load(context)
             return true
