@@ -531,13 +531,8 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     .then(if (view == Tab.PAYEES) Modifier else Modifier.verticalScroll(pageScroll))
                     .then(if (view == Tab.PAYEES) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars))
                     .windowInsetsPadding(WindowInsets.statusBars)
-<<<<<<< HEAD
                     .padding(horizontal = when (view) { Tab.LEDGER, Tab.PAYEES -> 0.dp; Tab.DUES, Tab.SPEND -> 16.dp; else -> 18.dp })
-                    .padding(top = TopBarHeight + if (view == Tab.LEDGER || view == Tab.PAYEES) 0.dp else 8.dp, bottom = when (view) { Tab.PAYEES -> 0.dp; Tab.DUES -> 180.dp; Tab.LEDGER, Tab.SPEND -> 136.dp; else -> 120.dp }),
-=======
-                    .padding(horizontal = when (view) { Tab.LEDGER -> 0.dp; Tab.PAYEES, Tab.DUES, Tab.SPEND -> 16.dp; else -> 18.dp })
-                    .padding(top = TopBarHeight + if (view == Tab.LEDGER) 0.dp else 8.dp, bottom = when (view) { Tab.PAYEES -> 0.dp; Tab.DUES, Tab.LEDGER -> 136.dp; else -> 120.dp }),
->>>>>>> origin/rebuild-bills
+                    .padding(top = TopBarHeight + if (view == Tab.LEDGER || view == Tab.PAYEES) 0.dp else 8.dp, bottom = when (view) { Tab.PAYEES -> 0.dp; Tab.DUES, Tab.LEDGER, Tab.SPEND -> 136.dp; else -> 120.dp }),
             ) {
                 val advActiveTop = type != "all" || cat != "All" || query.isNotBlank() || account != "All" || excludeEmi
                 // Bills and Payments ask for messages access in their own cards.
@@ -683,7 +678,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 val pageView = view
                 when (pageView) {
                     Tab.LEDGER -> HomePage(s, book)
-                    Tab.SPEND -> InsightsTab(s)
+                    Tab.SPEND -> InsightsTab(s, book)
                     Tab.BUCKETS -> {
                         // While the month runs, the same days of last month: day 8 against 1–8 Oct, never all of October.
                         val prevByCat = remember(rows, period, month, account, MonthCycle.rule) { if (period == "month") {
@@ -701,12 +696,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 }
                 }
             }
-<<<<<<< HEAD
             ZeluBottomBar(view, due, addNew, Modifier.align(Alignment.BottomCenter), onAdd = { addNew = true }, onAddHold = { voiceOpen = true }) { if (it == view) scope.launch { pageScroll.animateScrollTo(0) }; view = it; daySel = 0; DuesUndo.shown = null }
-            if (view == Tab.DUES) DuesUndoBar(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 100.dp, start = 16.dp, end = 16.dp))
-=======
-            ZeluBottomBar(view, due, addNew, Modifier.align(Alignment.BottomCenter), onAdd = { addNew = true }, onAddHold = { voiceOpen = true }) { view = it; daySel = 0; DuesUndo.shown = null }
->>>>>>> origin/rebuild-bills
             // Back closes the Undo pill first.
             androidx.activity.compose.BackHandler(DuesUndo.shown != null) { DuesUndo.shown = null }
             val said = remember(undo, s.message) { s.message ?: undo?.let { LookMessage(it.first) { undoLast() } } }
