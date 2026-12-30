@@ -239,7 +239,8 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
         if (revamp && budget > 0 && values.isNotEmpty()) {
             val past = values.indexOfFirst { it >= budget }.takeIf { it >= 0 }?.let { it + 1 }
             val ahead = if (past == null && shownExpected > budget && today < days && shownExpected > end)
-                (today + ((budget - end) / (shownExpected - end) * (days - today)).toInt().coerceAtLeast(1)).coerceAtMost(days) else null
+                (today + ((budget - end) / (shownExpected - end) * (days - today)).toInt().coerceAtLeast(1)).coerceAtMost(days)
+                    .takeIf { days - it >= 3 } else null   // in the last days it would sit on the month-end dot
             (past ?: ahead)?.let { d ->
                 val c = Offset(x(d), y(budget))
                 drawCircle(muted, 6.dp.toPx(), c, style = Stroke(2.dp.toPx()))
@@ -266,7 +267,8 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
                 val fl = measurer.measure(if (hide) "" else if (revamp) shortMoney(shownExpected) else "≈ " + money(shownExpected), bold.copy(color = color.copy(alpha = p)), softWrap = false)
                 val fw = fl.size.width.toFloat(); val fh = fl.size.height.toFloat()
                 // Home: under its dot, as in the design; above it when the line leaves no room there.
-                val fo = placeLabel(fw, fh, (if (revamp) listOf(Offset(x(days) + 4.dp.toPx() - fw, ye + 12.dp.toPx()), Offset(x(days) + 4.dp.toPx() - fw, ye - fh - 8.dp.toPx())) else emptyList()) + listOf(
+                val fo = placeLabel(fw, fh, (if (revamp) listOf(Offset(x(days) + 4.dp.toPx() - fw, ye + 12.dp.toPx()), Offset(x(days) + 4.dp.toPx() - fw, ye - fh - 8.dp.toPx()),
+                    Offset(x(days) + 4.dp.toPx() - fw, minOf(ye, y(budget)) - fh - 8.dp.toPx())) else emptyList()) + listOf(
                     Offset(x(days) - fw - 6.dp.toPx(), ye - fh - 6.dp.toPx()),
                     Offset(x(days) + 8.dp.toPx(), ye - fh / 2),
                     Offset(x(days) + 8.dp.toPx(), ye - fh - 8.dp.toPx()),

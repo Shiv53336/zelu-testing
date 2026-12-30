@@ -107,7 +107,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
         pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = (fs * 0.62f).sp, fontWeight = FontWeight.Normal,
             baselineShift = androidx.compose.ui.text.style.BaselineShift(0.18f))); append(sign); pop()
         append(t.drop(sign.length))
-    }, color = ZColor.Ink, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.5).sp, style = tnum, maxLines = 1, softWrap = false,
+    }, color = ZColor.Ink, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.5).sp, lineHeight = (fs * 1.15f).sp, style = tnum, maxLines = 1, softWrap = false,
         modifier = modifier.fillMaxWidth().drawWithContent { if (ready) drawContent() },
         onTextLayout = { r -> if (r.didOverflowWidth && scale > 0.45f) scale = (scale * 0.9f).coerceAtLeast(0.45f) else ready = true })
 }
@@ -363,7 +363,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
     val total = accts.mapNotNull { it.balance }
     if (total.isNotEmpty()) {
         Text("In your accounts", color = RevMuted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
-        Text(if (hide) Privacy.MASK else money(total.sum()), color = ZColor.Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, style = tnum,
+        Text(if (hide) Privacy.MASK else money(total.sum()), color = ZColor.Ink, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.SemiBold, style = tnum,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
     }
     if (total.isEmpty()) {
@@ -378,7 +378,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
         }
     }
     Text("Cards and loans are in Bills", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-        style = TextStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline),
+        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
         modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable { view = Tab.DUES }.padding(horizontal = 4.dp, vertical = 14.dp))
 }
 
