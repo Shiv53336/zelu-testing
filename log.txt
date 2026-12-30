@@ -1,0 +1,96 @@
+Performing Streamed Install
+Success
+
+NOT FOUND ^Wait$ ['Menu', 'Hide amounts', 'Dark theme', 'Previous month', 'Change period, December 2026', 'December 2026', '1 – 30 Dec', 'Next month', 'Spent so far', '₹', '76,386', 'Today', 'See all payments', 'See all', '7:54 PM', 'Zomato', 'Food', '₹590', '7:27 PM', 'Swiggy', 'Food', '₹343', 'Next bill', 'All bills', 'ICICI card bill', 'Due in 3 days · 2 Jan', 'Hide amounts', 'Home', 'Payments', 'Add payment', 'Insights', 'Bills']
+keyboard     fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@babc96f finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+  mCurFocusedWindow=android.os.BinderProxy@95ff596 softInputMode=STATE_UNSPECIFIED|ADJUST_PAN client=ClientState{cebbd8a mUid=10141 mPid=2409 mSelfReportedDisplayId=0}
+  mInputShown=false
+  mStartInputHistory:
+  mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@3e748b5 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+  mServedView=H0.z{974c07c VFED..... ........ 0,0-1080,2146 aid=1073741824}
+
+picture light-home-1
+picture light-home-2
+picture light-home-3
+picture light-payments-1
+picture light-payments-2
+picture light-insights-1
+picture light-insights-2
+picture light-insights-3
+picture light-insights-4
+picture light-insights-5
+picture light-bills-1
+picture light-bills-2
+picture light-bills-3
+picture light-bills-4
+picture light-bills-5
+picture light-payment-page
+picture light-add
+  mCurrentFocus=Window{6124d38 u0 com.koolicream.zelu.trial/com.koolicream.zelu.MainActivity}
+    mLastAppearance=LIGHT_STATUS_BARS LIGHT_NAVIGATION_BARS
+    mLastStatusBarAppearanceRegions=
+      AppearanceRegion{LIGHT_STATUS_BARS bounds=[0,0][1080,2400]}
+      pfl=USE_BLAST APPEARANCE_CONTROLLED INSET_PARENT_FRAME_BY_IME
+      pfl=NO_MOVE_ANIMATION FORCE_DRAW_STATUS_BAR_BACKGROUND USE_BLAST APPEARANCE_CONTROLLED FIT_INSETS_CONTROLLED
+
+picture light-settings
+  mCurrentFocus=Window{6698536 u0 com.koolicream.zelu.trial/com.koolicream.zelu.MainActivity}
+    mLastAppearance=LIGHT_STATUS_BARS LIGHT_NAVIGATION_BARS
+    mLastStatusBarAppearanceRegions=
+      AppearanceRegion{LIGHT_STATUS_BARS bounds=[0,0][1080,2400]}
+      pfl=USE_BLAST APPEARANCE_CONTROLLED INSET_PARENT_FRAME_BY_IME
+      pfl=NO_MOVE_ANIMATION FORCE_DRAW_STATUS_BAR_BACKGROUND USE_BLAST APPEARANCE_CONTROLLED FIT_INSETS_CONTROLLED
+
+picture light-add-keyboard
+picture light-search
+NOT FOUND ^Open card ['Bills', 'Add bill', 'Previous month', 'Change period, December 2026', 'December 2026', '1 – 30 Dec', 'Next month', '₹13,982 due in the next 3 days · 1 bill', 'Due in 3 days', 'ICICI card bill', '₹13,982', 'Pay ₹13,982', "We'll tick it off when the bank SMS arrives", 'Credit cards', 'Credit card', 'CREDIT', 'SBI BANK', '₹6,240', '•••• •••• •••• 4417', 'Credit card', 'CREDIT', 'AXIS BANK', '₹8,385', '•••• •••• •••• 8823', 'Credit card', 'CREDIT', 'ICICI BANK', 'Bill due', '₹13,982', '•••• •••• •••• 1291', 'Home', 'Payments', 'Add payment', 'Insights', 'Bills']
+  Window #0 Window{97b984c u0 ScreenDecorOverlayBottom}:
+  Window #1 Window{37e26b4 u0 ScreenDecorOverlay}:
+  Window #2 Window{73473e6 u0 NavigationBar0}:
+  Window #3 Window{c93ba3a u0 NotificationShade}:
+  Window #4 Window{5735692 u0 StatusBar}:
+  Window #5 Window{f568cd6 u0 ShellDropTarget}:
+  Window #6 Window{697edb8 u0 InputMethod}:
+      fitTypes=STATUS_BARS NAVIGATION_BARS
+  Window #7 Window{2b37517 u0 com.koolicream.zelu.trial/com.koolicream.zelu.MainActivity}:
+  Window #8 Window{d8072e8 u0 com.android.launcher3/com.android.launcher3.uioverrides.QuickstepLauncher}:
+  Window #9 Window{f4c42ca u0 com.android.systemui.wallpapers.ImageWallpaper}:
+
+['Menu', 'Hide amounts', 'Dark theme', 'Previous month', 'Change period, December 2026', 'Next month', 'See all payments', 'Hide amounts', 'Home', 'Payments', 'Add payment', 'Insights', 'Bills']
+picture dark-home-1
+picture dark-home-2
+picture dark-home-3
+picture dark-payments-1
+picture dark-payments-2
+picture dark-insights-1
+picture dark-insights-2
+picture dark-insights-3
+picture dark-insights-4
+picture dark-insights-5
+picture dark-bills-1
+picture dark-bills-2
+picture dark-bills-3
+picture dark-bills-4
+picture dark-bills-5
+12-30 21:28:11.715  2469  2469 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 21:28:11.718  2469  2469 I AndroidRuntime: Using default boot image
+12-30 21:28:11.718  2469  2469 I AndroidRuntime: Leaving lock profiling enabled
+12-30 21:28:11.788  2469  2469 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 21:28:12.838  2469  2469 D AndroidRuntime: Shutting down VM
+12-30 21:28:14.763  2489  2489 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 21:28:14.766  2489  2489 I AndroidRuntime: Using default boot image
+12-30 21:28:14.766  2489  2489 I AndroidRuntime: Leaving lock profiling enabled
+12-30 21:28:14.832  2489  2489 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 21:28:15.854  2489  2489 D AndroidRuntime: Shutting down VM
+12-30 21:28:16.779  2518  2518 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 21:28:16.781  2518  2518 I AndroidRuntime: Using default boot image
+12-30 21:28:16.781  2518  2518 I AndroidRuntime: Leaving lock profiling enabled
+12-30 21:28:16.845  2518  2518 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 21:28:17.871  2518  2518 D AndroidRuntime: Shutting down VM
+12-30 21:28:33.824  2619  2619 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 21:28:33.826  2619  2619 I AndroidRuntime: Using default boot image
+12-30 21:28:33.826  2619  2619 I AndroidRuntime: Leaving lock profiling enabled
+12-30 21:28:33.891  2619  2619 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 21:28:34.922  2619  2619 D AndroidRuntime: Shutting down VM
+
+end
