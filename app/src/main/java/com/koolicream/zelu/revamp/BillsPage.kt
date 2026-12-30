@@ -396,8 +396,8 @@ private fun isSubscription(r: Reminder): Boolean {
             else { Pri("Pay " + amt(r.amount), Modifier.weight(1.4f), onPay); Sec("Mark paid", Modifier.weight(1f), onMark) }
         }
         if (sms) Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Ic(PhB.Chat, 16, ZColor.Muted); Text("We'll tick it off when the bank SMS arrives", color = ZColor.Muted, fontSize = 13.sp, maxLines = 2,
-                modifier = Modifier.padding(start = 6.dp))
+            // One line, as in the design: shrinks a little rather than pushing "arrives" onto a second line.
+            Ic(PhB.Chat, 16, ZColor.Muted); FitText("We'll tick it off when the bank SMS arrives", ZColor.Muted, 13.sp, Modifier.padding(start = 6.dp), minScale = 0.8f)
         }
     }
 }
