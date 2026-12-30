@@ -229,7 +229,7 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
         }
     }
 
-    fun hasPerm() = context is DemoContext || ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
+    fun hasPerm() = context is DemoContext || TestBuild.on(context) || ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
         PackageManager.PERMISSION_GRANTED
 
     /** Reads the payments again (and the refund questions that go with them) after something changed. */

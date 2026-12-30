@@ -39,6 +39,14 @@ jobs:
             -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10950 -dname "CN=Android Debug,O=Android,C=US"
       - name: Build
         run: ./gradlew assembleTrial --no-daemon
+      # Phones in India refuse a downloaded app that asks for any of these, so a file that does is never handed out.
+      - name: Check the file asks for no SMS, notification or accessibility access
+        run: |
+          APK=$(ls app/build/outputs/apk/trial/*.apk); TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$TOOLS/aapt2" dump permissions "$APK"
+          "$TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK" > "$RUNNER_TEMP/manifest.txt"
+          ! grep -nE "READ_SMS|RECEIVE_SMS|SMS_RECEIVED|BIND_NOTIFICATION_LISTENER_SERVICE|BIND_ACCESSIBILITY_SERVICE" "$RUNNER_TEMP/manifest.txt"
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
       - name: Put the file on the test-apk branch
         run: |
           mkdir "$RUNNER_TEMP/out" && cp app/build/outputs/apk/trial/*.apk "$RUNNER_TEMP/out/zelu-test.apk" && cd "$RUNNER_TEMP/out"

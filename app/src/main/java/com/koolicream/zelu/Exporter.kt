@@ -61,6 +61,7 @@ object Exporter {
     // Backups would pile up in Downloads/Zelu week after week; only the newest few are kept. Android lets an app remove
     // only files it saved itself, so backups from before a reinstall stay until you delete them.
     fun pruneBackups(context: Context, keep: Int = 4) {
+        if (TestBuild.on(context)) return   // Zelu Test never removes a backup the real Zelu made
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             if (needsPermission(context)) return
             try {

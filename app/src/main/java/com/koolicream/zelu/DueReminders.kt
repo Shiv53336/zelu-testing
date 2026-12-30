@@ -15,7 +15,7 @@ object DueReminders {
     private const val CHANNEL = "zelu_dues"
 
     fun schedule(context: Context) {
-        if (context is DemoContext) return  // sample data never changes the real reminders
+        if (context is DemoContext || TestBuild.samples(context)) return  // sample data never changes the real reminders
         try {
             Alarms.setDaily(context, 9 * 60, pending(context))
         } catch (e: Exception) {
@@ -49,6 +49,7 @@ object DueReminders {
     }
 
     fun check(context: Context) {
+        if (TestBuild.samples(context)) return   // no alerts about made-up bills
         prefs(context).edit().putString("last", Dates.today()).apply()
         if (!NotifyPrefs.duesOn(context)) return
         val leads = NotifyPrefs.leadDays(context)
