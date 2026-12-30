@@ -49,14 +49,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val LOAN_ROW_NAME = Regex(".*\\bLoan \\d{3,4}$")
 
 /** Loans as Home's Loans tab finds them: EMI payments to a "… Loan 1234" name, and accounts you marked as a loan. */
 internal fun findLoans(context: Context, rows: List<Row>): Map<String, List<Row>> {
-    val types = Storage.accountRegistry(context).mapValues { it.value.second }
-    val lenders = emiLenders(rows)
-    return rows.filter { it.category == "EMI" && it.direction == Dir.DEBIT && (LOAN_ROW_NAME.matches(it.counterparty ?: "") || it.counterparty in lenders) }.groupBy { it.counterparty!! } +
-        types.filter { it.value == "loan" }.keys.associateWith { a -> rows.filter { it.account == a } }.filterValues { it.isNotEmpty() }
+    return loansIn(rows, Storage.accountRegistry(context).mapValues { it.value.second })
 }
 
 // Part-payments you confirmed (and payments you said weren't), kept per payment id.
@@ -103,8 +99,8 @@ internal object LoanExtras {
     var lastLinked by remember { mutableStateOf<String?>(null) }
 
     // The EMI each loan usually takes, and the date the next one is due (a month after the last one).
-    fun emiOf(rs: List<Row>) = rs.filter { it.direction == Dir.DEBIT }.sortedByDescending { it.date }.take(3).map { it.amount }.sorted().let { it.getOrNull(it.size / 2) ?: 0.0 }
-    fun nextOf(rs: List<Row>): String = Dates.shiftMonth(rs.maxOf { it.date }.take(7), 1) + rs.maxOf { it.date }.substring(7)
+    fun emiOf(rs: List<Row>) = usualEmiOf(rs)
+    fun nextOf(rs: List<Row>): String = nextEmiDate(rs)
     // A one-off payment to a lender you already have: much bigger than the EMI. Asked as a part-payment.
     val partAsk = loans.firstNotNullOfOrNull { (name, rs) ->
         val emi = emiOf(rs); val key = name.lowercase().substringBefore(" loan").take(8)

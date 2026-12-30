@@ -194,13 +194,11 @@ private fun isSubscription(r: Reminder): Boolean {
     val sms = s.smsOk
     val state = s.reminderState
     // The same list the old Dues page shows: SMS bills + plan items + loan EMIs + spotted repeats.
-    val all = remember(s.reminders, rows) { scheduledDues(ctx, s.reminders, rows, today).map { r -> shownAmount(r, rows).let { if (it != r.amount) r.copy(amount = it) else r } } }
+    val all = remember(s.reminders, rows) { allBills(ctx, s.reminders, rows, today) }
     val autoSet = remember(all, rows) { autoSettledReminders(all, rows) }
-    val letGo = Dates.shiftDays(today, -30)
-    // Paid: ticked by you, or matched to a payment. A bill more than 30 days overdue only leaves the open list; it is
-    // never counted or shown as paid ("marked by you") when nobody paid or marked it.
-    fun paid(r: Reminder) = state[r.id] ?: (r.id in autoSet || r.done)
-    fun settled(r: Reminder) = paid(r) || (state[r.id] == null && r.dueDate < letGo)
+    // What each bill is right now: see rules/BillStatus.kt, which Home and the bottom bar use too.
+    fun paid(r: Reminder) = billPaid(r, state, autoSet)
+    fun settled(r: Reminder) = billStatus(r, state, autoSet, today).let { it == BillStatus.PAID || it == BillStatus.LET_GO }
     // Settled by the app: matched to a payment, with no tick of yours on it (a stored bill's "done" is that match).
     fun bySms(r: Reminder) = state[r.id] == null && (r.id in autoSet || r.done)
     var mandates by remember { mutableStateOf<List<Mandate>>(emptyList()) }
@@ -226,12 +224,11 @@ private fun isSubscription(r: Reminder): Boolean {
         s.reminders = withContext(Dispatchers.IO) { Storage.loadReminders(s.context) } } }
 
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Bills", color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { PeriodPicker(s, compact = true) }
             // + opens the same bill picker as the first day: groups, search, and the add sheet with how often it repeats.
             Box(Modifier.size(48.dp).clip(CircleShape).zCard(CircleShape).clickable { picking = true }.buttonLabel("Add bill"), contentAlignment = Alignment.Center) { Ic(PhB.Plus) }
         }
-        PeriodPicker(s)
         val range = Period.isRange(s.period)
         val months = Period.months(s.period, s.month)
 
@@ -248,8 +245,9 @@ private fun isSubscription(r: Reminder): Boolean {
         else {
             val open = all.filter { !settled(it) }.sortedBy { it.dueDate }
             // Today and the next 3 days, as Home counts them. Late bills are counted on their own, not in "the next 3 days".
-            val soon = open.filter { Dates.daysBetween(today, it.dueDate) in 0..3 }
-            val late = open.filter { Dates.daysBetween(today, it.dueDate) < 0 }
+            val status = open.associate { it.id to billStatus(it, state, autoSet, today) }
+            val soon = open.filter { status[it.id] == BillStatus.TODAY || status[it.id] == BillStatus.SOON }
+            val late = open.filter { status[it.id] == BillStatus.LATE }
             val focus = late.firstOrNull() ?: soon.firstOrNull()
             Text(androidx.compose.ui.text.buildAnnotatedString {
                 pushStyle(androidx.compose.ui.text.SpanStyle(color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = ZStyle.num))

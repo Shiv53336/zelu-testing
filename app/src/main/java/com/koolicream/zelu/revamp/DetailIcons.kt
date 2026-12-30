@@ -75,8 +75,8 @@ internal object DIc {
 // ---------- Revamp pieces for the Payment page, Split and Events: black, gold and greys, never the theme accent ----------
 
 /** The filled black button colour (light grey in dark mode) and the text on it. */
-internal val RvPrimary get() = if (ZTheme.dark) Color(0xFFEDEDED) else Color(0xFF141414)
-internal val RvOnPrimary get() = if (ZTheme.dark) Color(0xFF141414) else Color.White
+internal val RvPrimary get() = Look.colors.ink
+internal val RvOnPrimary get() = Look.colors.page
 /** Gold, for progress and small accents only. */
 internal val RvGold get() = if (ZTheme.dark) Color(0xFFD4B06A) else Color(0xFFC8A04E)
 

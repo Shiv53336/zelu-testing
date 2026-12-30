@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -53,7 +54,14 @@ class PalSet(
 // uses a printed-ledger look (IBM Plex type with typewriter numbers, square corners, ruled lines, no gradients).
 class Pal(val name: String, val light: PalSet, val dark: PalSet, val style: String = "classic")
 
-val PALETTES: List<Pal> = listOf(
+// The new look's colours (look/ZeluColors.kt), handed to the screens that aren't rebuilt yet, so every tab wears the same theme.
+private fun palOf(skin: Skin): Pal {
+    fun Color.l() = toArgb().toLong() and 0xFFFFFFFFL
+    fun set(c: ZeluColors) = PalSet(c.page.l(), c.card.l(), c.ink.l(), c.ink2.l(), c.line.compositeOver(c.card).l(), c.ink.l(), c.page.l(), c.moneyIn.l(), c.warn.l())
+    return Pal(skin.label, set(zeluColors(skin, false)), set(zeluColors(skin, true)), "mock")
+}
+
+val PALETTES: List<Pal> = listOf(palOf(Skin.FLICKBOOK), palOf(Skin.CHIT_BOARD),
     // The new Home themes: an ink hero card with one highlight colour, or a deep blue card. Same layout in all.
     // The revamp design's own look: grey page, white cards, near-black text and black buttons; black and charcoal in
     // dark. New installs start here. Gold is kept for small accents (dots, lines), never for text.
@@ -109,6 +117,7 @@ val PALETTES: List<Pal> = listOf(
 
 // The current theme's look beyond colour: type and corner shapes.
 object ZStyle {
+    val mock: Boolean get() = PALETTES.getOrNull(ZTheme.palette)?.style == "mock"
     val passbook: Boolean get() = PALETTES.getOrNull(ZTheme.palette)?.style == "passbook"
     val soft: Boolean get() = PALETTES.getOrNull(ZTheme.palette)?.style == "soft"
     val apple: Boolean get() = PALETTES.getOrNull(ZTheme.palette)?.style == "apple"
@@ -124,7 +133,7 @@ object ZStyle {
         androidx.compose.ui.text.font.Font(R.font.ibmplexmono_bold, androidx.compose.ui.text.font.FontWeight.SemiBold)) }
     /** Body text family, or null for the system font. The design is Inter everywhere, so every theme uses it except
      *  Passbook (IBM Plex) and Apple (the phone's own font, as on an iPhone). Before, only first launch used Inter. */
-    val text: androidx.compose.ui.text.font.FontFamily? get() = when { passbook -> plexSans; apple -> null; else -> FlFont }
+    val text: androidx.compose.ui.text.font.FontFamily? get() = when { mock -> Look.fonts.text; passbook -> plexSans; apple -> null; else -> FlFont }
     /** Family for money amounts: typewriter figures in Passbook. */
     val num: androidx.compose.ui.text.font.FontFamily? get() = if (passbook) plexMono else null
     /** Passbook squares every rounded corner off to at most 4dp; other themes keep theirs. */
@@ -220,11 +229,11 @@ fun zRound(r: androidx.compose.ui.unit.Dp) = androidx.compose.foundation.shape.R
 private val OLD_PALETTES = listOf("Sand", "Ocean", "Ocean", "Ocean", "Ocean", "Peach", "Ocean", "Mono")
 private val REMOVED_PALETTES = mapOf("Ice" to "Aurora", "Mint" to "Graphite", "Sage" to "Graphite", "Volt" to "Graphite", "Lagoon" to "Aurora", "Ocean" to "Aurora", "Lavender" to "Aurora", "Peach" to "Aurora", "Ember" to "Aurora", "Mono" to "Graphite", "Sand" to "Graphite", "Minimal" to "Graphite", "Rose" to "Aurora")
 
-const val DEFAULT_PALETTE = "Zelu"
+const val DEFAULT_PALETTE = "Flickbook"
 
 // The looks that fit the new design. The others are kept in PALETTES so old backups still read, but they aren't offered,
-// and a phone that had one saved opens on Zelu.
-val DESIGN_PALETTES = setOf("Zelu", "Graphite", "Midnight blue")
+// and a phone that had one saved opens on Flickbook.
+val DESIGN_PALETTES = setOf("Flickbook", "Chit Board")
 
 fun paletteIndex(sp: android.content.SharedPreferences): Int {
     // Themes that are gone move to the closest one left. A new install (nothing saved yet) and anything unknown open on
@@ -250,12 +259,12 @@ object ZColor {
     val InkSoft get() = mix(Color(s.ink), Color(s.paper), 0.22f)
     val Muted get() = Color(s.muted)
     // Dividers a little stronger on light themes, so rows and cards separate clearly.
-    val Line get() = if (ZTheme.dark) Color(s.line) else mix(Color(s.line), Color(s.ink), 0.10f)
+    val Line get() = if (ZTheme.dark || ZStyle.mock) Color(s.line) else mix(Color(s.line), Color(s.ink), 0.10f)
     val Accent get() = Color(s.accent)
     val AccentInk get() = Color(s.accentInk)
     val Income get() = Color(s.income)
     // Overdue and warning text darkened on light themes so it reads at 4.5:1 or more, on the card and on its soft pill.
-    val Warn get() = if (ZTheme.dark) Color(s.warn) else mix(Color(s.warn), Color.Black, 0.22f)
+    val Warn get() = if (ZTheme.dark || ZStyle.mock) Color(s.warn) else mix(Color(s.warn), Color.Black, 0.22f)
     // Soft tints for pills and highlight tiles, blended from the card colour.
     val WarnSoft get() = mix(Color(s.card), Color(s.warn), 0.10f)
     val IncomeSoft get() = mix(Color(s.card), Color(s.income), 0.14f)
@@ -264,6 +273,7 @@ object ZColor {
     val AmberInk get() = if (ZTheme.dark) Color(0xFFE3B35A) else Color(0xFF8A5A00)
     // Neutral round tile behind category icons: white on tinted cards, a soft grey on white ones, lifted in dark mode.
     val Tile get() = when {
+        ZStyle.mock -> Look.colors.chip
         ZStyle.puffy -> mix(Color(s.card), Color(s.accent), if (ZTheme.dark) 0.16f else 0.09f)
         ZTheme.dark -> mix(Color(s.card), Color(s.ink), 0.09f)
         s.card == 0xFFFFFFFF -> mix(Color(s.card), Color(s.ink), 0.06f)

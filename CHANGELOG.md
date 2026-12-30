@@ -2,6 +2,15 @@
 
 Each release lists what users see. Newest first.
 
+## 1.6.02 (internal) — 2026-12-31
+
+- New Home: your month against your plan, what is safe to spend a day, your last payments, and your bank cards to swipe.
+- Two themes, Flickbook and Chit Board, each light and dark, in their own letters. Pick one from the menu.
+- See the last 3, 6 or 12 months, all time, or dates you choose. Press and slide on the chart to read any day.
+- Without bank SMS, Home shows only what it knows and lets you type a bank balance.
+- A bank's balance on Home is now the bank's own figure with its time, the same as on Linked accounts.
+- A new bottom bar on every tab, with a count of bills that are late or due today.
+
 ## 1.6.00 (internal) — 2026-12-29
 
 - Same as 1.5.99 alpha, for internal testers: the new look, no-SMS screens, recurring bills picker and new Split.
