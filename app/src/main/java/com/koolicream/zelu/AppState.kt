@@ -572,6 +572,7 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
                 val onProgress: (Int, Int, Int) -> Unit = { done, total, found -> if (stage == Stage.SCAN) { scanDone = done; scanTotal = total; scanFound = found } }
                 if (stage == Stage.SCAN) { scanDone = 0; scanTotal = inbox.size; scanFound = 0 }
                 added = (if (fresh) Ingest.rebuild(context, inbox, onProgress) else Ingest.ingest(context, inbox, onProgress)).added
+                if (TestBuild.samples(context)) Storage.confirmShownAccounts(context)   // made-up accounts are not asked about
                 Storage.setDataVersion(context, Storage.PARSER_VERSION)
                 Storage.setReadStamp(context, System.currentTimeMillis(), inbox.filter { Parser.isFinancialSender(it.address) }.maxOfOrNull { it.date } ?: 0L)
             }
@@ -622,7 +623,7 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
         }
     }
 
-    fun checkNotif() { notifBlocked = !Notifier.enabled(context) }
+    fun checkNotif() { notifBlocked = !Notifier.enabled(context) && !TestBuild.samples(context) }
 
     fun fixNotif() {
         if (Build.VERSION.SDK_INT >= 33 &&
