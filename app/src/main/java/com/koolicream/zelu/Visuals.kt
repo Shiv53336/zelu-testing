@@ -187,6 +187,23 @@ fun Modifier.lift(shape: androidx.compose.ui.graphics.Shape, level: Int): Modifi
     }
 }
 
+/** The design's soft shadows, each (down, blur, strength) in its own numbers. With [see] the shadow is kept outside the shape,
+ *  so it doesn't darken a see-through bar. */
+internal fun Modifier.softShadow(shape: androidx.compose.ui.graphics.Shape, vararg layers: Triple<Float, Float, Float>, ink: Color = Color(0xFF0F141E), see: Boolean = false): Modifier = this.drawBehind {
+    val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
+    drawIntoCanvas { c ->
+        c.save()
+        if (see) c.clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference)
+        layers.forEach { (y, soft, a) ->
+            val blur = soft * 1.8f   // the design's blur in Android's measure
+            val p = androidx.compose.ui.graphics.Paint().apply { color = Card0 }
+            p.asFrameworkPaint().setShadowLayer(blur.dp.toPx() / 2f, 0f, y.dp.toPx(), ink.copy(alpha = a).toArgb())
+            c.drawPath(path, p)
+        }
+        c.restore()
+    }
+}
+
 private fun Modifier.softRaise(shape: androidx.compose.ui.graphics.Shape): Modifier {
     val dark = ZTheme.dark
     val lo = if (dark) Color(0xFF16191E) else Color(0xFFC3C9D3)
