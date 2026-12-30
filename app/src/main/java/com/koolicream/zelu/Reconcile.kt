@@ -258,7 +258,24 @@ object Reconcile {
                 drop.add(if (CARD_SHAPE.containsMatchIn(a.raw) && !CARD_SHAPE.containsMatchIn(b.raw)) a.id else b.id)
             }
         }
+        // The same income told by the bank and by someone else ("your December salary of Rs.85,000 is credited to HDFC Bank
+        // a/c ending 5997" from the payroll app): one salary, so the bank's own message is kept.
+        val credits = rows.filter { it.direction == Dir.CREDIT && it.kind == Kind.INCOME && it.account.isNotBlank() && it.id !in drop }
+        for ((_, g) in credits.groupBy { tail(it.account) + "|" + Math.round(it.amount * 100) }) {
+            if (g.size < 2) continue
+            val fromBank = g.filter { isBankSender(it.source) }
+            val others = g.filter { !isBankSender(it.source) }
+            for (o in others) {
+                val b = fromBank.firstOrNull { it.id !in drop && nearDay(it.date, o.date) } ?: continue
+                if (!b.ref.isNullOrBlank() && !o.ref.isNullOrBlank() && b.ref != o.ref) continue
+                drop.add(o.id)
+            }
+        }
         return if (drop.isEmpty()) rows else rows.filter { it.id !in drop }
+    }
+
+    private fun isBankSender(source: String): Boolean {
+        return Parser.bankOfSender(source) != null
     }
 
     // A card bill paid from your bank (directly, or through CRED) shows twice: as the bank's debit and as the card's

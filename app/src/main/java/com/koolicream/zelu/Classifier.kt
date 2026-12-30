@@ -9,7 +9,7 @@ object Classifier {
         "Mobile" to "Bills", "Laundry" to "Home services", "Maid" to "Domestic help")
 
     val CATEGORIES: LinkedHashMap<String, List<String>> = linkedMapOf(
-        "Food" to listOf("pan shop", "paan shop", "namkeen", "glass house", "creamery", "almond house", "wow momo", "haldiram", "baskin", "robbin", "robbins", "busking robbin", "cream stone", "cream-stone", "creamstone", "pure veg", "pure vegetarian", "veg restaurant", "family restaurant", "food court",
+        "Food" to listOf("cookie man", "eggetarian", "vadewale", "vada wale", "wadewale", "chitale", "cream centre", "cream center", "beer bar", "wine and dine", "pan shop", "paan shop", "namkeen", "glass house", "creamery", "almond house", "wow momo", "haldiram", "baskin", "robbin", "robbins", "busking robbin", "cream stone", "cream-stone", "creamstone", "pure veg", "pure vegetarian", "veg restaurant", "family restaurant", "food court",
             "tea house", "chaiwala", "chai wala", "mess", "canteen", "bhojanalay", "bhojan", "thali", "burger singh", "ice cream parlour", "ice cream parlor", "juice centre", "juice center", "fast food", "fastfood", "bar and restaurant", "bar & restaurant", "pub", "brewery", "sweets and snacks", "food court", "lassi", "falooda", "vada pav", "idli", "paratha", "kulfi", "hotel and restaurant",
             "momentale", "swiggy", "bundl", "zomato", "restaurant", "cafe", "bakery", "bakeries", "bekery", "bekeries", "bakry", "catering", "caterer", "confectionery", "dominos",
             "mcdonald", "kfc", "pizza", "eatfit", "brewpub", "dineout", "barbeque", "biryani", "subway", "starbucks",
@@ -20,7 +20,7 @@ object Classifier {
             "kwality wall", "mad over donuts", "jumboking", "papa john", "smokin joe", "oven story", "ovenstory",
             "punjab grill", "chai point", "nic ice cream", "mithai", "sweet shop", "sweets", "tea stall", "tea shop",
             "grab*", "grabfood",  "hungerbox", "hunger box", "kohinoor", "olive mithai"),
-        "Groceries" to listOf("flower shop", "milk basked", "milk basket", "general store", "gen store", "vegitable", "vegitables", "vegetable", "veggies", "veggie", "food mart", "foodmart", "food bazaar", "grand bazar", "grand bazaar", "smart bazar", "smart bazaar",
+        "Groceries" to listOf("milkman", "milk man", "doodh", "flower shop", "milk basked", "milk basket", "general store", "gen store", "vegitable", "vegitables", "vegetable", "veggies", "veggie", "food mart", "foodmart", "food bazaar", "grand bazar", "grand bazaar", "smart bazar", "smart bazaar",
             "flour mill","floor mill","flour","atta","chakki","rice mill","oil mill","masala","milk parlour", "milk parlor", "aavin", "amul parlour", "meat", "chicken", "mutton", "fish", "eggs", "egg", "fruit", "flowers", "flower", "daily mart", "super mart", "supermart", "mini mart", "bazaar", "bazar", "wholesale", "ration", "general stores", "provision store", "fresh mart", "big bazaar", "daily needs", "poultry",
             "nature's basket", "natures basket", "spencer", "star bazaar", "easyday", "ratnadeep",
             "vijetha", "licious", "freshtohome", "fresh to home", "milkmantra", "ninjacart", "nandini", "vishal mega",
@@ -57,12 +57,12 @@ object Classifier {
             "kalyan jewellers", "malabar gold", "joyalukkas", "pc jeweller", "senco", "fastrack", "sephora",
                 "tira beauty", "health & glow", "health and glow", "snapdeal", "reliance brands", "reliance retail",
                 "shoppe", "shoe mart"),
-        "Investment" to listOf("sip", "nps", "securities", "broking", "stock broker", "stockbroker", "stock broking", "gold bond", "mutual funds", "asset management", "ppf account",
+        "Investment" to listOf("safegold", "safe gold", "augmont", "mmtc pamp", "sip", "nps", "securities", "broking", "stock broker", "stockbroker", "stock broking", "gold bond", "mutual funds", "asset management", "ppf account",
             "icici prudential m", "bse limited", "nse clearing", "indian clearing", "zerodha",
             "groww", "upstox", "kuvera", "smallcase", "indmoney", "paytm money", "angel one", "angelone",
             "icici direct", "hdfc securities", "demat", "mutual fund", "elss", "tier1", "tier 1", "tier2", " ppf ",
             "nippon india", "sovereign gold"),
-        "Personal care" to listOf("hair", "hair cut", "hair salon", "hairdresser", "tattoo", "nails", "nail art", "makeup", "make up", "massage", "wellness spa", "naturals",
+        "Personal care" to listOf("purplle", "hair", "hair cut", "hair salon", "hairdresser", "tattoo", "nails", "nail art", "makeup", "make up", "massage", "wellness spa", "naturals",
             "salon", "spa ", "barber", "haircut", "parlour", "parlor", "jawed habib",
             "lakme salon", "looks salon", "enrich", "bodycraft", "naturals salon", "toni & guy", "toni and guy",
             "tony and guy", "tony n guy", "toniguy", "tony guy", "bblunt", "green trends"),
@@ -91,13 +91,13 @@ object Classifier {
             "multiplex", "netflix", "spotify", "bookmyshow", "hotstar", "prime video", "jiocinema", "google play",
             "youtube", "sony liv", "zee5", "pvr", "inox", "cinepolis", "audible", "gaana", "wynk", "jiohotstar",
             "hungama", "eros now", "voot", "mx player", "alt balaji", "altbalaji"),
-        "Subscriptions" to listOf("itunes", "icloud", "claude", "newspaper", "google workspace", "gsuite", "g suite", "copilot", "cloudflare", "hostinger", "bluehost", "hosting", "mailchimp", "substack", "patreon", "tradingview", "duolingo", "evernote", "1password", "lastpass", "nordvpn", "expressvpn", "proton",
+        "Subscriptions" to listOf("tinder", "bumble", "hinge app", "itunes", "icloud", "claude", "newspaper", "google workspace", "gsuite", "g suite", "copilot", "cloudflare", "hostinger", "bluehost", "hosting", "mailchimp", "substack", "patreon", "tradingview", "duolingo", "evernote", "1password", "lastpass", "nordvpn", "expressvpn", "proton",
             "apple.com/bill", "apple services", "apple media", "google cloud", "amazon web",
             "aws", "digitalocean", "namecheap", "godaddy", "zoho", "slack", "zoom", "midjourney", "perplexity",
             "cursor", "jetbrains", "replit", "vercel", "heroku", "adobe", "microsoft", "office 365", "microsoft 365",
             "google one", "icloud", "dropbox", "canva", "openai", "chatgpt", "anthropic", "github", "notion", "figma",
             "grammarly", "linkedin"),
-        "Bills" to listOf("tgspdcl", "tgnpdcl", "tsnpdcl", "telangana electricity", "apepdcl", "apcpdcl", "mescom", "hescom", "gescom", "pgvcl", "ugvcl", "mgvcl", "dgvcl", "dhbvn", "uhbvn", "jvvnl", "avvnl", "jdvvnl", "mpmkvvcl", "pvvnl", "dvvnl", "mvvnl", "puvvnl", "kesco", "wbsedcl", "cesu", "tpcodl", "tpwodl", "tpnodl", "tpsodl", "apdcl", "jbvnl", "bsphcl", "nbpdcl", "sbpdcl", "cspdcl", "tangedco", "tnpdcl", "hpseb", "bhagya nagar gas", "bhagyanagar gas", "adani gas", "fiber", "fibre", "airtel fiber", "act fiber", "gtpl", "siti networks", "den networks", "you broadband", "alliance broadband", "spectranet", "nextra", "connect broadband", "railwire", "netplus", "one broadband", "discom",
+        "Bills" to listOf("reliance energy", "adani electricity", "tata power", "mngl", "mahanagar gas", "igl", "water tanker", "tanker", "water supply", "tgspdcl", "tgnpdcl", "tsnpdcl", "telangana electricity", "apepdcl", "apcpdcl", "mescom", "hescom", "gescom", "pgvcl", "ugvcl", "mgvcl", "dgvcl", "dhbvn", "uhbvn", "jvvnl", "avvnl", "jdvvnl", "mpmkvvcl", "pvvnl", "dvvnl", "mvvnl", "puvvnl", "kesco", "wbsedcl", "cesu", "tpcodl", "tpwodl", "tpnodl", "tpsodl", "apdcl", "jbvnl", "bsphcl", "nbpdcl", "sbpdcl", "cspdcl", "tangedco", "tnpdcl", "hpseb", "bhagya nagar gas", "bhagyanagar gas", "adani gas", "fiber", "fibre", "airtel fiber", "act fiber", "gtpl", "siti networks", "den networks", "you broadband", "alliance broadband", "spectranet", "nextra", "connect broadband", "railwire", "netplus", "one broadband", "discom",
             "water board", "jal board", "jal nigam", "kseb", "pspcl", "uppcl", "torrent power", "adani electricity", "cesc", "bses", "tpddl", "bijli", "videocon d2h", "water tax", "sewage", "landline", "mtnl",
             "billdesk", "infobil", "bharat bill", "bbps", "tatapower",
             "sms alert", "alert chg", "annual fee", "membership fee", "annual maint", "maint chgs", "finance charge",
@@ -114,7 +114,7 @@ object Classifier {
         "Insurance" to listOf("insurance", "insurance premium", "life insurance", "lic of india", "hdfc life", "sbi life", "max life",
             "star health", "starhealth", "care health", "niva bupa", "hdfc ergo", "icici lombard", "tata aia", "bajaj allianz",
             "acko", "digit insurance", "policybazaar", "policy premium", "aditya birla health", "manipal cigna"),
-        "Travel" to listOf("taj hotels","itc hotels","hotels.com","hotel booking","hotel stay","hotel rooms","gmr airport", "airport", "gmr hyderabad", "gmr delhi", "delhi airport", "bial", "mumbai airport",
+        "Travel" to listOf("pmpml", "best bus", "bmtc", "ksrtc", "msrtc", "apsrtc", "tsrtc", "taj hotels","itc hotels","hotels.com","hotel booking","hotel stay","hotel rooms","gmr airport", "airport", "gmr hyderabad", "gmr delhi", "delhi airport", "bial", "mumbai airport",
             "hostel", "homestay", "home stay", "visa", "forex", "passport", "vfs", "cox & kings", "cox and kings", "sotc", "kesari", "veena world", "club mahindra", "sterling holidays", "trivago", "expedia", "hotels.com", "marriott", "hyatt", "hilton", "radisson", "lemon tree", "ihg", "oberoi",
             "easemytrip", "yatra", "agoda", "booking.com", "spicejet", "akasa", "air asia", "airasia",
             "treebo", "fabhotels", "zostel", "thomas cook", "lodge", "guest house", "irctc", "makemytrip", "goibibo",
@@ -125,7 +125,7 @@ object Classifier {
             "ola cabs", "olacabs", "blu smart", "bluesmart", "yulu", "delhi metro", "dmrc", "hmrl",
             "tsrtc", "ksrtc", "msrtc", "apsrtc", "abhibus", "parking", "cab", "uber", "ola", "rapido", "metro", "bmtc",
             "redbus", "namma yatri"),
-        "Donation" to listOf("charity", "charitable trust", "charitable", "ngo", "orphanage", "orphan", "anathalaya", "anathashram", "old age home", "vridhashram",
+        "Donation" to listOf("akshaya patra", "akshayapatra", "charity", "charitable trust", "charitable", "ngo", "orphanage", "orphan", "anathalaya", "anathashram", "old age home", "vridhashram",
             "mandir", "church", "mosque", "masjid", "dargah", "gurudwara", "gurdwara", "hundi", "ashram", "charitable",
             "donation", "donate", "charity", "giveindia", "give india", "ketto", "milaap", "iskcon",
             "tirumala", "ttd", "relief fund", "seva", "temple", "ngo"),
@@ -146,7 +146,7 @@ object Classifier {
             "pathlab", "path lab", "thyrocare", "lal path", "metropolis", "redcliffe", "orange health", "tata1mg",
             "truemeds", "pharmacies", "ayush", "ayurved", "pharmeasy", "1mg", "apollo", "netmeds", "pharmacy", "clinic",
             "diagnostic", "medplus", "practo", "tata 1mg", "wellness forever", "wellness", "medical store", "dawakhana"),
-        "Education" to listOf("educational society", "education society", "educational trust", "education trust",
+        "Education" to listOf("book depot", "kidzee", "kids zee", "educational society", "education society", "educational trust", "education trust",
             "nptel", "hostel fee", "school fees", "tuition fee", "exam fees", "college fees", "khan academy", "skillshare", "linkedin learning", "coaching centre", "coaching center", "kindergarten", "playschool", "play school", "preschool", "creche", "montessori", "tutorial", "tutorials",
             "uforward", "takeuforward", "scaler", "physics wallah", "physicswallah", "simplilearn",
             "great learning", "greatlearning", "leetcode", "masai", "coding ninjas", "codingninjas", "interviewbit",
@@ -267,6 +267,20 @@ object Classifier {
 
     // Short keywords ("emi", "ola", "ccd", "vi") must stand alone as words, or "chemist" becomes EMI and
     // "Mohola" becomes Ola. Longer ones may sit inside a word ("kimshospital" still finds "hospital").
+    private val TYPE_WORDS = listOf(
+        Regex("""\b(?:classes|coaching|tuitions?|academy|institute|school|college|university|animation|kids\s+zee|book\s+depot)\b""") to "Education",
+        Regex("""\b(?:medicals?|pharmacy|chemists?|hospital|clinic|therapy|diagnostics?|hinge\s+health)\b""") to "Health",
+        Regex("""\bcash\s+(?:and|&|n)\s+carry\b""") to "Groceries",
+        Regex("""\b(?:appliances|diamonds?|jewell?ers?|jewell?ery|spare\s+parts|baby\s+care|wine\s+shop)\b""") to "Shopping",
+        Regex("""\bzoom\s*car\b""") to "Travel",
+        Regex("""\bprime\s+video\b|\bcartoon\s+network\b""") to "Entertainment",
+    )
+    private val PG_STAY = Regex("""\b(?:hostel|stay|ladies|gents|boys|girls|residency|accommodation|rooms?|paying\s+guest|owner|rent)\b""")
+    private val SPORT = Regex("""\b(?:badminton|cricket|football|tennis|swimming|swim|yoga|dance|martial|karate|taekwondo|gym|fitness|sports?|skating|chess)\b""")
+    // App names that are also everyday words, and the words that may follow them in the app's own name.
+    private val APP_FIRST_WORDS = setOf("notion", "slack", "zoom", "proton")
+    private val APP_TAILS = setOf("inc", "technologies", "technology", "labs", "com", "ltd", "llc", "pte", "ag", "so", "hq", "us", "video", "communications", "mail", "vpn", "drive", "pass")
+
     private fun has(hay: String, kw: String): Boolean {
         if (kw.length > 5 || !kw.first().isLetterOrDigit() || !kw.last().isLetterOrDigit()) return hay.contains(kw)
         var i = hay.indexOf(kw)
@@ -433,8 +447,20 @@ object Classifier {
         if (has(hay, "instamart")) return Result(Kind.EXPENSE, "Groceries")
         // Apple itself is a subscription; a shop or clinic that has "Apple" in its name is not.
         if (cp.trim().lowercase() == "apple") return Result(Kind.EXPENSE, "Subscriptions")
+        // What the shop plainly is, from a word in its own name, wins over a word that only starts it: "AUTO CAD CLASSES"
+        // is a class, not an auto ride; "METRO CASH AND CARRY" is a wholesale store, not the train.
+        val cpl = cp.lowercase()
+        for ((re, category) in TYPE_WORDS) {
+            // "Ace Badminton Academy" is a sports academy, which the word lists file under Fitness.
+            if (category == "Education" && SPORT.containsMatchIn(cpl)) continue
+            if (re.containsMatchIn(cpl)) return Result(Kind.EXPENSE, category)
+        }
         for ((category, words) in CATEGORIES) {
-            if (words.any { has(hay, it) }) return Result(Kind.EXPENSE, category)
+            val hit = words.firstOrNull { has(hay, it) } ?: continue
+            // "PG ELECTROPLAST" is a company, not a paying-guest stay; "NOTION PRESS" and "SLACK LINE" are not the apps.
+            if (category == "Rent" && hit == "pg" && !PG_STAY.containsMatchIn(hay)) continue
+            if (category == "Subscriptions" && hit in APP_FIRST_WORDS && cpl.split(Regex("[^a-z]+")).filter { it.isNotEmpty() && it != hit && it !in APP_TAILS }.isNotEmpty()) continue
+            return Result(Kind.EXPENSE, category)
         }
         // Shops and apps listed by the group that owns them.
         for ((category, words) in Brands.EXTRA.entries + Brands.LEGAL.entries) {
