@@ -188,7 +188,7 @@ internal object InsightsData {
 
     // ---- Events ----
 
-    class Event(val name: String, val from: String, val to: String, val spent: Double, val payments: Int) {
+    class Event(val name: String, val from: String, val to: String, val spent: Double, val payments: Int, /** The category most of its payments are in. */ val mostOn: String = "", val rows: List<Row> = emptyList()) {
         val days: Int get() = Dates.daysBetween(from, to) + 1
         /** "18–19 Dec", "28 Nov – 3 Dec", "18 Dec". */
         val dates: String get() = when {
@@ -209,7 +209,8 @@ internal object InsightsData {
     /** Every event that has begun, with its whole cost, the newest first. [eventOf] names a payment's event, if it has one. */
     fun events(rows: List<Row>, today: String, eventOf: (Row) -> String?): List<Event> =
         rows.mapNotNull { r -> eventOf(r)?.let { it to r } }.groupBy({ it.first }, { it.second })
-            .map { (n, l) -> Event(n, l.minOf { it.date }, l.maxOf { it.date }, eventSpent(l), l.count { eventCounts(it) && it.direction == Dir.DEBIT }) }
+            .map { (n, l) -> Event(n, l.minOf { it.date }, l.maxOf { it.date }, eventSpent(l), l.count { eventCounts(it) && it.direction == Dir.DEBIT },
+                l.filter { eventCounts(it) && it.direction == Dir.DEBIT }.groupBy { it.category }.maxWithOrNull(compareBy({ g -> g.value.size }, { g -> g.value.sumOf { it.amount } }))?.key ?: "", l.filter { eventCounts(it) }.newestFirst()) }
             .filter { it.from <= today && it.payments > 0 }.sortedByDescending { it.from }
 
     /** The events that touch the period, the dearest first. */
