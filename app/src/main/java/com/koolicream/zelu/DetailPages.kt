@@ -710,10 +710,11 @@ internal fun usualDays(rows: List<Row>): String {
 internal fun eventLook(name: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, androidx.compose.ui.graphics.Color> {
     val n = name.lowercase(); val I = androidx.compose.material.icons.Icons.Rounded
     return when {
-        Regex("trip|travel|tour|holiday|vacation|yatra").containsMatchIn(n) -> I.Flight to androidx.compose.ui.graphics.Color(0xFF2563EB)
-        n == "home" -> I.Home to androidx.compose.ui.graphics.Color(0xFF9A3412)
-        Regex("renovat|repair|interior|construct|paint|house work").containsMatchIn(n) -> I.Build to androidx.compose.ui.graphics.Color(0xFFB45309)
-        Regex("marriage|wedding|shaadi|engage|reception").containsMatchIn(n) -> I.Favorite to androidx.compose.ui.graphics.Color(0xFFBE185D)
+        // Lighter versions in dark, so each icon reads on its tile (3 to 1 or better).
+        Regex("trip|travel|tour|holiday|vacation|yatra").containsMatchIn(n) -> I.Flight to androidx.compose.ui.graphics.Color(if (ZTheme.dark) 0xFF7FA8F5 else 0xFF2563EB)
+        n == "home" -> I.Home to androidx.compose.ui.graphics.Color(if (ZTheme.dark) 0xFFF0A37A else 0xFF9A3412)
+        Regex("renovat|repair|interior|construct|paint|house work").containsMatchIn(n) -> I.Build to androidx.compose.ui.graphics.Color(if (ZTheme.dark) 0xFFF2B567 else 0xFFB45309)
+        Regex("marriage|wedding|shaadi|engage|reception").containsMatchIn(n) -> I.Favorite to androidx.compose.ui.graphics.Color(if (ZTheme.dark) 0xFFF28AB8 else 0xFFBE185D)
         else -> I.Celebration to RvGold
     }
 }
