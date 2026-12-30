@@ -22,8 +22,6 @@ internal object PayNav {
     var from: Rect? = null
     /** The payment just deleted from its page: its row slides away. */
     var leaving by mutableStateOf<String?>(null)
-    /** Words for the message bar that have no snapshot to undo (those of an edit are in AppState.undo). */
-    var say by mutableStateOf<LookMessage?>(null)
     fun clear() { pick = PayPick(); searching = false; day = null }
 }
 

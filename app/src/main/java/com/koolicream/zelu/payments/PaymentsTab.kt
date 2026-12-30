@@ -139,7 +139,7 @@ internal fun stripColumns(chart: HomeChart, picked: List<PayItem>, moneyIn: Bool
         // By size there are no days to go to: back to newest first.
         val byDay = if (pick.largestFirst) { PayNav.pick = pick.copy(largestFirst = false); payDays(payPicked(inPeriod, pick.copy(largestFirst = false), people) { id -> Notes.byId[id] }) } else days
         val at = byDay.indexOfFirst { it.date in col.from..col.to }
-        if (at < 0) { PayNav.say = LookMessage("Nothing on " + col.name + if (pick.narrows) " with this filter" else ""); return }
+        if (at < 0) { s.message = LookMessage("Nothing on " + col.name + if (pick.narrows) " with this filter" else ""); return }
         scope.launch {
             moving = true
             withFrameNanos { }
@@ -178,7 +178,7 @@ internal fun stripColumns(chart: HomeChart, picked: List<PayItem>, moneyIn: Bool
             if (nothingYet) return@LazyColumn
             item(key = "naming") {
                 Box(Modifier.padding(horizontal = 16.dp).riseIn(1, arriving)) {
-                    if (hand) SmsLine { askSms() } else NamingCard(unnamed, stillUnnamed = { ids -> all.any { it.unnamed && it.id in ids } }, shown = !pick.unnamedOnly, onName = { s.namePayments(unnamed.map { it.row }) }) { PayNav.pick = pick.copy(unnamedOnly = true) }
+                    if (hand) SmsLine { askSms() } else NamingCard(unnamed, stillUnnamed = { ids -> all.any { it.unnamed && it.id in ids } }, shown = !pick.unnamedOnly, onAll = { s.message = LookMessage("All payments named") }, onName = { s.namePayments(unnamed.map { it.row }) }) { PayNav.pick = pick.copy(unnamedOnly = true) }
                 }
             }
             item(key = "strip") { Box(Modifier.padding(top = 24.dp, bottom = 16.dp).riseIn(1, arriving)) { Strip(strip, column, from) { jump(strip[it], it) } } }
@@ -204,7 +204,6 @@ internal fun stripColumns(chart: HomeChart, picked: List<PayItem>, moneyIn: Bool
                 DaySection(d, today, accounts, flash == d.date, Modifier.animateItem(fadeInSpec = tween(260, easing = Look.easeOut), placementSpec = tween(340, easing = Look.easeOut), fadeOutSpec = null).riseIn(3, arriving && n < 4)) { i, at -> s.openPayment(i.row, at) }
             }
         }
-        PayToast(s, Modifier.align(Alignment.BottomCenter))
     }
     LaunchedEffect(flash) { if (flash != null) { delay(900); flash = null } }
     if (periodOpen) HomePeriodSheet(numbers, period, title = "Show payments for", onPick = { periodOpen = false; s.showOnHome(it) }) { periodOpen = false }
@@ -213,11 +212,10 @@ internal fun stripColumns(chart: HomeChart, picked: List<PayItem>, moneyIn: Bool
 
 private fun closeSearch() { PayNav.searching = false; PayNav.pick = PayNav.pick.copy(query = "") }
 
-/** The message bar for Payments and its pages: an edit with Undo, or a plain word. */
+/** The message bar again, on a page that covers the tab's own. */
 @Composable internal fun PayToast(s: AppState, modifier: Modifier = Modifier) {
-    val u = s.undo; val say = PayNav.say
-    val m = remember(u, say) { say ?: u?.let { LookMessage(it.first) { s.undoLast() } } }
-    LookToast(m, modifier) { if (PayNav.say != null) PayNav.say = null else if (s.undo === u) s.undo = null }
+    val said = remember(s.undo, s.message) { s.message ?: s.undo?.let { LookMessage(it.first) { s.undoLast() } } }
+    LookToast(said, modifier) { if (s.message != null) s.message = null else s.undo = null }
 }
 
 // ---- the head ----
@@ -259,7 +257,7 @@ private fun closeSearch() { PayNav.searching = false; PayNav.pick = PayNav.pick.
 // ---- the naming card ----
 
 /** The payments nothing could sort, as a chit with a stub: how many are left. When the last is named it is stamped and tears. */
-@Composable private fun NamingCard(unnamed: List<PayItem>, stillUnnamed: (Set<String>) -> Boolean, shown: Boolean, onName: () -> Unit, onShow: () -> Unit) {
+@Composable private fun NamingCard(unnamed: List<PayItem>, stillUnnamed: (Set<String>) -> Boolean, shown: Boolean, onAll: () -> Unit, onName: () -> Unit, onShow: () -> Unit) {
     val still = noMotion()
     // The card keeps its last ones while it is stamped and torn. Going to a period with none to name isn't naming them.
     var kept by remember { mutableStateOf(unnamed) }; var going by remember { mutableStateOf(false) }
@@ -267,7 +265,7 @@ private fun closeSearch() { PayNav.searching = false; PayNav.pick = PayNav.pick.
     LaunchedEffect(unnamed) {
         if (unnamed.isEmpty() && kept.isNotEmpty() && shown && !stillUnnamed(kept.mapTo(HashSet()) { it.id })) {
             if (!still) { going = true; delay(380); tear.animateTo(1f, tween(380)) }
-            PayNav.say = LookMessage("All payments named")
+            onAll()
         }
         kept = unnamed; going = false; tear.snapTo(0f)
     }

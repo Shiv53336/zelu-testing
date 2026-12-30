@@ -212,7 +212,7 @@ import kotlinx.coroutines.delay
     LookSheet("Category", payName(i), onDismiss = onDismiss) {
         Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             all.chunked(4).forEach { line -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                line.forEach { k -> CategoryButton(k, LineIcons.ofCategory(k), k == i.row.category, 76.dp, Modifier.weight(1f)) { onDismiss(); if (k != i.row.category) onPick(k) } }
+                line.forEach { k -> CategoryButton(catName(k), LineIcons.ofCategory(k), k == i.row.category, 76.dp, Modifier.weight(1f)) { onDismiss(); if (k != i.row.category) onPick(k) } }
                 repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }
             } }
         }

@@ -35,9 +35,9 @@ internal fun AppState.payCategory(i: PayItem, category: String, quiet: Boolean =
 internal fun AppState.payCount(i: PayItem, on: Boolean) {
     val r = i.row
     if (on && i.tag == PayTag.OUT_OF_BUDGET) {
-        if (r.kind == Kind.EXPENSE) { excludeEmi = false; PayNav.say = LookMessage("EMIs count in totals again") { excludeEmi = true }; return }
+        if (r.kind == Kind.EXPENSE) { excludeEmi = false; message = LookMessage("EMIs count in totals again") { excludeEmi = true }; return }
         fun set(counts: Boolean) { scope.launch { withContext(Dispatchers.IO) { Storage.setCategoryCounts(context, r.category, counts) }; catOff = withContext(Dispatchers.IO) { Storage.categoriesOff(context) }; refreshRows() } }
-        set(true); PayNav.say = LookMessage(catName(r.category) + " counts in totals again") { set(false) }; return
+        set(true); message = LookMessage(catName(r.category) + " counts in totals again") { set(false) }; return
     }
     payEdit(if (on) "Counted in totals again" else "Left out of totals") { c ->
         Storage.setNotCounted(c, r.id, !on)
