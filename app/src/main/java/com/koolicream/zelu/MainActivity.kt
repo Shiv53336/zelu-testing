@@ -516,9 +516,11 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
             pageAlpha.animateTo(1f, tween(200, easing = ZEaseOut))
         }
         val glass = androidx.compose.ui.graphics.rememberGraphicsLayer()   // the page, recorded so the bottom bar can blur it
-        Box(Modifier.fillMaxSize().zPage()) {
+        // Insights stands on the design's slightly deeper grey, so its white cards look soft rather than stark.
+        val pageColor = if (view == Tab.SPEND) InsPage else ZColor.Paper
+        Box(Modifier.fillMaxSize().background(pageColor)) {
             // Page colour behind the status bar, drawn on top, so scrolled content never runs under the clock.
-            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(ZColor.Paper)
+            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(pageColor)
                 .align(Alignment.TopCenter).zIndex(1f))
             Column(
                 Modifier.fillMaxSize()
