@@ -197,4 +197,29 @@ class BillMonthTest {
         // What reminders look at: from 30 days ago to a week from now.
         assertTrue(billsBetween(d, "2026-11-20", "2026-12-27").all.none { it.estimate })
     }
+
+    @Test fun aPaymentThatDoesNotCountMovesNoBill() {
+        val nov = "2026-10-28" to "2026-11-26"
+        val bill = b("n", "2026-11-24", 2140.0, "Electricity"); val ticked = mapOf("n" to true)
+        fun paid(kind: Kind) = listOf(row("p", "2026-12-04", 2140.0, "Electricity", kind = kind))
+        // Paid on 4 December it belongs to December; the same payment marked "don't count" leaves it where it is due.
+        assertEquals(1, billsBetween(data(listOf(bill), ticked, paid(Kind.EXPENSE)), from, to).paid.size)
+        val d = data(listOf(bill), ticked, paid(Kind.IGNORE))
+        assertEquals(0, billsBetween(d, from, to).all.size)
+        assertEquals("n", billsBetween(d, nov.first, nov.second).paid.single().bill.id); assertNull(billsBetween(d, nov.first, nov.second).paid.single().paidOn)
+        // Nor does it pay one, or a plan's.
+        assertEquals(BillPart.LATE, billsBetween(data(listOf(b("e", "2026-12-15", 2140.0, "Electricity")), rows = listOf(row("q", "2026-12-15", 2140.0, "Electricity", kind = Kind.IGNORE))), from, to).all.single().part)
+        val plan = BillData(emptyList(), listOf(row("r", "2026-12-03", 15000.0, "Landlord", kind = Kind.IGNORE)), emptyMap(), today, plan = listOf(item("rent", "Rent", 15000.0, 5, "Landlord")))
+        assertTrue(billsBetween(plan, from, to).all.none { it.paid })
+    }
+
+    @Test fun aLoanKeptOutOfSpendingIsStillABill() {
+        fun emi(date: String, kind: Kind) = row("l$date$kind", date, 32400.0, "HDFC Loan 7781", "EMI", kind)
+        val out = listOf(emi("2026-11-11", Kind.IGNORE), emi("2026-12-11", Kind.IGNORE))
+        assertEquals(1, billsBetween(data(emptyList(), rows = out), from, to).paid.size)
+        // A second copy marked "don't count" adds no EMI and doesn't move the next one.
+        val twice = listOf(emi("2026-11-11", Kind.EXPENSE), emi("2026-12-11", Kind.EXPENSE), emi("2026-12-14", Kind.IGNORE)); val d = data(emptyList(), rows = twice).copy(loans = loansIn(payingRows(twice), emptyMap()))
+        assertEquals(1, billsBetween(d, from, to).paid.size)
+        assertEquals("2027-01-11", billsBetween(d, "2026-12-30", "2027-01-28").all.single().bill.dueDate)
+    }
 }
