@@ -14,7 +14,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -87,11 +86,11 @@ internal fun kMoney(v: Double) = when {
 }
 
 @Composable internal fun RoundIconButton(icon: PhIcon, label: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).alpha(if (enabled) 1f else 0.4f)
-        .shadow(if (ZTheme.dark) 0.dp else 2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
+    Box(Modifier.size(48.dp).alpha(if (enabled) 1f else 0.35f)
+        .then(if (ZTheme.dark) Modifier else Modifier.softShadow(CircleShape, Triple(1f, 3f, 0.08f)))
         .clip(CircleShape).background(ZColor.Card)
         .clickable(enabled = enabled, role = Role.Button) { onClick() }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        Icon(icon.line, null, tint = RevInk, modifier = Modifier.size(20.dp))
+        Icon(icon.tone, null, tint = RevInk.copy(alpha = 0.2f), modifier = Modifier.size(20.dp)); Icon(icon.line, null, tint = RevInk, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -128,13 +127,13 @@ internal fun kMoney(v: Double) = when {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         RoundIconButton(PhMore.CaretLeft, if (p == "month") "Previous month" else "Previous month, not available for ranges", p == "month" && s.month > first) { s.month = Dates.shiftMonth(s.month, -1); s.daySel = 0 }
         Column(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { open = true }
-            .semantics { contentDescription = "Change period, " + Period.title(p, s.month) }, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(Period.title(p, s.month), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            .semantics { contentDescription = "Change period, " + Period.title(p, s.month) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(Period.title(p, s.month), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.36).sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(Period.subtitle(p, s.month), color = RevMuted, fontSize = 13.sp)
                 Spacer(Modifier.width(4.dp))
                 Box(Modifier.size(14.dp)) {
-                    Icon(PerIc.CaretDown.tone, null, tint = InGold.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
+                    Icon(PerIc.CaretDown.tone, null, tint = RevMuted.copy(alpha = 0.2f), modifier = Modifier.size(14.dp))
                     Icon(PerIc.CaretDown.line, null, tint = RevMuted, modifier = Modifier.size(14.dp))
                 }
             }
