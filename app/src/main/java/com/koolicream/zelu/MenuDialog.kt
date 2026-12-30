@@ -380,7 +380,7 @@ private fun MenuPage(s: AppState, v: Filtered) {
                         Icon(Icons.Rounded.ChevronLeft, null, tint = ZColor.Ink)
                     }
                 } else Spacer(Modifier.width(12.dp))
-                Text(if (page != null && tokens.isEmpty()) page else "Menu", color = ZColor.Ink, fontSize = 24.sp,
+                Text(if (page != null && tokens.isEmpty()) page else "Menu", color = ZColor.Ink, fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Box(Modifier.size(44.dp).clip(CircleShape).clickable { shut() }.buttonLabel("Close menu"), contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Close, null, tint = ZColor.Ink)

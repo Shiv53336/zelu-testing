@@ -194,7 +194,7 @@ import java.util.Locale
             .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars).padding(start = if (firstRun) 24.dp else 18.dp, end = if (firstRun) 24.dp else 18.dp, top = 10.dp, bottom = 16.dp)) {
             if (firstRun) Text(stringResource(R.string.linked_accounts), color = flInk, fontSize = 28.sp, fontWeight = FontWeight.Medium, fontFamily = ZStyle.text,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 24.dp))
-            else Text(stringResource(R.string.linked_accounts), color = ZColor.Ink, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+            else Text(stringResource(R.string.linked_accounts), color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 @Composable fun card(a: AccountBook.Acct, faded: Boolean = false) {

@@ -432,7 +432,7 @@ import androidx.compose.ui.window.Dialog
                     .padding(start = 18.dp, end = 18.dp, top = 40.dp, bottom = 28.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.savings_plan), color = ZColor.Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold,
+                    Text(stringResource(R.string.savings_plan), color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f))
                     Box(Modifier.clip(zRound(24.dp)).background(ZColor.Accent).clickable { save() }
                         .padding(horizontal = 22.dp, vertical = 14.dp)) {
