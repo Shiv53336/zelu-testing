@@ -1,0 +1,59 @@
+Performing Streamed Install
+Success
+
+picture light-home-1
+picture light-home-2
+picture light-home-3
+picture light-payments-1
+picture light-payments-2
+picture light-insights-1
+picture light-insights-2
+picture light-insights-3
+picture light-insights-4
+picture light-insights-5
+picture light-bills-1
+picture light-bills-2
+picture light-bills-3
+picture light-bills-4
+picture light-bills-5
+picture light-payment-page
+picture light-add
+picture light-settings
+['Menu', 'Hide amounts', 'Dark theme', 'Previous month', 'Change period, December 2026', 'Next month', 'See all payments', 'Hide amounts', 'Home', 'Payments', 'Add payment', 'Insights', 'Bills']
+picture dark-home-1
+picture dark-home-2
+picture dark-home-3
+picture dark-payments-1
+picture dark-payments-2
+picture dark-insights-1
+picture dark-insights-2
+picture dark-insights-3
+picture dark-insights-4
+picture dark-insights-5
+picture dark-bills-1
+picture dark-bills-2
+picture dark-bills-3
+picture dark-bills-4
+picture dark-bills-5
+12-30 20:42:13.677  2426  2426 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 20:42:13.681  2426  2426 I AndroidRuntime: Using default boot image
+12-30 20:42:13.681  2426  2426 I AndroidRuntime: Leaving lock profiling enabled
+12-30 20:42:13.787  2426  2426 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 20:42:14.850  2426  2426 D AndroidRuntime: Shutting down VM
+12-30 20:42:31.303  2532  2532 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 20:42:31.307  2532  2532 I AndroidRuntime: Using default boot image
+12-30 20:42:31.307  2532  2532 I AndroidRuntime: Leaving lock profiling enabled
+12-30 20:42:31.406  2532  2532 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 20:42:32.457  2532  2532 D AndroidRuntime: Shutting down VM
+12-30 20:42:45.719  2622  2622 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 20:42:45.723  2622  2622 I AndroidRuntime: Using default boot image
+12-30 20:42:45.723  2622  2622 I AndroidRuntime: Leaving lock profiling enabled
+12-30 20:42:45.823  2622  2622 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 20:42:46.879  2622  2622 D AndroidRuntime: Shutting down VM
+12-30 20:43:08.073  2743  2743 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-30 20:43:08.077  2743  2743 I AndroidRuntime: Using default boot image
+12-30 20:43:08.077  2743  2743 I AndroidRuntime: Leaving lock profiling enabled
+12-30 20:43:08.177  2743  2743 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-30 20:43:09.250  2743  2743 D AndroidRuntime: Shutting down VM
+
+end
