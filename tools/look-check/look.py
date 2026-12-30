@@ -28,8 +28,9 @@ def screens(mode):
         for i in range(2, n + 1): down(); shot(f"{mode}-{name}-{i}")
         top()
 def main():
-    adb("root"); time.sleep(4); adb("wait-for-device"); sh("settings put system time_12_24 12"); sh("setprop persist.sys.timezone Asia/Kolkata")
-    say(adb("install", "-r", "-g", "out/zelu-test.apk")); sh("logcat -c"); sh(f"am start -W -n {PKG}/{ACT}"); time.sleep(12)
+    adb("root"); time.sleep(4); adb("wait-for-device"); sh("settings put system time_12_24 12"); sh("setprop persist.sys.timezone Asia/Kolkata"); sh("settings put global hide_error_dialogs 1"); time.sleep(20)
+    say(adb("install", "-r", "-g", "out/zelu-test.apk")); sh("logcat -c"); sh(f"am start -W -n {PKG}/{ACT}"); time.sleep(12); tap("^Wait$", 2)
+    say("keyboard", sh("dumpsys input_method | grep -E 'mInputShown|mCurFocusedWindow=|mServedView|mShowRequested|mStartInputHistory|editorPkgName' | cut -c1-200 | head -12"))
     screens("light")
     tap("^Payments"); tap("^(Swiggy|Zomato|Uber|Zepto)"); time.sleep(2); shot("light-payment-page"); sh("input keyevent 4"); time.sleep(1.5)
     tap("^Home"); top()
