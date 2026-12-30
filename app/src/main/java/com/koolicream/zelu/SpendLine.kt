@@ -89,13 +89,16 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
     // Home's design: a taller chart running to the right edge, one base line, the gold dots carrying on from today's dot,
     // "Today" marked under it with a dashed drop line, the day the budget is crossed ringed, and short amounts.
     revamp: Boolean = false,
+    // Amounts hidden (Home's eye): the shape of the month stays, every figure goes.
+    hide: Boolean = false,
 ) {
     val measurer = rememberTextMeasurer()
     val budgetWord = stringResource(R.string.chart_budget)
     val underWord = stringResource(R.string.chart_under_pace)
     val overWord = stringResource(R.string.chart_over_pace)
-    val small = TextStyle(color = muted, fontSize = 12.sp)
-    val bold = TextStyle(color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    val face = androidx.compose.material3.LocalTextStyle.current.fontFamily
+    val small = TextStyle(color = muted, fontSize = 12.sp, fontFamily = face)
+    val bold = TextStyle(color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFamily = face)
     // On the gradient card (budgetLine set) the day numbers and the budget word are full-strength, larger and bold.
     val tickStyle = if (budgetLine != null) TextStyle(color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) else small
     val tagStyle = if (budgetLine != null) TextStyle(color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) else small
@@ -145,6 +148,8 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
     }
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val tickRoom = if (revamp) (16 * fontScale.coerceIn(1f, 2f) + 8).dp else 18.dp
+    // Home's design leaves air between the big number and the budget line.
+    val topRoom = if (revamp) 52.dp else 14.dp
 
     Canvas(modifier.fillMaxWidth().height(if (revamp) 206.dp else 130.dp)
         .semantics { role = Role.Button; onClick { onClick(); true } }
@@ -152,7 +157,7 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
             // A tap on a stand-out day's dot names the payment; a tap anywhere else does what the card always did.
             detectTapGestures { p ->
                 val (left, pw, _) = plot(size.width.toFloat(), density)
-                val top = 14.dp.toPx(); val ph = size.height - top - tickRoom.toPx()
+                val top = topRoom.toPx(); val ph = size.height - top - tickRoom.toPx()
                 val vs = latestValues.value; val ex = latestExpected.value
                 val yMax = maxOf(ex, budget, vs.lastOrNull() ?: 0.0, 1.0) * 1.08
                 val hit = peaks.firstOrNull { pk ->
@@ -178,7 +183,7 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
         }
     ) {
         val (left, pw, _) = plot(size.width, density)
-        val top = 14.dp.toPx(); val bottom = tickRoom.toPx()
+        val top = topRoom.toPx(); val bottom = tickRoom.toPx()
         val ph = size.height - top - bottom
         val end = values.lastOrNull() ?: 0.0
         val yMax = maxOf(shownExpected, budget, end, 1.0) * 1.08
@@ -213,19 +218,21 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 9f)))
             // On the left, just above the line, so the right side is free for the month-end estimate.
             // Home reads as the design does: "₹1L budget", the amount first and bold.
-            val tag = measurer.measure(if (revamp) " " + budgetWord.lowercase() else "$budgetWord ", tagStyle, softWrap = false)
-            val amt = measurer.measure(if (revamp) shortMoney(budget) else money(budget), bold, softWrap = false)
+            val tag = measurer.measure(if (revamp) " " + budgetWord.lowercase() else "$budgetWord ", if (revamp) bold else tagStyle, softWrap = false)
+            val amt = measurer.measure(if (hide) "Your" else if (revamp) shortMoney(budget) else money(budget), bold, softWrap = false)
             val bw = tag.size.width + amt.size.width; val bh = maxOf(tag.size.height, amt.size.height).toFloat()
             val bo = placeLabel(bw.toFloat(), bh, listOf(
                 Offset(left, by - bh - 2.dp.toPx()), Offset(left + pw - bw, by - bh - 2.dp.toPx()),
                 Offset(left, by + 3.dp.toPx()), Offset(left + pw - bw, by + 3.dp.toPx())))
             if (revamp) { drawText(amt, topLeft = bo); drawText(tag, topLeft = Offset(bo.x + amt.size.width, bo.y)) }
             else { drawText(tag, topLeft = bo); drawText(amt, topLeft = Offset(bo.x + tag.size.width, bo.y)) }
+            // The line itself is taken too, so no other label is written across it.
+            if (revamp) taken.add(Rect(left, by - 1f, left + pw, by + 1f))
         }
         // The steady pace from ₹0 on day 1 to the month-end estimate, drawn first so your real spending sits on top:
         // above the dots is ahead of pace, below is behind.
         // Home: the dots carry on from today's dot, so they read as where you are heading.
-        if (values.isNotEmpty() && shownExpected > 0 && today < days) drawLine(dot.copy(alpha = 0.7f),
+        if (values.isNotEmpty() && shownExpected > 0 && today < days) drawLine(if (revamp) ink else dot.copy(alpha = 0.7f),
             if (revamp) Offset(x(today), y(end)) else Offset(x(1), y(0.0)), Offset(x(days), y(shownExpected)),
             strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 12f)))
         // Home: the day the budget is crossed (already, or at this pace) gets a ring and its date.
@@ -236,7 +243,7 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
             (past ?: ahead)?.let { d ->
                 val c = Offset(x(d), y(budget))
                 drawCircle(muted, 6.dp.toPx(), c, style = Stroke(2.dp.toPx()))
-                val lt = measurer.measure(dayLabel(d), TextStyle(color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold), softWrap = false)
+                val lt = measurer.measure(dayLabel(d), bold, softWrap = false)
                 val lo = placeLabel(lt.size.width.toFloat(), lt.size.height.toFloat(), listOf(
                     Offset(c.x - lt.size.width / 2f, c.y - lt.size.height - 8.dp.toPx()), Offset(c.x - lt.size.width / 2f, c.y + 8.dp.toPx())))
                 drawText(lt, topLeft = lo)
@@ -250,15 +257,16 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
             clipRect(left = 0f, top = 0f, right = if (p >= 1f) size.width else reveal, bottom = size.height) {
                 val area = Path().apply { addPath(path); lineTo(x(values.size), y(0.0)); lineTo(x(1), y(0.0)); close() }
                 drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), color.copy(alpha = 0f)), startY = top, endY = y(0.0)))
-                drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path, color, style = Stroke((if (revamp) 3.dp else 2.5.dp).toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             if (shownExpected > 0 && today < days) {
-                drawCircle(dot.copy(alpha = p), 3.5.dp.toPx(), Offset(x(days), y(shownExpected)), style = Stroke(2.dp.toPx()))
+                drawCircle((if (revamp) ink else dot).copy(alpha = p), 3.5.dp.toPx(), Offset(x(days), y(shownExpected)), style = Stroke(2.dp.toPx()))
                 val ye = y(shownExpected)
                 // Beside its dot on the right (the budget label is on the left), kept inside the chart.
-                val fl = measurer.measure("≈ " + (if (revamp) shortMoney(shownExpected) else money(shownExpected)), TextStyle(color = color.copy(alpha = p), fontSize = 12.sp, fontWeight = FontWeight.SemiBold), softWrap = false)
+                val fl = measurer.measure(if (hide) "" else if (revamp) shortMoney(shownExpected) else "≈ " + money(shownExpected), bold.copy(color = color.copy(alpha = p)), softWrap = false)
                 val fw = fl.size.width.toFloat(); val fh = fl.size.height.toFloat()
-                val fo = placeLabel(fw, fh, listOf(
+                // Home: under its dot, as in the design; above it when the line leaves no room there.
+                val fo = placeLabel(fw, fh, (if (revamp) listOf(Offset(x(days) + 4.dp.toPx() - fw, ye + 12.dp.toPx()), Offset(x(days) + 4.dp.toPx() - fw, ye - fh - 8.dp.toPx())) else emptyList()) + listOf(
                     Offset(x(days) - fw - 6.dp.toPx(), ye - fh - 6.dp.toPx()),
                     Offset(x(days) + 8.dp.toPx(), ye - fh / 2),
                     Offset(x(days) + 8.dp.toPx(), ye - fh - 8.dp.toPx()),
@@ -277,6 +285,8 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
                 if (revamp && live) drawLine(muted.copy(alpha = 0.6f), Offset(c.x, c.y + 6.dp.toPx()), Offset(c.x, y(0.0)), strokeWidth = 1.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
                 if (live && pulse > 0f) drawCircle(dot.copy(alpha = 0.45f * (1f - pulse)), 4.dp.toPx() * (1f + 1.8f * pulse), c)
+                // Home: the gold dot sits in a card-coloured ring with a soft gold halo.
+                if (revamp) { drawCircle(dot.copy(alpha = 0.35f * p), 9.dp.toPx(), c); drawCircle(Color.White.copy(alpha = p), 6.dp.toPx(), c) }
                 drawCircle(dot.copy(alpha = p), 4.dp.toPx(), c)
                 peakOpen?.let { pk ->
                     val c2 = Offset(x(pk.day), y(values.getOrElse(pk.day - 1) { 0.0 }))
@@ -290,7 +300,7 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
                 drawCircle(color.copy(alpha = 0.3f), 8.dp.toPx(), c)
                 drawCircle(color, 4.5.dp.toPx(), c)
                 // How that day compares with spending the budget evenly over the month.
-                val pace = if (budget > 0) v - budget * s / days else null
+                val pace = if (budget > 0 && !hide) v - budget * s / days else null
                 val tail = when { pace == null -> ""; pace <= 0 -> " · " + String.format(underWord, money(-pace)); else -> " · " + String.format(overWord, money(pace)) }
                 tip(measurer, dayLabel(s) + tail, c.x, ink, size.width)
             }

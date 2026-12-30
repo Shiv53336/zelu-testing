@@ -68,7 +68,8 @@ private object HomeIc {
     val Lock by lazy { PhIcon(phVec("LockT", "M216,96V208a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8H208A8,8,0,0,1,216,96Z"), phVec("LockL", "M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12A12,12,0,0,1,140,152Z")) }
 }
 
-private val tnum = TextStyle(fontFeatureSettings = "tnum")
+// Even digits, in the same letters as the words around them.
+private val tnum: TextStyle @Composable get() = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
 @Composable private fun gold() = Color(if (ZTheme.dark) 0xFFD4B06A else 0xFFC8A04E)
 
 @Composable private fun Duo(ic: PhIcon, size: Dp, tint: Color, tone: Color = tint) = Box(Modifier.size(size)) {
@@ -198,9 +199,9 @@ private val SmsBlue = Color(0xFF2F7FD8)
         period == "all" -> "Spent, all time"
         else -> "Spent " + dayMonth(from) + " – " + dayMonth(to)
     }, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+        modifier = Modifier.padding(start = 16.dp, top = 18.dp))
     BigAmount(spent, Modifier.padding(horizontal = 16.dp))
-    if (!smsOk && spent <= 0) Text("Payments you add show here.", color = ZColor.Muted, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp))
+    if (!smsOk && spent <= 0) Text("Payments you add show here.", color = RevMuted, fontSize = 14.sp, modifier = Modifier.padding(start = 16.dp))
     // Pace line, only against a budget you set: over it, or the day this pace crosses it.
     val paceText = when {
         !byMonth || monthlyBudget <= 0 || spent <= 0 -> null
@@ -215,11 +216,11 @@ private val SmsBlue = Color(0xFF2F7FD8)
     // A warning reads as one: bold amber when too fast, red when over.
     if (paceText != null) Text(paceText, color = if (over) WarnRed else if (ZTheme.dark) Color(0xFFE6B65C) else Color(0xFF8A5A00), fontSize = 15.sp,
         fontWeight = FontWeight.Bold, style = tnum, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
-    if (spent > 0 && byMonth && !hideAmt) {
-        Spacer(Modifier.height(16.dp))
-        SpendLine(running, dim, untilDay, forecast, monthlyBudget, ZColor.Ink, ZColor.Ink, ZColor.Muted, ZColor.Line, month, live, emptyList(),
+    // Hidden amounts hide the figures, not the month: the line stays, without its numbers.
+    if (spent > 0 && byMonth) {
+        SpendLine(running, dim, untilDay, forecast, monthlyBudget, ZColor.Ink, ZColor.Ink, RevMuted, ZColor.Line, month, live, emptyList(),
             { d -> dayMonth(MonthCycle.dateAt(month, d)) }, {}, { budgetDlg = true },
-            tickLabel = { d -> dayMonth(MonthCycle.dateAt(month, d)) }, dot = gold(), revamp = true, modifier = Modifier.padding(start = 12.dp))
+            tickLabel = { d -> dayMonth(MonthCycle.dateAt(month, d)) }, dot = gold(), revamp = true, hide = hideAmt, modifier = Modifier.padding(start = 12.dp))
     }
     }
     if (!smsOk && !byHand && !smsCardOff) SmsCard("Add payments automatically", askSms, onNotNow = { hideSmsCard() }, onClose = null)
@@ -235,7 +236,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
             // The design's one row: the words on the left, a small grey button with the plus icon on the right.
             Row(Modifier.fillMaxWidth().homeCard().background(ZColor.Card).padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("Nothing added today.", color = ZColor.Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text("Nothing added today.", color = RevMuted, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 Row(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(ZColor.Ink.copy(alpha = 0.07f)).clickable(role = androidx.compose.ui.semantics.Role.Button) { addNew = true }
                     .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Duo(DIc.Plus, 16.dp, ZColor.Ink)
@@ -243,7 +244,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
                     Text("Add a payment", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-        } else RecentSection(todayRows.mapIndexed { i, r -> payToRecent(r, methodOf(r)).copy(id = i.toLong()) },
+        } else RecentSection(todayRows.mapIndexed { i, r -> payToRecent(r, "").copy(id = i.toLong()) },
             onPayment = { p -> todayRows.getOrNull(p.id.toInt())?.let { detailRow = it } },
             onSeeAll = { view = Tab.PAYEES })
 
@@ -256,9 +257,9 @@ private val SmsBlue = Color(0xFF2F7FD8)
     AccountsBlock(s, inMonth, ctx)
 
     Row(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Duo(HomeIc.Lock, 16.dp, ZColor.Muted)
+        Duo(HomeIc.Lock, 16.dp, RevMuted)
         Spacer(Modifier.width(8.dp))
-        Text("Everything stays on this phone.", color = ZColor.Muted, fontSize = 13.sp)
+        Text("Everything stays on this phone.", color = RevMuted, fontSize = 13.sp)
     }
 }
 
@@ -283,11 +284,11 @@ private val SmsBlue = Color(0xFF2F7FD8)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text("Zelu can read bank SMS on this phone to add payments for you. Nothing leaves your phone.", color = ZColor.Muted, fontSize = 13.sp,
+                Text("Zelu can read bank SMS on this phone to add payments for you. Nothing leaves your phone.", color = RevMuted, fontSize = 13.sp,
                     modifier = Modifier.padding(top = 4.dp))
             }
             if (onClose != null) Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose).buttonLabel("Not now"),
-                contentAlignment = Alignment.Center) { Duo(HomeIc.X, 18.dp, ZColor.Muted) }
+                contentAlignment = Alignment.Center) { Duo(HomeIc.X, 18.dp, RevMuted) }
         }
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             // Allow fills the row beside Not now.
@@ -306,20 +307,17 @@ private val SmsBlue = Color(0xFF2F7FD8)
     SectionTitle("Next bill", "All bills", onOpen)
     val days = Dates.daysBetween(today, b.dueDate)
     val name = b.counterparty?.takeIf { it.isNotBlank() } ?: b.account
-    val cat = remember(name, rows) { rows.firstOrNull { it.counterparty == name }?.category }
-    val icon = cat?.let { PhMore.forCategory(it) } ?: if (Regex("(?i)electric|power|bescom|tneb|msedcl").containsMatchIn(name)) HomeIc.Lightning else PhMore.Receipt
-    val tint = cat?.let { catColor(it) } ?: gold()
     val whenText = when {
         days < 0 -> "Overdue · due " + dayMonth(b.dueDate); days == 0 -> "Due today"; days == 1 -> "Due tomorrow"
         else -> "Due in $days days · " + dayMonth(b.dueDate)
     }
     Row(Modifier.fillMaxWidth().homeCard(20.dp).background(ZColor.Card).clickable(onClick = onOpen).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        PhTile(icon, tint, PhMove.POP, play = b.id, tileSize = 44.dp, iconSize = 22.dp, corner = 14.dp, once = true)
+        BillMark(b)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(name, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // Two lines at most, so the name keeps its room at large text.
-            Text(whenText, color = if (days < 0) WarnRed else ZColor.Muted, fontSize = 13.sp, fontWeight = if (days < 0) FontWeight.SemiBold else FontWeight.Normal,
+            Text(whenText, color = if (days < 0) WarnRed else RevMuted, fontSize = 13.sp, fontWeight = if (days < 0) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
@@ -364,7 +362,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
     }
     val total = accts.mapNotNull { it.balance }
     if (total.isNotEmpty()) {
-        Text("In your accounts", color = ZColor.Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
+        Text("In your accounts", color = RevMuted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
         Text(if (hide) Privacy.MASK else money(total.sum()), color = ZColor.Ink, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, style = tnum,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
     }
@@ -404,7 +402,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
                 Column(Modifier.weight(1f)) {
                     Text(AccountBook.bankOf(a.key) ?: AccountBook.displayName(a.key), color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(type + (num?.let { " •• $it" } ?: ""), color = ZColor.Muted, fontSize = 13.sp, style = tnum, maxLines = 1)
+                    Text(type + (num?.let { " •• $it" } ?: ""), color = RevMuted, fontSize = 13.sp, style = tnum, maxLines = 1)
                 }
                 Box {
                     Box(Modifier.size(48.dp).clip(CircleShape).clickable { menu = true }.buttonLabel("More for this account"), contentAlignment = Alignment.Center) {
@@ -418,7 +416,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
             }
             Column(Modifier.padding(top = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Balance today", color = ZColor.Muted, fontSize = 13.sp)
+                    Text("Balance today", color = RevMuted, fontSize = 13.sp)
                     if (a.balance != null) {
                         Spacer(Modifier.width(8.dp))
                         Text("Estimate", color = if (ZTheme.dark) Color(0xFFE9D29E) else Color(0xFF6E5420), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
@@ -426,7 +424,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
                             modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(gold().copy(alpha = 0.2f)).padding(horizontal = 8.dp, vertical = 2.dp))
                         Spacer(Modifier.weight(1f))
                         Box(Modifier.size(32.dp).clip(CircleShape).clickable { info = !info }.buttonLabel("Where this balance comes from"),
-                            contentAlignment = Alignment.Center) { Duo(HomeIc.Info, 16.dp, ZColor.Muted) }
+                            contentAlignment = Alignment.Center) { Duo(HomeIc.Info, 16.dp, RevMuted) }
                     }
                 }
                 FitText(when { a.balance == null -> "—"; hide -> Privacy.MASK; else -> "≈ " + money(a.balance) }, ZColor.Ink,
@@ -437,13 +435,13 @@ private val SmsBlue = Color(0xFF2F7FD8)
                     Text(androidx.compose.ui.text.buildAnnotatedString {
                         pushStyle(androidx.compose.ui.text.SpanStyle(color = ZColor.Ink, fontWeight = FontWeight.SemiBold)); append(if (hide) Privacy.MASK else money(a.spent)); pop()
                         append(" spent this month")
-                    }, color = ZColor.Muted, fontSize = 13.sp, style = tnum, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }, color = RevMuted, fontSize = 13.sp, style = tnum, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         // Why this can differ from Linked accounts: that page shows the bank's last SMS balance; Home moves it on by the payments since.
         if (info && a.updated > 0) Text((a.smsBalance?.let { "The bank's SMS said " + (if (hide) Privacy.MASK else money(it)) + " on " + dayMonth(Dates.fmtMs(a.updated)) + ". " } ?: "") +
-            "Zelu takes off the payments since, so this is an estimate. Linked accounts shows the SMS figure.", color = ZColor.Muted, fontSize = 12.sp,
+            "Zelu takes off the payments since, so this is an estimate. Linked accounts shows the SMS figure.", color = RevMuted, fontSize = 12.sp,
             modifier = Modifier.width(width).padding(start = 18.dp, top = 8.dp))
     }
 }
@@ -454,7 +452,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Add your bank balance", color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Text("Type it in once. Zelu takes off what you add as payments.", color = ZColor.Muted, fontSize = 13.sp)
+            Text("Type it in once. Zelu takes off what you add as payments.", color = RevMuted, fontSize = 13.sp)
         }
         Spacer(Modifier.width(8.dp))
         Box(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(ZColor.Ink).clickable(onClick = onAdd).padding(horizontal = 18.dp),
@@ -484,9 +482,9 @@ private val SmsBlue = Color(0xFF2F7FD8)
                 .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.text.BasicTextField(name, { name = it.take(30) }, singleLine = true, textStyle = TextStyle(color = ZColor.Ink, fontSize = 15.sp),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Ink), modifier = Modifier.weight(1f),
-                    decorationBox = { inner -> if (name.isEmpty()) Text("Bank name, like HDFC savings", color = ZColor.Muted, fontSize = 15.sp); inner() })
+                    decorationBox = { inner -> if (name.isEmpty()) Text("Bank name, like HDFC savings", color = RevMuted, fontSize = 15.sp); inner() })
             }
-            FitText("₹" + (if (amt.isEmpty()) "0" else amt), if (amt.isEmpty()) ZColor.Muted else ZColor.Ink, 44.sp, fontWeight = FontWeight.Bold,
+            FitText("₹" + (if (amt.isEmpty()) "0" else amt), if (amt.isEmpty()) RevMuted else ZColor.Ink, 44.sp, fontWeight = FontWeight.Bold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp))
             listOf("123", "456", "789", ".0<").forEach { line ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

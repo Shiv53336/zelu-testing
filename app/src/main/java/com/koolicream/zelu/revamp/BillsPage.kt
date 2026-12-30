@@ -119,7 +119,7 @@ private object PhP2 {
  * card bill or a loan EMI (a bill paid from HDFC is not HDFC's, and "Karnataka Electricity" is not Karnataka Bank);
  * otherwise the bill's own icon on a tile tinted with its colour.
  */
-@Composable private fun BillMark(r: Reminder, size: Int = 44) {
+@Composable internal fun BillMark(r: Reminder, size: Int = 44) {
     val name = r.counterparty.orEmpty()
     val tile = zRound((size * 0.32f).dp)
     val edge = Modifier.border(1.dp, Color(0x14141414), tile)

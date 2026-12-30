@@ -75,7 +75,7 @@ fun RecentSection(
     Column(Modifier.fillMaxWidth()
         .shadow(if (ZTheme.dark) 0.dp else 3.dp, RoundedCornerShape(24.dp), ambientColor = Color(0x14141414), spotColor = Color(0x14141414))
         .clip(RoundedCornerShape(24.dp)).background(ZColor.Card).padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 4.dp)) {
-        if (today.isEmpty()) Text("No payments yet today.", color = ZColor.Muted, fontSize = 14.sp, modifier = Modifier.padding(4.dp, 16.dp))
+        if (today.isEmpty()) Text("No payments yet today.", color = RevMuted, fontSize = 14.sp, modifier = Modifier.padding(4.dp, 16.dp))
         today.forEachIndexed { i, p ->
             // A gap only between two payments whose times are both known: an unknown time is not midnight.
             if (quiet && i > 0 && p.minute >= 0 && today[i - 1].minute >= 0) {
@@ -95,7 +95,7 @@ fun RecentSection(
             while (y < size.height) { drawRect(rail, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, dash)); y += dash * 2 }
         }
         Spacer(Modifier.width(12.dp))
-        Text("$hours h quiet", color = ZColor.Muted, fontSize = 12.sp)
+        Text("$hours h quiet", color = RevMuted, fontSize = 12.sp)
     }
 }
 
@@ -143,7 +143,7 @@ internal val AskGold: Color get() = ZColor.AmberInk
         verticalAlignment = Alignment.CenterVertically) {
         // The design's widths: a 54 wide time, lined up on the left. Drawn smaller at large text rather than cut:
         // a cut "11:4" is a wrong time, and a lost AM or PM is noon or midnight.
-        FitText(p.time, ZColor.Muted, if (compact) 11.5.sp else 11.5.sp, textAlign = if (compact) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End,
+        FitText(p.time, RevMuted, if (compact) 11.5.sp else 11.5.sp, textAlign = if (compact) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End,
             style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.width(TimeW), minScale = 0.4f)
         Spacer(Modifier.width(if (compact) 4.dp else 6.dp))
         // The rail with its dot. The line runs right up to the dot and stops at the first and last one.
@@ -160,22 +160,22 @@ internal val AskGold: Color get() = ZColor.AmberInk
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             val strike = if (p.off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null
-            Text(p.name, color = if (p.off) ZColor.Muted else ZColor.Ink, fontSize = big, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(p.name, color = if (p.off) RevMuted else ZColor.Ink, fontSize = big, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textDecoration = strike)
             when {
-                p.off -> Text("Not counted", color = ZColor.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                p.off -> Text("Not counted", color = RevMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 p.unsorted -> Text("What was this?", color = AskGold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 else -> {
                     // A payment with no name is called by its category, so the second line doesn't say it again.
                     val second = listOf(if (p.name == p.category) "" else p.category, p.method).filter { it.isNotBlank() }.joinToString(" · ")
-                    if (second.isNotBlank()) Text(second, color = ZColor.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (second.isNotBlank()) Text(second, color = RevMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         Spacer(Modifier.width(10.dp))
         // The amount has its own column: never wider than about a third of the row, drawn smaller rather than cut or
         // broken in two when it is very large, so the payee's name always keeps its room.
-        FitText(if (Privacy.hideBalance) Privacy.MASK else (if (p.received) "+" else "") + money(p.amount), color = if (p.off) ZColor.Muted else if (p.received) InGreen else ZColor.Ink,
+        FitText(if (Privacy.hideBalance) Privacy.MASK else (if (p.received) "+" else "") + money(p.amount), color = if (p.off) RevMuted else if (p.received) InGreen else ZColor.Ink,
             fontSize = big, fontWeight = FontWeight.SemiBold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum",
                 textDecoration = if (p.off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null),
             modifier = Modifier.widthIn(max = 110.dp))
