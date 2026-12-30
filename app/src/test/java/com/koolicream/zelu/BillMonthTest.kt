@@ -130,4 +130,34 @@ class BillMonthTest {
         assertEquals(listOf(4000.0, 0.0, 0.0), billHistory(b("man-17-2026-12", today, 4000.0, "House help"), months, emptyList(), mapOf("man-17-2026-10" to true, "man-17-2026-11" to false)))
         assertEquals(listOf(32400.0, 32400.0, 32400.0), billHistory(b("l", today, 32400.0, "HDFC Loan 7781"), months, emis, emptyMap(), emis))
     }
+
+    // ---- the one list every screen calls ----
+    private fun data(bills: List<Reminder>, marks: Map<String, Boolean> = emptyMap(), rows: List<Row> = emptyList(), asked: Map<String, String> = emptyMap()) =
+        BillData(bills, rows, marks, today, loans = loansIn(rows, emptyMap()), askedOn = asked)
+
+    @Test fun everyScreenGetsTheSameAnswer() {
+        val d = data(open + gone, gone.associate { it.id to true })
+        val m = billsBetween(d, from, to)
+        assertEquals(13, m.all.size); assertEquals(2, m.needYou); assertEquals(32418.0, m.leftSum, 0.0)
+        assertEquals(mapOf(BillState.PAID to 6, BillState.LATE to 1, BillState.DUE to 6), m.all.groupingBy { it.state(today) }.eachCount())
+        assertEquals(1, billsBetween(data(open, asked = mapOf("help" to today)), from, to).needYou)
+        // The mock's January: every monthly bill again needs its own source; a dated one is simply there, and nothing is late.
+        val next = billsBetween(data(listOf(b("p", "2027-01-02", 1499.0))), "2026-12-30", "2027-01-28")
+        assertEquals(listOf(BillState.DUE), next.all.map { it.state(today) }); assertEquals(0, next.needYou)
+        assertEquals(BillState.LATE, billsBetween(data(listOf(b("n", "2026-11-05", 9.0))), "2026-10-28", "2026-11-26").all.single().state(today))
+    }
+
+    @Test fun severalMonthsAndTheLateOnesFromBefore() {
+        val d = data(listOf(b("old", "2026-11-25", 5.0), b("a", "2026-12-24", 7.0)), rows = emis)
+        val m = billsBetween(d, from, to)
+        assertEquals(listOf("old", "loan-HDFC Loan 7781-2026-12-11", "a"), m.all.map { it.bill.id }); assertEquals(2, m.dueBetween(from, to).all.size)
+        assertEquals(4, billsBetween(d, "2026-09-01", to).paid.size)
+    }
+
+    @Test fun iconsFollowTheMock() {
+        fun i(n: String?, account: String = "", raw: String = "") = billIcon(b("x", today, 1.0, n, account = account).copy(raw = raw))
+        assertEquals(listOf("gym", "user", "Bills", "wifi", "drop", "build", "phone", "flame", "play", "music", "tv", "home", "shield", "school", "Bills"),
+            listOf("Gym membership", "House help", "Electricity", "Jio fiber", "Milk, monthly", "Society maintenance", "Airtel postpaid", "Cooking gas", "Netflix", "Music class", "Prime Video", "Rent", "LIC policy 4410", "School fees", "Something else").map { i(it) })
+        assertEquals("card", i(null, "HDFC CC 1291")); assertEquals("bank", i("HDFC Loan 7781", raw = "EMI loan")); assertEquals("Bills", i(null))
+    }
 }
