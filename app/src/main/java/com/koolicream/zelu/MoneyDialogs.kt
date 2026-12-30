@@ -310,6 +310,8 @@ internal fun PaymentDialogs(s: AppState, v: Filtered) {
                 }),
                 onNotSame = { other -> if (payee != null) markNotSame(payee, other) },
                 visits = visits, income = incoming || other,
+                visitsYear = samePayee.count { it.date.take(4) == Dates.today().take(4) && it.kind != Kind.REFUND },
+                totalYear = samePayee.filter { it.date.take(4) == Dates.today().take(4) && it.kind != Kind.REFUND }.sumOf { it.amount },
                 onOpenPayee = if (payee != null && visits >= 1) ({
                     detailRow = null
                     if (other) drill = niceName(payee) to samePayee
