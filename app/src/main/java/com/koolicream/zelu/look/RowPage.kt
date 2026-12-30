@@ -48,8 +48,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -79,10 +82,13 @@ private val EaseIn = CubicBezierEasing(0.55f, 0f, 1f, 0.45f)
 /** How far a part that starts at [from] ms and runs for [length] ms is, at [clock] ms. */
 internal fun stage(clock: Float, from: Float, length: Float, easing: Easing = Look.easeOut): Float = easing.transform(((clock - from) / length).coerceIn(0f, 1f))
 
-/** A row that opens a [RowPage]: like [pressable], and the click is given the row's place in the window. */
+/** The part of it that can be seen, on the screen: the page's own window may start lower than the app's, so window places don't compare. */
+private fun LayoutCoordinates.boundsOnScreen(): Rect { val w = boundsInWindow(); return w.translate(positionOnScreen() - positionInWindow()) }
+
+/** A row that opens a [RowPage]: like [pressable], and the click is given the row's place on the screen. */
 internal fun Modifier.growsFrom(scale: Float = 0.985f, label: String? = null, onClick: (Rect) -> Unit): Modifier = composed {
     val at = remember { arrayOf(Rect.Zero) }
-    onGloballyPositioned { at[0] = it.boundsInWindow() }.pressable(scale, label = label) { onClick(at[0]) }
+    onGloballyPositioned { at[0] = it.boundsOnScreen() }.pressable(scale, label = label) { onClick(at[0]) }
 }
 
 @Stable internal class RowPageScope(private val clock: () -> Float, /** Shrinks the page back into its row, then calls onClosed. */ val close: () -> Unit) {
@@ -91,7 +97,7 @@ internal fun Modifier.growsFrom(scale: Float = 0.985f, label: String? = null, on
 }
 
 /**
- * @param from the tapped row in the window ([growsFrom] gives it); null grows from the middle of the screen
+ * @param from the tapped row on the screen ([growsFrom] gives it); null grows from the middle of the screen
  * @param playKey change it when the page shows something else, so its parts settle in again and it starts at the top
  * @param onBack asked first by Back and by the round button: true when it was handled inside the page
  * @param actions what stands at the right of the round Back button
@@ -123,7 +129,7 @@ internal fun Modifier.growsFrom(scale: Float = 0.985f, label: String? = null, on
         val high = constraints.maxHeight.toFloat()
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = open() * (1f - (pull.value / high).coerceIn(0f, 1f)) }.background(SheetScrim.copy(alpha = 0.25f)))
         var top by remember { mutableFloatStateOf(0f) }
-        Box(Modifier.fillMaxSize().statusBarsPadding().onGloballyPositioned { top = it.boundsInWindow().top }
+        Box(Modifier.fillMaxSize().statusBarsPadding().onGloballyPositioned { top = it.positionOnScreen().y }
             .graphicsLayer { translationY = pull.value; clip = true; shape = GrownOut(from, top, high, open()) }.background(c.page)) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 80.dp, bottom = 24.dp)) { page.content() }
             // The Back button stays while the page scrolls under it; the little handle above it scrolls away.
