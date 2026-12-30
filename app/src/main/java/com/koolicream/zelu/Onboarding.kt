@@ -556,7 +556,7 @@ private val NUDGES = listOf(
     Column(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.your_name), color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         androidx.compose.foundation.text.BasicTextField(value = name, onValueChange = { name = it.take(40) }, singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 22.sp, fontWeight = FontWeight.Medium),
+            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 22.sp, fontWeight = FontWeight.Medium),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Accent),
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
             decorationBox = { inner ->
@@ -635,7 +635,7 @@ private val NUDGES = listOf(
             .border(if (focused || error) 1.5.dp else 1.dp, when { error -> ZColor.Warn; focused -> ZColor.Accent; else -> Color.Transparent }, zRound(16.dp))
             .padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.text.BasicTextField(value = value, onValueChange = onChange, singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.Medium),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.Medium),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Accent),
                 visualTransformation = if (shown) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),

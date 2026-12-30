@@ -616,7 +616,7 @@ private fun nyAddTitle(s: NyStep) = when (s) { NyStep.EMI -> R.string.ny_add_emi
                     }
                     SheetLabel(stringResource(R.string.ny_name))
                     val field = Modifier.fillMaxWidth().heightIn(min = 56.dp).background(ZColor.Paper, zRound(16.dp)).padding(horizontal = 16.dp, vertical = 16.dp)
-                    BasicTextField(name, { name = it.take(40) }, singleLine = true, textStyle = TextStyle(color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium),
+                    BasicTextField(name, { name = it.take(40) }, singleLine = true, textStyle = TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium),
                         cursorBrush = SolidColor(ZColor.Accent), modifier = field,
                         decorationBox = { inner -> Box { if (name.isEmpty()) Text(stringResource(when (s) { NyStep.EMI -> R.string.ny_name_hint; NyStep.INSURE -> R.string.ny_hint_ins; NyStep.HOME -> R.string.ny_hint_home; else -> R.string.ny_hint_save }), color = ZColor.Muted, fontSize = 16.sp); inner() } })
                     SheetLabel(stringResource(R.string.ny_amount))

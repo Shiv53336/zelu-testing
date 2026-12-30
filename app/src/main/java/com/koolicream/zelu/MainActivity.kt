@@ -73,6 +73,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
@@ -208,6 +211,8 @@ class MainActivity : FragmentActivity() {
                 val c = androidx.core.view.WindowCompat.getInsetsController(window, view)
                 c.isAppearanceLightStatusBars = !ZTheme.dark
                 c.isAppearanceLightNavigationBars = !ZTheme.dark
+                // No grey strip of Android's own behind the buttons: the page fades out there itself (see HomeScreen).
+                if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
                 // Android 14 and older paint the clock strip themselves (grey by default): give it the page colour.
                 if (android.os.Build.VERSION.SDK_INT < 35) {
                     @Suppress("DEPRECATION") window.statusBarColor = ZColor.Paper.toArgb()
@@ -500,22 +505,23 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
         val tabScrolls = Tab.entries.associateWith { t -> androidx.compose.runtime.saveable.rememberSaveable(t.key, saver = androidx.compose.foundation.ScrollState.Saver) { androidx.compose.foundation.ScrollState(0) } }
         val pageScroll = tabScrolls.getValue(view)
         var lastTab by remember { mutableStateOf(view) }
-        // A new tab starts already faded and to the side in its very first frame (set here, not after it has drawn once),
-        // so it never flashes in place before sliding.
+        // A new tab starts already faded and a little low in its very first frame (set here, not after it has drawn once),
+        // so it never flashes in place before rising.
         val tabDir = (Tab.entries.indexOf(view) - Tab.entries.indexOf(lastTab)).let { if (it > 0) 1f else if (it < 0) -1f else 0f }
         val pageAlpha = remember(view) { Animatable(if (tabDir == 0f) 1f else 0f) }
-        val pageShift = remember(view) { Animatable(tabDir) }
+        val pageShift = remember(view) { Animatable(if (tabDir == 0f) 0f else 1f) }
         // After the first read, Home is not simply there: it rises into view.
         val intro = remember { Animatable(if (homeIntro) 0f else 1f) }
         LaunchedEffect(Unit) { if (homeIntro) { intro.animateTo(1f, tween(500, easing = ZEaseOut)); homeIntro = false } }
         // The payments marked on Home's Recent strip: nothing sorted them, a refund may belong to a purchase, or a message came twice.
         val attention = remember(rows, refundSuggestions, dupOk) { Analytics.attention(rows, refundSuggestions, Analytics.possibleDuplicates(rows, dupOk)) }
-        LaunchedEffect(view) {                              // each tab opens where you left it, sliding in from the side of the tab tapped
+        LaunchedEffect(view) {                              // each tab opens where you left it, fading in as it rises 8dp
             lastTab = view
             // One motion for the whole page: the cards don't also rise one by one, which made the change feel jumpy.
-            launch { pageShift.animateTo(0f, tween(260, easing = ZEaseOut)) }
-            pageAlpha.animateTo(1f, tween(200, easing = ZEaseOut))
+            launch { pageShift.animateTo(0f, tween(280, easing = ZEaseOut)) }
+            pageAlpha.animateTo(1f, tween(280, easing = ZEaseOut))
         }
+        val calm = com.koolicream.zelu.rememberReduceMotion()
         val glass = androidx.compose.ui.graphics.rememberGraphicsLayer()   // the page, recorded so the bottom bar can blur it
         // Insights stands on the design's slightly deeper grey, so its white cards look soft rather than stark.
         val pageColor = if (view == Tab.SPEND) InsPage else ZColor.Paper
@@ -532,9 +538,13 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     .drawBehind {
                         val c = HomeWash.color
                         if (view == Tab.LEDGER && c != null && HomeWash.bottom > 0f) {
-                            val end = HomeWash.bottom
-                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to c, 0.7f to c, 1f to c.copy(alpha = 0f), startY = 0f, endY = end),
-                                size = androidx.compose.ui.geometry.Size(size.width, end))
+                            val end = HomeWash.bottom; val clear = c.copy(alpha = 0f); val area = androidx.compose.ui.geometry.Size(size.width, end)
+                            // Fading evenly from the very top, with a soft round glow behind the top right corner.
+                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to c, 0.88f to clear, startY = 0f, endY = end), size = area)
+                            val wide = size.width * 1.2f; val tall = end * 0.62f; val at = androidx.compose.ui.geometry.Offset(size.width * 0.82f, 0f)
+                            clipRect(bottom = end) { scale(1f, tall / wide, pivot = at) {
+                                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to c, 0.78f to clear, center = at, radius = wide), radius = wide, center = at)
+                            } }
                         }
                     }
                     .then(if (view == Tab.PAYEES) Modifier else Modifier.verticalScroll(pageScroll))
@@ -549,17 +559,20 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 // Bills, Payments and Insights start with their own title, as in the design: no logo, greeting, calculator and
                 // menu row there. The menu is on Home.
                 val ownHeader = view == Tab.DUES || view == Tab.PAYEES || view == Tab.SPEND
-                // Home: the design's top bar, only the eye that hides amounts and the sun and moon switch, then the menu.
-                if (view == Tab.LEDGER) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    if (loading) { CheckingPill(); Spacer(Modifier.weight(1f)) }
+                // Home: the design's top bar, a bare eye that hides amounts and the sun and moon switch on the right. The design
+                // has no menu there; it stays reachable as a bare icon on the left.
+                if (view == Tab.LEDGER) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.offset(x = (-14).dp)) {
+                        TopIcon(stringResource(R.string.menu), onClick = { settingsOpen = true }, dot = missedCount > missedSeen, dotLabel = "new messages to check", bare = true) { MenuIcon() }
+                    }
+                    if (loading) CheckingPill()
+                    Spacer(Modifier.weight(1f))
                     val hidden = Privacy.hideBalance
-                    TopIcon(if (hidden) "Show amounts" else "Hide amounts", onClick = { Privacy.setBalance(screen, !hidden) }) {
-                        DuoIcon(if (hidden) PhMore.EyeSlash else PhMore.Eye, 22.dp, ZColor.Ink)
+                    TopIcon(if (hidden) "Show amounts" else "Hide amounts", onClick = { Privacy.setBalance(screen, !hidden) }, bare = true) {
+                        DuoIcon(if (hidden) PhMore.EyeSlash else PhMore.Eye, 20.dp, ZColor.Ink)
                     }
                     Spacer(Modifier.width(8.dp))
                     ThemeToggle()
-                    Spacer(Modifier.width(8.dp))
-                    TopIcon(stringResource(R.string.menu), onClick = { settingsOpen = true }, dot = missedCount > missedSeen, dotLabel = "new messages to check") { MenuIcon() }
                 }
                 else if (!ownHeader) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
@@ -572,7 +585,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     }
                 }
                 if (calcOpen) CalculatorDialog { calcOpen = false }
-                if (!ownHeader) Spacer(Modifier.height(14.dp))
+                if (!ownHeader && view != Tab.LEDGER) Spacer(Modifier.height(14.dp))
 
                 // A new account showed up in your messages after you set things up.
                 val pendingAccts = remember(accountBook, registry, acctConfirmed) {
@@ -726,8 +739,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     }
                 }
 
-
-                Spacer(Modifier.height(8.dp))
+                if (view != Tab.LEDGER) Spacer(Modifier.height(8.dp))
                 if (notifBlocked) Row(
                     Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(zRound(16.dp)).background(ZColor.OrangeSoft)
                         .clickable { fixNotif() }.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -743,7 +755,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     Text(stringResource(R.string.turn_on), color = ZColor.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
                 // Only the new page is drawn, fading in. A Column (not a Box) so the page's parts stack top to bottom.
-                Column(Modifier.fillMaxWidth().then(if (view == Tab.PAYEES) Modifier.weight(1f) else Modifier).graphicsLayer { alpha = pageAlpha.value * intro.value; translationY = (1f - intro.value) * 48.dp.toPx(); translationX = pageShift.value * 24.dp.toPx() }) {
+                Column(Modifier.fillMaxWidth().then(if (view == Tab.PAYEES) Modifier.weight(1f) else Modifier).graphicsLayer { alpha = pageAlpha.value * intro.value; translationY = (1f - intro.value) * 48.dp.toPx() + (if (calm) 0f else pageShift.value * 8.dp.toPx()) }) {
                 val pageView = view
                 // A burst of spending around a flight or hotel: offer to group it as an event, once per trip.
                 if (pageView == Tab.LEDGER) {
@@ -846,6 +858,11 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                 }
                 }
             }
+            // Phones with three buttons at the bottom: the page fades out behind them, so they stay easy to see.
+            val navDensity = androidx.compose.ui.platform.LocalDensity.current
+            val buttons = with(navDensity) { WindowInsets.navigationBars.getBottom(navDensity).toDp() }
+            if (buttons > 32.dp) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(buttons + 24.dp)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to pageColor.copy(alpha = 0f), 0.6f to pageColor.copy(alpha = 0.92f), 1f to pageColor)))
             BottomNav(view, Modifier.align(Alignment.BottomCenter), glass = glass, onAdd = { addNew = true }, onAddHold = { voiceOpen = true }) { view = it; daySel = 0; DuesUndo.shown = null }
             if (view == Tab.DUES) DuesUndoBar(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 100.dp, start = 16.dp, end = 16.dp))
             // Back closes the Undo pill first.
@@ -853,12 +870,14 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
             undo?.let { u ->
                 LaunchedEffect(u) { delay(6000); if (undo === u) undo = null }
                 Row(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, bottom = 100.dp).fillMaxWidth()
-                    .clip(zRound(14.dp)).background(ZColor.Ink).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    .softShadow(zRound(16.dp), Triple(2f, 6f, 0.12f), Triple(20f, 48f, 0.20f), ink = Color.Black)
+                    .clip(zRound(16.dp)).background(ZColor.Ink).heightIn(min = 52.dp).padding(start = 18.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(u.first, color = ZColor.Paper, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    // Plain text in the bar's own light colour: the accent could match the bar (Graphite, Ink themes) and vanish.
-                    Text(stringResource(R.string.undo), color = ZColor.Paper, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(zRound(10.dp)).clickable { undoLast() }.padding(horizontal = 14.dp, vertical = 12.dp))
+                    Text(u.first, color = ZColor.Paper, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    // The design's quiet grey, dark enough to read on the light bar of the dark theme.
+                    Box(Modifier.heightIn(min = 48.dp).clip(zRound(10.dp)).clickable { undoLast() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.undo), color = Color(if (ZTheme.dark) 0xFF5C5C5C else 0xFFA9A9A9), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
             // A page opened over Home; Back closes it.

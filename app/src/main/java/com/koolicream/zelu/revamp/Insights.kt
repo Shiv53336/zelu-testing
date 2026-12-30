@@ -285,26 +285,117 @@ internal fun paidByRow(r: Reminder, rows: List<Row>): Boolean {
     Text(text, color = RevMuted, fontSize = 14.sp)
 }
 
+// ---- The calendar's marks: bills due, bills paid and subscriptions paid, in every month ----
+/** [rowIds] are the payments already shown as a bill, [reminderOf] the reminder behind a mark (none for a plain payment). */
+internal class CalMarks(val byMonth: Map<String, List<CalBill>>, val rowIds: Set<String>, val reminderOf: Map<Long, String>)
+
+private val REPEAT_LOOK by lazy { PhMore.ArrowsClockwise to Color(0xFFF08A24) }
+private val NO_MARKS = CalMarks(emptyMap(), emptySet(), emptyMap())
+private object CalMarksCache { @Volatile var last: Pair<List<Any>, CalMarks>? = null }
+
+private val BILL_CATS = setOf("Subscriptions", "Bills", "Insurance", "Rent", "Internet", "Mobile")
+// Never a mark, however regular: everyday spending, and loan EMIs, which the design keeps apart from bills.
+private val NOT_BILLS = setOf("Food", "Groceries", "Milk & Dairy", "Shopping", "Fuel", "Travel", "FASTag", "Personal care", "ATM / Cash", "Health",
+    "Entertainment", "Transfer", "Gift", "Donation", "Wallet", "Card bill", "Bank charges", "EMI", "Investment")
+private val STREAMING = Regex("""\b(netflix|hotstar|jiohotstar|prime ?video|sony ?liv|zee5|spotify|youtube|gaana|wynk|audible|kuku|jiosaavn|hungama|mx ?player|voot|eros now|alt ?balaji)\b""", RegexOption.IGNORE_CASE)
+
+private fun billWord(n: String?) = (n ?: "").lowercase().split(Regex("[^a-z0-9]+")).firstOrNull { it.length >= 3 }
+private fun sameSize(a: Double, b: Double, by: Double) = kotlin.math.abs(a - b) <= maxOf(1.0, b * by)
+
+/** Payments to one payee once a month, on about the same day for about the same amount, in 3 of any 4 months running. */
+private fun repeatingRows(rows: List<Row>): Set<String> {
+    val out = HashSet<String>()
+    rows.filter { it.kind == Kind.EXPENSE && it.direction == Dir.DEBIT && it.category !in NOT_BILLS && it.category !in BILL_CATS && !it.counterparty.isNullOrBlank() }
+        .groupBy { it.counterparty!!.trim().lowercase() }.values.forEach { rs ->
+            val once = rs.groupBy { it.date.take(7) }.values.mapNotNull { it.singleOrNull() }.map { r ->
+                Triple(r, r.date.take(4).toInt() * 12 + r.date.substring(5, 7).toInt(), r.date.substring(8, 10).toInt()) }
+            if (once.size >= 3) once.forEach { (r, m, d) ->
+                if (once.count { (o, om, od) -> kotlin.math.abs(om - m) <= 3 && sameSize(o.amount, r.amount, 0.15) &&
+                        kotlin.math.abs(od - d).let { minOf(it, 30 - it) } <= 5 } >= 3) out += r.id
+            }
+        }
+    return out
+}
+
+internal fun calMarks(dues: List<Reminder>, state: Map<String, Boolean>, rows: List<Row>): CalMarks {
+    val auto = autoSettledReminders(dues, rows)
+    val byDate = rows.filter { it.kind == Kind.EXPENSE || it.kind == Kind.TRANSFER || it.kind == Kind.INVEST }.groupBy { it.date }
+    val catOf = HashMap<String, String>()
+    rows.forEach { r -> r.counterparty?.let { catOf.putIfAbsent(it.lowercase(), r.category) } }
+    fun streaming(n: String?) = n != null && STREAMING.containsMatchIn(n)
+    val used = HashSet<String>(); val out = ArrayList<CalBill>(); val ids = HashMap<Long, String>(); val seen = ArrayList<Reminder>()
+    dues.sortedBy { it.dueDate }.forEach { r ->
+        if (r.source == "loan") return@forEach
+        if (r.source == "repeat" && catOf[r.counterparty?.lowercase()] in NOT_BILLS && !streaming(r.counterparty)) return@forEach
+        val w = billWord(r.counterparty)
+        // One bill told twice (a statement, then a reminder of it) is one mark.
+        if (w != null && seen.any { billWord(it.counterparty) == w && it.account == r.account && kotlin.math.abs(it.amount - r.amount) < 1 && Dates.daysBetween(it.dueDate, r.dueDate) in 0..5 }) return@forEach
+        seen += r
+        val mine = state[r.id]
+        val near = if (mine == false) emptyList() else (-25..10).flatMap { byDate[Dates.shiftDays(r.dueDate, it)].orEmpty() }.filter { it.id !in used }
+        fun gap(t: Row) = Dates.daysBetween(r.dueDate, t.date).let { kotlin.math.abs(it) }
+        fun named(t: Row, by: Double) = w != null && t.direction == Dir.DEBIT && gap(t) <= 10 && (t.counterparty ?: t.account).lowercase().contains(w) &&
+            (r.amount <= 0 || sameSize(t.amount, r.amount, by))
+        val settled = mine ?: (r.done || r.id in auto)
+        // The payment that paid it: the same payee and amount, else the one the app matched; a bill known to be paid may differ more.
+        val row = (if (Reconcile.isCardBill(r)) near.firstOrNull { it.category == "Card bill" && it.account == r.account && kotlin.math.abs(it.amount - r.amount) < 1 }
+            else near.filter { named(it, 0.02) }.minByOrNull(::gap))
+            ?: Reconcile.paidBy(r, near) ?: if (settled) near.filter { named(it, 0.25) }.minByOrNull(::gap) else null
+        if (row != null) used += row.id
+        val id = r.id.hashCode().toLong(); ids[id] = r.id
+        val (icon, tint) = billLook(r).let { if (it.first === PhMore.Receipt && (r.source == "repeat" || r.source == "plan")) REPEAT_LOOK else it }
+        // A paid bill sits on the day it was paid, an open one on the day it is due.
+        out += CalBill(id, calDate(row?.date ?: r.dueDate), if (r.counterparty.isNullOrBlank() && r.account.isNotBlank()) accountLabel(r.account) else dueName(r), if (r.recurring) "Bills" else "Other", row?.amount ?: r.amount,
+            settled || row != null, billBankLogo(r), icon, tint)
+    }
+    // Every other bill or subscription payment, on the day it was paid. It has no reminder, so it is only ever "Paid".
+    val repeats = repeatingRows(rows)
+    val looks = HashMap<String, Pair<PhIcon, Color>>()   // an icon is worked out once per name, not per payment
+    rows.forEach { t ->
+        if (t.id in used || t.kind != Kind.EXPENSE || t.direction != Dir.DEBIT) return@forEach
+        val name = t.counterparty ?: t.account
+        if (t.category !in BILL_CATS && t.id !in repeats && !(t.category == "Entertainment" && streaming(name))) return@forEach
+        used += t.id
+        val (icon, tint) = looks.getOrPut(t.category + "|" + name) {
+            val named = if (t.category == "Subscriptions") null else billLook(Reminder("", t.date, t.amount, null, name, "", false, "", ""))
+            if (named != null && named.first !== PhMore.Receipt) named else PhMore.forCategory(t.category)?.let { it to catColor(t.category) } ?: REPEAT_LOOK
+        }
+        out += CalBill((1L shl 40) + t.id.hashCode(), calDate(t.date), niceName(name), t.category, t.amount, true, null, icon, tint)
+    }
+    fun hasLogo(b: CalBill) = b.logo != null || payLogoFor(b.name) != null || BrandLogos.forName(b.name) != null
+    // The day shows its first mark: a logo before an icon, then the bigger bill.
+    return CalMarks(out.sortedWith(compareBy<CalBill> { it.date.d }.thenByDescending { hasLogo(it) }.thenByDescending { it.amount })
+        .groupBy { "%04d-%02d".format(it.date.y, it.date.m + 1) }, used, ids)
+}
+
 // ---- Calendar: one month with bills, or a grid of mini months ----
 @Composable private fun MonthCalendar(s: AppState, rows: List<Row>, blank: Boolean = false, from: String = "", to: String = "~") {
     // The calendar counts the same days as the total above it: with a payday month, days outside it stay empty.
     val byDay = remember(rows, from, to) { rows.filter { it.date in from..to }.groupBy { it.date } }
+    val spent = remember(byDay) { byDay.mapValues { Analytics.summarize(it.value).spent } }
     if (from.take(7) != to.take(7)) Text("Your month runs ${dayLabel(from)} – ${dayLabel(to)}", color = RevMuted, fontSize = 13.sp)
-    val ids = remember(s.reminders) { s.reminders.associateBy { it.id.hashCode().toLong() } }
+    // Every month's marks at once: turning the page only looks them up.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val today = Dates.today()
+    // Worked out off the screen's thread. The last result shows at once on the next visit, while it is checked again.
+    val key = listOf(s.reminders, s.reminderState, s.rows).map { System.identityHashCode(it) } + today
+    val known by produceState(CalMarksCache.last?.takeIf { it.first == key }?.second, key) {
+        val fresh = withContext(Dispatchers.Default) { calMarks(scheduledDues(ctx, s.reminders, s.rows, today), s.reminderState, s.rows) }
+        CalMarksCache.last = key to fresh; value = fresh
+    }
+    val marks = known ?: NO_MARKS
     val y = s.month.take(4).toInt(); val m = s.month.substring(5, 7).toInt() - 1
     SpendCalendarScreen(
-        today = calDate(Dates.today()),
-        spendOn = { c -> byDay[ymd(c)]?.let { Analytics.summarize(it).spent } ?: 0.0 },
-        paymentsOn = { c -> byDay[ymd(c)].orEmpty().filter { it.kind == Kind.EXPENSE }.map { CalPay(niceName(it.counterparty ?: it.account), it.category, it.amount) } },
-        billsIn = { yy, mm -> val k = "%04d-%02d".format(yy, mm + 1)
-            s.reminders.filter { it.dueDate.startsWith(k) }.map { r ->
-                CalBill(r.id.hashCode().toLong(), calDate(r.dueDate), niceName(r.counterparty ?: r.account), if (r.recurring) "Bills" else "Other",
-                    r.amount, r.done || s.reminderState[r.id] == true || paidByRow(r, s.rows), billBankLogo(r), billLook(r).first, billLook(r).second) } },
-        onMarkPaid = { b -> ids[b.id]?.let { s.markReminder(it.id, true) } },
+        today = calDate(today),
+        spendOn = { c -> spent[ymd(c)] ?: 0.0 },
+        paymentsOn = { c -> byDay[ymd(c)].orEmpty().filter { it.kind == Kind.EXPENSE && it.id !in marks.rowIds }.map { CalPay(niceName(it.counterparty ?: it.account), it.category, it.amount) } },
+        billsIn = { yy, mm -> marks.byMonth["%04d-%02d".format(yy, mm + 1)].orEmpty() },
+        onMarkPaid = { b -> marks.reminderOf[b.id]?.let { s.markReminder(it, true) } },
         month = y to m,
         onMonth = { yy, mm -> s.month = "%04d-%02d".format(yy, mm + 1); s.daySel = 0 },
         embedded = true,
         blank = blank,
+        billsKnown = known != null,
     )
 }
 

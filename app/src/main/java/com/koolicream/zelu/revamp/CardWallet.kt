@@ -55,12 +55,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +74,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
@@ -94,18 +100,33 @@ internal data class WalletCard(
     val spentThisMonth: Double = 0.0,
     val paymentsThisMonth: Int = 0,
     val recent: List<Row> = emptyList(),
+    val finish: Int = 0,          // which of FINISHES, kept per card
 )
 
 /** One card's three switches under "Card settings". */
 internal data class WalletSettings(val remind: Boolean = true, val countInBudget: Boolean = true, val showOnHome: Boolean = false)
 
-internal data class Finish(val stops: List<Color>, val light: Boolean)
+internal data class Finish(val stops: List<Color>, val light: Boolean, val line: Color, val mid: Float = 0.55f)
 internal val FINISHES = listOf(
-    Finish(listOf(Color(0xFF5A3A22), Color(0xFF8A5A34), Color(0xFF3E2716)), false),   // copper
-    Finish(listOf(Color(0xFF252525), Color(0xFF444444), Color(0xFF1C1C1C)), false),   // charcoal
-    Finish(listOf(Color(0xFFE9E4DA), Color(0xFFCFC6B6), Color(0xFFF4F0E8)), true),    // pearl
-    Finish(listOf(Color(0xFF1B1D22), Color(0xFF3A3D46), Color(0xFF121317)), false),   // graphite
+    Finish(listOf(Color(0xFF5A3A22), Color(0xFF8A5A34), Color(0xFF3E2716)), false, Color(0xFFF3D9B0), 0.45f),   // copper
+    Finish(listOf(Color(0xFF252525), Color(0xFF444444), Color(0xFF1C1C1C)), false, Color(0xFFD8D8D8)),   // charcoal
+    Finish(listOf(Color(0xFFE9E4DA), Color(0xFFCFC6B6), Color(0xFFF4F0E8)), true, Color(0xFF8C7B62)),    // pearl
+    Finish(listOf(Color(0xFF1B1D22), Color(0xFF3A3D46), Color(0xFF121317)), false, Color(0xFFC9CCD6)),   // graphite
 )
+
+/** Text sits in the middle of its line, as on the design page. */
+internal val MidLine = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)
+
+/** The design's shadows: (down, blur, strength) in dp, one or two under each other. */
+internal fun Modifier.softShadow(shape: androidx.compose.ui.graphics.Shape, vararg layers: Triple<Float, Float, Float>, ink: Color = Color(0xFF0F141E)): Modifier = drawBehind {
+    val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
+    // Only outside the shape, so nothing pale shows at the edge of a dark card.
+    clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) { drawIntoCanvas { c -> layers.forEach { (y, blur, a) ->
+        val p = androidx.compose.ui.graphics.Paint().apply { color = Color.White }
+        p.asFrameworkPaint().setShadowLayer(blur.dp.toPx() * 0.85f, 0f, y.dp.toPx(), ink.copy(alpha = a).toArgb())
+        c.drawPath(path, p)
+    } } }
+}
 
 internal const val STEP = 62     // dp between stacked cards
 internal const val CARD_H = 194  // dp
@@ -122,18 +143,20 @@ internal const val CARD_H = 194  // dp
     val scope = rememberCoroutineScope()
     val still = rememberReduceMotion()
     // order[p] = card index at stack position p; the last one is the front card.
-    val order = remember(cards) { mutableStateListOf<Int>().apply {
+    // Kept while the same cards are shown: a new payment on one doesn't put the stack back or close the open card.
+    val ids = cards.map { it.account }
+    val order = remember(ids) { mutableStateListOf<Int>().apply {
         addAll(cards.indices); startAccount?.let { a -> cards.indexOfFirst { it.account == a }.takeIf { it >= 0 }?.let { remove(it); add(it) } } } }
-    var openIdx by remember { mutableIntStateOf(-1) }
-    val xs = remember(cards) { cards.map { Animatable(0f) } }
-    val tapRot = remember(cards) { mutableStateMapOf<Int, Boolean>() }       // sideways offset (px) while sliding or swiping
+    var openIdx by remember(ids) { mutableIntStateOf(-1) }
+    val xs = remember(ids) { cards.map { Animatable(0f) } }
+    val tapRot = remember(ids) { mutableStateMapOf<Int, Boolean>() }       // sideways offset (px) while sliding or swiping
     var lifted by remember { mutableIntStateOf(-1) }                  // card drawn on top during a move
-    val shineKeys = remember(cards) { mutableStateMapOf<Int, Int>() }
+    val shineKeys = remember(ids) { mutableStateMapOf<Int, Int>() }
     var hidden by remember { mutableStateOf(setOf<String>()) }
-    val shineDelay = remember(cards) { mutableStateMapOf<Int, Int>() }
+    val shineDelay = remember(ids) { mutableStateMapOf<Int, Int>() }
     fun shine(i: Int, d: Int) { shineDelay[i] = d; shineKeys[i] = (shineKeys[i] ?: 0) + 1 }
     fun shineAll() { order.forEachIndexed { p, i -> shine(i, p * 90) } }
-    LaunchedEffect(cards) { delay(300); shineAll() }
+    LaunchedEffect(ids) { delay(300); shineAll() }
 
     // Light: follows the finger and the phone's tilt, gliding rather than jumping.
     var target by remember { mutableStateOf(Offset(0.3f, 0.2f)) }
@@ -180,7 +203,8 @@ internal const val CARD_H = 194  // dp
             Spacer(Modifier.height(12.dp))
             // The stack.
             Box(Modifier.fillMaxWidth().height(stackH)) {
-                order.forEachIndexed { p, i ->
+                // Keyed by card, so each card glides to its new place instead of swapping places at once.
+                order.forEachIndexed { p, i -> androidx.compose.runtime.key(i) {
                     val c = cards[i]
                     val front = p == n - 1
                     val isOpen = openIdx == i
@@ -199,7 +223,8 @@ internal const val CARD_H = 194  // dp
                                     xs[i].animateTo(with(density) { 330.dp.toPx() }, tween(if (still) 0 else 280, easing = ZEaseOut))
                                     shine(i, 200)
                                     xs[i].animateTo(0f, tween(if (still) 0 else 500, easing = ZEaseOut))
-                                    lifted = -1; tapRot[i] = false
+                                    if (lifted == i) lifted = -1
+                                    tapRot[i] = false
                                 }
                             }
                         }
@@ -217,16 +242,16 @@ internal const val CARD_H = 194  // dp
                                             order.remove(i); order.add(0, i); lifted = -1
                                             shine(order.last(), 100)
                                             xs[i].animateTo(0f, tween(500, easing = ZEaseOut))
-                                        } else { xs[i].animateTo(0f, tween(240, easing = ZEaseOut)); lifted = -1 }
+                                        } else { xs[i].animateTo(0f, tween(240, easing = ZEaseOut)); if (lifted == i) lifted = -1 }
                                     }
                                 },
-                                onDragCancel = { scope.launch { xs[i].animateTo(0f, tween(240)); lifted = -1 } },
+                                onDragCancel = { scope.launch { xs[i].animateTo(0f, tween(240)); if (lifted == i) lifted = -1 } },
                             ) { ch, dx -> ch.consume(); val now = System.currentTimeMillis(); vx = dx / (now - lastT).coerceAtLeast(1); lastT = now
                                 scope.launch { xs[i].snapTo(xs[i].value + dx) } }
                         } else Modifier)) {
-                        WalletCardFace(c, FINISHES[i % FINISHES.size], lx, ly, shineKeys[i] ?: 0, shineDelay[i] ?: 0, c.account in hidden, still)
+                        WalletCardFace(c, FINISHES[c.finish % FINISHES.size], lx, ly, shineKeys[i] ?: 0, shineDelay[i] ?: 0, c.account in hidden, still)
                     }
-                }
+                } }
             }
             // Details of the open card.
             val oc = cards.getOrNull(openIdx)
@@ -245,71 +270,82 @@ internal const val CARD_H = 194  // dp
     val sheen = remember { Animatable(-1f) }
     LaunchedEffect(shineKey) { if (shineKey > 0 && !still) { sheen.snapTo(-1f); delay(shineDelay.toLong()); sheen.animateTo(2f, tween(1100, easing = ZEaseOut)) } }
     val shape = RoundedCornerShape(20.dp)
+    val canBlur = android.os.Build.VERSION.SDK_INT >= 31
     // A card has a card's fixed shape, so its words grow with the phone's text size only up to 1.3 times; beyond that
     // the name ran into the chip and the amount onto the card number. The rest of the page still follows the setting.
     val d = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides
         androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, 1.3f))) {
+    androidx.compose.material3.ProvideTextStyle(androidx.compose.material3.LocalTextStyle.current.copy(letterSpacing = 0.013.em, lineHeightStyle = MidLine)) {
     Box(Modifier.fillMaxWidth().height(CARD_H.dp)
-        .shadow(2.dp, shape, ambientColor = Color.Black.copy(alpha = 0.14f), spotColor = Color.Black.copy(alpha = 0.14f))
-        .shadow(15.dp, shape, ambientColor = Color.Black.copy(alpha = 0.22f), spotColor = Color.Black.copy(alpha = 0.22f))
+        .softShadow(shape, Triple(2f, 4f, 0.14f), Triple(14f, 30f, 0.22f), ink = Color.Black)
         .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-        .clip(shape).background(Brush.linearGradient(f.stops, start = Offset.Zero, end = Offset(900f, 600f)))
-        .drawWithContent {
-            // Fine wavy lines across the card, as the design's texture: 18 of them at 35%.
-            val px = 1.dp.toPx()
-            val waveInk = (if (f.light) Color.Black else Color.White).copy(alpha = 0.35f * 0.22f)
-            for (k in 0 until 18) {
-                val y0 = size.height * (k + 0.5f) / 18f
-                val path = androidx.compose.ui.graphics.Path()
-                var x = 0f
-                path.moveTo(0f, y0)
-                while (x <= size.width) {
-                    path.lineTo(x, y0 + kotlin.math.sin((x / size.width) * 6.283f * 1.5f + k * 0.45f).toFloat() * 6.dp.toPx())
-                    x += 6 * px
-                }
-                drawPath(path, waveInk, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.8f * px))
-            }
+        .clip(shape)
+        .drawWithCache {
+            val w = size.width; val h = size.height; val px = 1.dp.toPx()
+            // The design's 140 degree wash, corner to corner whatever the card's size and the phone's sharpness.
+            val half = (w * 0.643f + h * 0.766f) / 2
+            val wash = Brush.linearGradient(0f to f.stops[0], f.mid to f.stops[1], 1f to f.stops[2],
+                start = Offset(w / 2 - 0.643f * half, h / 2 - 0.766f * half), end = Offset(w / 2 + 0.643f * half, h / 2 + 0.766f * half))
+            // Eighteen fine wavy lines in the finish's own light colour, drawn on the design's 308 by 194 card.
+            val sx = w / 308f; val sy = h / 194f
+            val waves = androidx.compose.ui.graphics.Path().apply { for (k in 0 until 18) { val y = 10f + k * 11
+                moveTo(-10 * sx, y * sy); cubicTo(80 * sx, (y - 18 - k) * sy, 160 * sx, (y + 22) * sy, 330 * sx, (y - 6 + k) * sy) } }
+            val thin = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.7f * sx)
+            // A brushed-metal grain: thin upright lines, one light, one dark, one plain.
+            val lite = Color.White.copy(alpha = 0.035f); val dim = Color.Black.copy(alpha = 0.035f); val none = Color.Transparent
+            val grain = Brush.horizontalGradient(0f to lite, 0.333f to lite, 0.334f to dim, 0.666f to dim, 0.667f to none, 1f to none,
+                startX = 0f, endX = 3 * px, tileMode = androidx.compose.ui.graphics.TileMode.Repeated)
             // Light that follows the finger / tilt.
-            val cx = lx * size.width; val cy = ly * size.height * 0.8f
-            val gr = size.width * 0.7f
-            drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = 0.85f), 0.45f to Color.White.copy(alpha = 0.25f), 1f to Color.Transparent, center = Offset(cx, cy), radius = gr), gr, Offset(cx, cy), blendMode = androidx.compose.ui.graphics.BlendMode.Overlay)
-            drawContent()
-            drawLine(Color.White.copy(alpha = 0.12f), Offset(20.dp.toPx(), 0.5f), Offset(size.width - 20.dp.toPx(), 0.5f), 1.dp.toPx())
-            // Shine sweep.
-            val s = sheen.value
-            if (s > -1f && s < 2f) {
-                val bx = s * size.width
-                drawRect(Brush.linearGradient(0.35f to Color.Transparent, 0.48f to Color.White.copy(alpha = 0.8f), 0.52f to Color.White.copy(alpha = 0.1f), 0.62f to Color.Transparent,
-                    start = Offset(bx - size.width * 0.5f, -size.height * 0.13f), end = Offset(bx + size.width * 0.5f, size.height * 1.13f)), blendMode = androidx.compose.ui.graphics.BlendMode.Overlay)
+            val gx = 1.6f * w * lx; val gy = 1.6f * h * ly
+            val at = Offset(gx - 0.3f * w, gy - 0.3f * h)
+            val gr = 0.4f * kotlin.math.hypot(maxOf(gx, 1.6f * w - gx), maxOf(gy, 1.6f * h - gy))
+            val glow = Brush.radialGradient(0f to Color.White.copy(alpha = 0.85f), 0.45f to Color.White.copy(alpha = 0.25f), 1f to Color.White.copy(alpha = 0f), center = at, radius = gr)
+            val over = androidx.compose.ui.graphics.BlendMode.Overlay
+            onDrawWithContent {
+                drawRect(wash)
+                drawPath(waves, f.line.copy(alpha = 0.35f), style = thin)
+                drawRect(grain, blendMode = over)
+                drawCircle(glow, gr, at, blendMode = over)
+                drawContent()
+                // A faint light edge along the bottom.
+                drawRect(Color.White.copy(alpha = 0.12f), Offset(0f, h - px), androidx.compose.ui.geometry.Size(w, px))
+                // Shine sweep.
+                val s = sheen.value
+                if (s > -1f && s < 2f) {
+                    val bx = s * w
+                    drawRect(Brush.linearGradient(0.35f to Color.Transparent, 0.48f to Color.White.copy(alpha = 0.8f), 0.52f to Color.White.copy(alpha = 0.1f), 0.62f to Color.Transparent,
+                        start = Offset(bx - w * 0.5f, -h * 0.13f), end = Offset(bx + w * 0.5f, h * 1.13f)), blendMode = over)
+                }
             }
         }
         .padding(horizontal = 18.dp, vertical = 16.dp)) {
         Column {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(c.name, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(if (c.credit) "CREDIT" else "DEBIT", color = ink.copy(alpha = 0.75f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.7.sp)
+                Text(c.name, color = ink, fontSize = 17.sp, letterSpacing = 0.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(if (c.credit) "CREDIT" else "DEBIT", color = ink.copy(alpha = 0.75f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, modifier = Modifier.padding(bottom = 2.dp))
             }
-            Text(c.bank.uppercase(), color = ink.copy(alpha = 0.7f), fontSize = 11.sp, letterSpacing = 0.9.sp, maxLines = 1)
+            Text(c.bank.uppercase(), color = ink.copy(alpha = 0.7f), fontSize = 11.sp, letterSpacing = 1.sp, maxLines = 1, modifier = Modifier.padding(top = 1.dp))
         }
         // Chip and amount.
         Row(Modifier.offset(y = 66.dp), verticalAlignment = Alignment.Top) {
             Box(Modifier.padding(top = 4.dp).size(44.dp, 34.dp).clip(RoundedCornerShape(8.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFF7E7B5), Color(0xFFB8964F), Color(0xFFF2DC9C), Color(0xFFA8843F))))
+                .background(Brush.linearGradient(0f to Color(0xFFF7E7B5), 0.45f to Color(0xFFB8964F), 0.6f to Color(0xFFF2DC9C), 1f to Color(0xFFA8843F)))
                 .border(1.dp, Color.Black.copy(alpha = 0.18f), RoundedCornerShape(8.dp))
                 .padding(horizontal = 13.dp, vertical = 8.dp).border(1.dp, Color.Black.copy(alpha = 0.25f), RoundedCornerShape(3.dp)))
             Spacer(Modifier.width(16.dp))
             Column {
                 Text(c.amountLabel, color = ink.copy(alpha = 0.75f), fontSize = 11.sp)
-                Text(money(c.amount), color = ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.24).sp, modifier = if (hidden) Modifier.blur(6.dp) else Modifier, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+                // Phones before Android 12 can't blur, so a hidden amount is masked there. A long amount shrinks to fit the card.
+                FitText(if (hidden && !canBlur) Privacy.MASK else money(c.amount), ink, 24.sp, if (hidden && canBlur) Modifier.blur(6.dp) else Modifier, FontWeight.SemiBold,
+                    androidx.compose.material3.LocalTextStyle.current.copy(letterSpacing = (-0.24).sp, lineHeight = 33.6.sp))
             }
         }
-        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("•••• •••• •••• ${c.last4}", color = ink.copy(alpha = 0.9f), fontSize = 13.sp, letterSpacing = 1.5.sp,
-                modifier = Modifier.weight(1f).then(if (hidden) Modifier.blur(6.dp) else Modifier))
-            if (c.network.isNotBlank()) Text(c.network, color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)
-        }
+        Text("•••• •••• •••• " + if (hidden && !canBlur) "••••" else c.last4, color = ink.copy(alpha = 0.9f), fontSize = 13.sp, letterSpacing = 1.56.sp, maxLines = 1,
+            modifier = Modifier.align(Alignment.BottomStart).then(if (hidden && canBlur) Modifier.blur(6.dp) else Modifier))
+        if (c.network.isNotBlank()) Text(c.network, color = ink, fontSize = 17.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic,
+            maxLines = 1, modifier = Modifier.align(Alignment.BottomEnd).offset(y = 3.dp))
+    }
     }
     }
 }

@@ -1,5 +1,6 @@
 package com.koolicream.zelu
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,8 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -85,55 +86,61 @@ internal fun kMoney(v: Double) = when {
     else -> money(v)
 }
 
-@Composable internal fun RoundIconButton(icon: PhIcon, label: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).alpha(if (enabled) 1f else 0.4f)
-        .shadow(if (ZTheme.dark) 0.dp else 2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.08f), spotColor = Color.Black.copy(alpha = 0.08f))
-        .clip(CircleShape).background(ZColor.Card)
+@Composable internal fun RoundIconButton(icon: PhIcon, label: String, enabled: Boolean, bare: Boolean = false, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).alpha(if (enabled) 1f else 0.35f)
+        .then(if (ZTheme.dark) Modifier else Modifier.softShadow(CircleShape, Triple(1f, 3f, 0.08f)))
+        .clip(CircleShape).background(if (bare && !ZTheme.dark) Color.Transparent else ZColor.Card)
         .clickable(enabled = enabled, role = Role.Button) { onClick() }.semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        Icon(icon.line, null, tint = RevInk, modifier = Modifier.size(20.dp))
+        Icon(icon.tone, null, tint = RevInk.copy(alpha = 0.2f), modifier = Modifier.size(20.dp)); Icon(icon.line, null, tint = RevInk, modifier = Modifier.size(20.dp))
     }
 }
 
-/** Arrows step the month; the title opens the period sheet. */
-@Composable internal fun PeriodPicker(s: AppState, compact: Boolean = false) {
+/** A small grey arrow with no circle behind it. */
+@Composable private fun PlainArrow(icon: PhIcon, label: String, enabled: Boolean, onClick: () -> Unit) =
+    Box(Modifier.size(44.dp).alpha(if (enabled) 1f else 0.35f).clip(CircleShape).clickable(enabled = enabled, role = Role.Button) { onClick() }
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) { DuoIcon(icon, 16.dp, RevMuted) }
+
+/** Arrows step the month; the title opens the period sheet. [bare] on Home: see-through arrows out at the screen's edges. */
+@Composable internal fun PeriodPicker(s: AppState, compact: Boolean = false, bare: Boolean = false) {
     val p = if (Period.isRange(s.period)) s.period else "month"
     val now = Dates.todayMonth()
     val first = remember(s.rows) { s.rows.minOfOrNull { it.date }?.let { MonthCycle.monthOf(it) } ?: now }
     var open by remember { mutableStateOf(false) }
-    // Payments' one-row header: "‹ December ›" on the left, the page's buttons beside it. The year shows only when it isn't this one.
+    // Payments' one-row header, as in the design: plain grey arrows and the month with dots under it, the page's buttons beside
+    // it. The year shows only when it isn't this one.
     if (compact) {
-        Row(Modifier.fillMaxWidth().offset(x = (-4).dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundIconButton(PhMore.CaretLeft, if (p == "month") "Previous month" else "Previous month, not available for ranges", p == "month" && s.month > first) { s.month = Dates.shiftMonth(s.month, -1); s.daySel = 0 }
+        Row(Modifier.fillMaxWidth().offset(x = (-12).dp), verticalAlignment = Alignment.CenterVertically) {
+            PlainArrow(PhMore.CaretLeft, if (p == "month") "Previous month" else "Previous month, not available for ranges", p == "month" && s.month > first) { s.month = Dates.shiftMonth(s.month, -1); s.daySel = 0 }
             val label = if (p == "month") Dates.monthLong(s.month) + (if (s.month.take(4) != now.take(4)) " " + s.month.take(4) else "") else Period.title(p, s.month)
-            Row(Modifier.weight(1f, fill = false).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { open = true }
-                .semantics { contentDescription = "Change period, " + Period.title(p, s.month) }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                FitText(label, ZColor.Ink, 17.sp, fontWeight = FontWeight.SemiBold, minScale = 0.6f)
-                Spacer(Modifier.width(4.dp))
-                Box(Modifier.size(14.dp)) {
-                    Icon(PerIc.CaretDown.tone, null, tint = InGold.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
-                    Icon(PerIc.CaretDown.line, null, tint = RevMuted, modifier = Modifier.size(14.dp))
-                }
+            val ink = ZColor.Ink
+            Box(Modifier.weight(1f, fill = false).heightIn(min = 44.dp).clickable(role = Role.Button) { open = true }
+                .semantics { contentDescription = "Change period, " + Period.title(p, s.month) }, contentAlignment = Alignment.Center) {
+                FitText(label, ink, 15.sp, fontWeight = FontWeight.Bold, minScale = 0.6f, modifier = Modifier.drawBehind {
+                    val w = 2.dp.toPx(); val y = size.height - 0.5.dp.toPx(); var x = 0f
+                    while (x + w <= size.width) { drawRect(ink, androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(w, 1.5.dp.toPx())); x += w * 2 }
+                })
             }
-            RoundIconButton(PhMore.CaretRight, if (p == "month") "Next month" else "Next month, not available for ranges", p == "month" && s.month < now) { s.month = Dates.shiftMonth(s.month, 1); s.daySel = 0 }
+            PlainArrow(PhMore.CaretRight, if (p == "month") "Next month" else "Next month, not available for ranges", p == "month" && s.month < now) { s.month = Dates.shiftMonth(s.month, 1); s.daySel = 0 }
         }
         if (open) PeriodSheet(s, p) { open = false }
         return
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        RoundIconButton(PhMore.CaretLeft, if (p == "month") "Previous month" else "Previous month, not available for ranges", p == "month" && s.month > first) { s.month = Dates.shiftMonth(s.month, -1); s.daySel = 0 }
+    Row(if (bare) Modifier.layout { m, c -> val e = 16.dp.roundToPx(); val pl = m.measure(c.copy(minWidth = c.maxWidth + e * 2, maxWidth = c.maxWidth + e * 2)); layout(c.maxWidth, pl.height) { pl.place(-e, 0) } }
+        else Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        RoundIconButton(PhMore.CaretLeft, if (p == "month") "Previous month" else "Previous month, not available for ranges", p == "month" && s.month > first, bare) { s.month = Dates.shiftMonth(s.month, -1); s.daySel = 0 }
         Column(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { open = true }
-            .semantics { contentDescription = "Change period, " + Period.title(p, s.month) }, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(Period.title(p, s.month), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            .semantics { contentDescription = "Change period, " + Period.title(p, s.month) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(Period.title(p, s.month), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.36).sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(Period.subtitle(p, s.month), color = RevMuted, fontSize = 13.sp)
                 Spacer(Modifier.width(4.dp))
                 Box(Modifier.size(14.dp)) {
-                    Icon(PerIc.CaretDown.tone, null, tint = InGold.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
+                    Icon(PerIc.CaretDown.tone, null, tint = RevMuted.copy(alpha = 0.2f), modifier = Modifier.size(14.dp))
                     Icon(PerIc.CaretDown.line, null, tint = RevMuted, modifier = Modifier.size(14.dp))
                 }
             }
         }
-        RoundIconButton(PhMore.CaretRight, if (p == "month") "Next month" else "Next month, not available for ranges", p == "month" && s.month < now) { s.month = Dates.shiftMonth(s.month, 1); s.daySel = 0 }
+        RoundIconButton(PhMore.CaretRight, if (p == "month") "Next month" else "Next month, not available for ranges", p == "month" && s.month < now, bare) { s.month = Dates.shiftMonth(s.month, 1); s.daySel = 0 }
     }
     if (open) PeriodSheet(s, p) { open = false }
 }

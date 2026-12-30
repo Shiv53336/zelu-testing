@@ -300,7 +300,7 @@ private fun lastMonthOf(rows: List<Row>): String = maxOf(rows.maxOfOrNull { it.d
                     val hero = if (ZTheme.dark) Color(0xFF262626) else Color(0xFF141414)
                     Column(Modifier.fillMaxWidth().clip(zRound(24.dp)).background(hero).padding(20.dp)) {
                         Text("Spent here this year", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
-                        FitText(if (Privacy.hideBalance) Privacy.MASK else money(spentYear), Color.White, 40.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+                        FitText(if (Privacy.hideBalance) Privacy.MASK else money(spentYear), Color.White, 40.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, fontFeatureSettings = "tnum"))
                         Text(if (visits == 0) "No payments this year" else (if (visits == 1) "1 payment" else "$visits payments") +
                             (if (visits > 1 && !Privacy.hideBalance) " · about " + money(spentYear / visits) + " each" else ""),
                             color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
@@ -312,7 +312,7 @@ private fun lastMonthOf(rows: List<Row>): String = maxOf(rows.maxOfOrNull { it.d
                         MutedText(stringResource(R.string.rename_it_or_type_another), 12)
                         Spacer(Modifier.height(8.dp))
                         androidx.compose.foundation.text.BasicTextField(newName, { newName = it }, singleLine = true,
-                            textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Ink),
+                            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Ink),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(zRound(14.dp)).background(ZColor.Tile).padding(horizontal = 16.dp).wrapContentHeight())
                         if (others.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
@@ -415,7 +415,7 @@ private fun lastMonthOf(rows: List<Row>): String = maxOf(rows.maxOfOrNull { it.d
                 }
                 Spacer(Modifier.width(8.dp))
                 FitText(if (Privacy.hideBalance) Privacy.MASK else (if (moneyIn) "+" else "") + moneyExact(r.amount), if (moneyIn) InGreen else if (r.kind == Kind.IGNORE) ZColor.Muted else ZColor.Ink,
-                    14.sp, fontWeight = FontWeight.SemiBold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.widthIn(max = 120.dp))
+                    14.sp, fontWeight = FontWeight.SemiBold, style = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, fontFeatureSettings = "tnum"), modifier = Modifier.widthIn(max = 120.dp))
             }
         }
     }
@@ -824,7 +824,7 @@ internal fun eventPh(name: String): PhIcon {
             Text("Zelu shows how much is left as you spend.", color = ZColor.Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             androidx.compose.foundation.text.BasicTextField(
                 value = draft, onValueChange = { v -> draft = v.filter { it.isDigit() }.take(9) },
-                textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 18.sp),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 18.sp),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Ink),
                 modifier = Modifier.fillMaxWidth().clip(zRound(14.dp)).background(ZColor.Tile).padding(14.dp),
@@ -1228,7 +1228,7 @@ private fun dailyBalance(sms: List<BalPoint>, rows: List<Row>, from: String): Li
             // Same name box as Rename event, so both event dialogs look alike.
             androidx.compose.foundation.text.BasicTextField(
                 value = name, onValueChange = { name = it.take(40) }, singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 15.sp),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 15.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Ink),
                 modifier = Modifier.fillMaxWidth().rvCard(16.dp).heightIn(min = 56.dp).padding(16.dp),
                 // The hint sits behind the text in one box, so the field keeps its height at the first letter.
@@ -1336,7 +1336,7 @@ internal fun groupOffer(names: List<String>): Pair<String, List<Pair<String, Str
     val live = month == Dates.todayMonth()
     Column(Modifier.fillMaxWidth().clip(zRound(24.dp)).background(hero).padding(20.dp)) {
         Text("Spent in " + Dates.monthLong(month).substringBefore(' '), color = soft, fontSize = 13.sp)
-        FitText(money(spent), Color.White, 38.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+        FitText(money(spent), Color.White, 38.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, fontFeatureSettings = "tnum"))
         if (limit > 0) {
             Text("of " + money(limit) + " limit", color = soft, fontSize = 13.sp)
             Spacer(Modifier.height(12.dp))

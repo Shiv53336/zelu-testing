@@ -478,7 +478,7 @@ private fun nextDue(every: Int, months: Set<Int>, day: Int): String {
     Column(Modifier.fillMaxWidth()) {
         Label(label)
         BasicTextField(value = value, onValueChange = onChange, singleLine = true,
-            textStyle = TextStyle(color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium), cursorBrush = SolidColor(ZColor.Accent),
+            textStyle = TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium), cursorBrush = SolidColor(ZColor.Accent),
             keyboardOptions = KeyboardOptions(keyboardType = keyboard),
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(zRound(16.dp)).background(ZColor.Paper).padding(horizontal = 16.dp, vertical = 17.dp))
     }

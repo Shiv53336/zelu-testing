@@ -57,16 +57,16 @@ object DuesUndo {
     fun expired() = System.currentTimeMillis() - stamp > 4000
 }
 
-/** The dark pill with Undo. Lives in MainActivity's overlay box, above the nav bar. */
+/** The dark bar with Undo. Lives in MainActivity's overlay box, above the nav bar. */
 @Composable internal fun DuesUndoBar(modifier: Modifier = Modifier) {
     val s = DuesUndo.shown ?: return
     LaunchedEffect(s) { delay(4000); if (DuesUndo.shown === s) DuesUndo.shown = null }
-    Row(modifier.heightIn(min = 48.dp).lift(zRound(24.dp), 3).clip(zRound(24.dp)).background(ZColor.Ink)
-        .padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().softShadow(zRound(16.dp), Triple(2f, 6f, 0.12f), Triple(20f, 48f, 0.20f), ink = Color.Black).clip(zRound(16.dp)).background(ZColor.Ink)
+        .heightIn(min = 52.dp).padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(s.first, color = ZColor.Paper, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Text(androidx.compose.ui.res.stringResource(R.string.undo), color = ZColor.Paper.copy(alpha = 0.75f), fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(zRound(20.dp)).clickable { s.second(); DuesUndo.shown = null }
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(androidx.compose.ui.res.stringResource(R.string.undo), color = Color(if (ZTheme.dark) 0xFF5C5C5C else 0xFFA9A9A9), fontSize = 14.sp,
+            fontWeight = FontWeight.Bold, modifier = Modifier.clip(zRound(20.dp)).clickable { s.second(); DuesUndo.shown = null }
                 .padding(horizontal = 12.dp, vertical = 14.dp))
     }
 }

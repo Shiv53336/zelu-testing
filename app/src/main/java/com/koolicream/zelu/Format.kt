@@ -127,7 +127,10 @@ internal fun prettyDate(iso: String): String = try {
 // already have small letters keep them, and so are short codes and bank names (HDFC, SBI, UPI, LIC).
 private val KEEP_CAPS = setOf("HDFC", "ICICI", "SBI", "IDFC", "AXIS", "UPI", "ATM", "EMI", "LIC", "NPS", "EPF", "IRCTC", "BSNL",
     "NACH", "ACH", "IMPS", "NEFT", "RTGS", "KFC", "IOB", "BOB", "UCO", "PNB", "HPCL", "BPCL", "IOCL", "MGB", "TGB", "CC", "PVT", "LTD")
-internal fun niceName(s: String): String {
+private val FOR_UPI = Regex("\\s+for\\s+upi$", RegexOption.IGNORE_CASE)
+internal fun niceName(raw: String): String {
+    // Some banks write "APPLE MEDIA SER for UPI": the last two words are the bank's, not the shop's name.
+    val s = raw.trim().replace(FOR_UPI, "")
     if (s.none { it.isLetter() }) return s
     // Word by word, so a half-capital name like "UNION Loan 0126" reads "Union Loan 0126" too.
     return s.split(" ").joinToString(" ") { w ->

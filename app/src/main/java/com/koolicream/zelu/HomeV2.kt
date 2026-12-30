@@ -317,7 +317,7 @@ private fun homeNumbers(rows: List<Row>, month: String, bankAccts: List<String>,
             Box(Modifier.weight(1f)) {
                 if (text.isEmpty()) Text(stringResource(R.string.home_type_placeholder), color = look.onHero.copy(alpha = 0.6f), fontSize = 15.sp)
                 BasicTextField(text, { text = it.take(40) }, singleLine = true, cursorBrush = SolidColor(look.onHero),
-                    textStyle = TextStyle(color = look.onHero, fontSize = 15.sp),
+                    textStyle = TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = look.onHero, fontSize = 15.sp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { save() }),
                     modifier = Modifier.fillMaxWidth().buttonLabel(stringResource(R.string.home_type_label)))
             }

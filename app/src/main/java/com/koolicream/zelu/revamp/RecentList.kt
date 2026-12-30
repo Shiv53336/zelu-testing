@@ -27,14 +27,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /** One row. [time] is already formatted ("1:05 PM"); [minute] is minutes since midnight, for the quiet gaps, or -1 when
@@ -57,7 +63,7 @@ fun RecentSection(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 32.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 22.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Today", color = ZColor.Ink, fontSize = 18.sp, letterSpacing = (-0.45).sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onSeeAll).buttonLabel("See all payments").padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center) { Text("See all", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
@@ -71,11 +77,12 @@ fun RecentSection(
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable internal fun RecentCard(today: List<RecentPay>, onPayment: (RecentPay) -> Unit, onLong: ((RecentPay) -> Unit)? = null,
                                     quiet: Boolean = true, compact: Boolean = false) {
-    val rail = ZColor.Ink.copy(alpha = 0.15f)
-    Column(Modifier.fillMaxWidth()
-        .shadow(if (ZTheme.dark) 0.dp else 3.dp, RoundedCornerShape(24.dp), ambientColor = Color(0x14141414), spotColor = Color(0x14141414))
-        .clip(RoundedCornerShape(24.dp)).background(ZColor.Card).padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 4.dp)) {
-        if (today.isEmpty()) Text("No payments yet today.", color = ZColor.Muted, fontSize = 14.sp, modifier = Modifier.padding(4.dp, 16.dp))
+    val rail = if (!compact) ZColor.Ink.copy(alpha = 0.15f) else if (ZTheme.dark) Color(0xFF2A2A2A) else Color(0xFFEBEBEB)
+    PlainSpacing(compact) { Column(Modifier.fillMaxWidth()
+        // The design's Payments cards lie flat on the page; Home's have a soft shadow.
+        .then(if (compact) Modifier else Modifier.homeShadow(24.dp))
+        .clip(RoundedCornerShape(24.dp)).background(ZColor.Card).padding(horizontal = if (compact) 8.dp else 16.dp, vertical = if (compact) 4.dp else 8.dp)) {
+        if (today.isEmpty()) Text("No payments yet today.", color = RevMuted, fontSize = 14.sp, modifier = Modifier.padding(4.dp, 16.dp))
         today.forEachIndexed { i, p ->
             // A gap only between two payments whose times are both known: an unknown time is not midnight.
             if (quiet && i > 0 && p.minute >= 0 && today[i - 1].minute >= 0) {
@@ -84,25 +91,30 @@ fun RecentSection(
             }
             TimelineRow(p, i, first = i == 0, last = i == today.lastIndex, rail = rail, compact = compact, onLong = onLong?.let { { it(p) } }) { onPayment(p) }
         }
-    }
+    } }
 }
+
+/** Payments' letters as in its design: normal spacing (the other pages are slightly tighter), each line centred in its height. */
+@Composable internal fun PlainSpacing(on: Boolean = true, body: @Composable () -> Unit) =
+    if (on) androidx.compose.material3.ProvideTextStyle(androidx.compose.ui.text.TextStyle(letterSpacing = 0.012.em,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)), body) else body()
 
 @Composable private fun QuietGap(hours: Int, rail: Color) {
     Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.width(TimeW + 12.dp))
+        Spacer(Modifier.width(TimeW + 10.dp))   // the same line as the rail
         androidx.compose.foundation.Canvas(Modifier.width(RailW).fillMaxHeight()) {
             var y = 0f; val dash = 3.dp.toPx()
             while (y < size.height) { drawRect(rail, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, dash)); y += dash * 2 }
         }
-        Spacer(Modifier.width(12.dp))
-        Text("$hours h quiet", color = ZColor.Muted, fontSize = 12.sp)
+        Spacer(Modifier.width(10.dp))
+        Text("$hours h quiet", color = RevMuted, fontSize = 12.sp)
     }
 }
 
 /** The icon a payment shows in a list and on its own page, with its colour. */
 internal fun payIcon(unsorted: Boolean, received: Boolean, category: String): Pair<PhIcon, Color> = when {
     unsorted -> PhMore.Question to Gold
-    received -> RecentIn to InGreen
+    received -> RecentIn to Color(0xFF1E7A46)
     else -> (PhMore.forCategory(category) ?: PhMore.Receipt) to catColor(category)
 }
 
@@ -111,6 +123,12 @@ internal val InGreen: Color get() = if (ZTheme.dark) Color(0xFF5BC48A) else Colo
 
 /** "What was this?": the design's gold, darkened so small text reads at 4.5 to 1 on the card. */
 internal val AskGold: Color get() = ZColor.AmberInk
+
+/** The same words in a Payments row: the design's own gold. */
+private val RowGold: Color get() = if (ZTheme.dark) Color(0xFFD4B06A) else Gold
+
+/** The wash behind a two-tone icon: stronger in dark, where a light wash goes muddy. */
+internal fun payTile(tint: Color): Color = tint.copy(alpha = if (ZTheme.dark) 0.22f else 0.16f).compositeOver(ZColor.Card)
 
 /**
  * A payment's picture, the same in the list and on its page: the shop's own logo when Zelu has one, otherwise the
@@ -121,7 +139,8 @@ internal val AskGold: Color get() = ZColor.AmberInk
     val shape = if (circle) CircleShape else RoundedCornerShape(12.dp)
     if (brand.isNotBlank()) {
         payLogoFor(brand)?.let { logo ->
-            Box(Modifier.size(size).clip(shape).background(Color.White).border(1.dp, ZColor.Line.copy(alpha = 0.6f), shape)) {
+            Box(Modifier.size(size).clip(shape).background(Color.White)
+                .then(if (circle) Modifier.border(1.dp, ZColor.Line.copy(alpha = 0.6f), shape) else Modifier)) {
                 androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(logo), null, Modifier.fillMaxSize(),
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             }
@@ -129,7 +148,8 @@ internal val AskGold: Color get() = ZColor.AmberInk
         }
         BrandLogos.forName(brand)?.let { BrandTile(it, size, shape); return }
     }
-    PhTile(icon, tint, PhMove.RISE, play = play, delayMs = delayMs, tileSize = size, iconSize = iconSize, corner = if (circle) size / 2 else 12.dp, once = true)
+    PhTile(icon, tint, PhMove.RISE, play = play, delayMs = delayMs, tileSize = size, iconSize = iconSize, corner = if (circle) size / 2 else 12.dp, once = true,
+        tileColor = payTile(tint))
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -139,44 +159,52 @@ internal val AskGold: Color get() = ZColor.AmberInk
     val big = if (compact) 14.sp else 16.sp
     // The row grows with its text, and the rail grows with the row, so the line never breaks apart at large text.
     Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).heightIn(min = if (compact) 64.dp else 60.dp).zPress()
-        .then(if (onLong != null) Modifier.combinedClickable(onLongClick = onLong, onLongClickLabel = "Pick several", onClick = onTap) else Modifier.clickable(onClick = onTap)),
+        .then(if (compact) Modifier.clip(RoundedCornerShape(12.dp)) else Modifier)
+        .then(if (onLong != null) Modifier.combinedClickable(onLongClick = onLong, onLongClickLabel = "Pick several", onClick = onTap) else Modifier.clickable(onClick = onTap))
+        .padding(horizontal = if (compact) 6.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically) {
         // The design's widths: a 54 wide time, lined up on the left. Drawn smaller at large text rather than cut:
         // a cut "11:4" is a wrong time, and a lost AM or PM is noon or midnight.
-        FitText(p.time, ZColor.Muted, if (compact) 11.5.sp else 11.5.sp, textAlign = if (compact) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End,
-            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.width(TimeW), minScale = 0.4f)
-        Spacer(Modifier.width(if (compact) 4.dp else 6.dp))
+        FitText(p.time, if (compact && !ZTheme.dark) Color(0xFF767676) else RevMuted, 11.5.sp, textAlign = if (compact) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.End,
+            style = if (compact) androidx.compose.ui.text.TextStyle.Default else androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.width(TimeW), minScale = 0.4f)
+        Spacer(Modifier.width(if (compact) 8.dp else 6.dp))
         // The rail with its dot. The line runs right up to the dot and stops at the first and last one.
         androidx.compose.foundation.Canvas(Modifier.width(RailW + 8.dp).fillMaxHeight()) {
             val cx = size.width / 2; val cy = size.height / 2; val w = RailW.toPx()
             val top = if (first) cy else 0f; val bottom = if (last) cy else size.height
             if (bottom > top) drawRect(rail, androidx.compose.ui.geometry.Offset(cx - w / 2, top), androidx.compose.ui.geometry.Size(w, bottom - top))
             if (!compact) drawCircle(ZColor.Card, 9.dp.toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
-            drawCircle(if (p.unsorted) Gold else ZColor.Ink, (if (compact) 4.dp else 5.dp).toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
+            drawCircle(if (p.unsorted) (if (compact) RowGold else Gold) else ZColor.Ink, (if (compact) 4.dp else 5.dp).toPx(), androidx.compose.ui.geometry.Offset(cx, cy))
         }
         Spacer(Modifier.width(if (compact) 8.dp else 6.dp))
         if (p.picked || Picking.active && onLong != null) PickBox(p.picked)
         else PayMark(p.brand, icon, tint, 44.dp, 22.dp, play = p.id, delayMs = 200 + index.coerceAtMost(4) * 50)
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
         Column(Modifier.weight(1f)) {
             val strike = if (p.off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null
-            Text(p.name, color = if (p.off) ZColor.Muted else ZColor.Ink, fontSize = big, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(p.name, color = if (p.off) RevMuted else ZColor.Ink, fontSize = big, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 textDecoration = strike)
             when {
-                p.off -> Text("Not counted", color = ZColor.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                p.unsorted -> Text("What was this?", color = AskGold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                p.off -> Text("Not counted", color = RevMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                p.unsorted -> FitText("What was this?", if (compact) RowGold else RevMuted, 13.sp, fontWeight = if (compact) FontWeight.SemiBold else FontWeight.Normal, minScale = 0.6f,
+                    style = androidx.compose.material3.LocalTextStyle.current)
                 else -> {
                     // A payment with no name is called by its category, so the second line doesn't say it again.
-                    val second = listOf(if (p.name == p.category) "" else p.category, p.method).filter { it.isNotBlank() }.joinToString(" · ")
-                    if (second.isNotBlank()) Text(second, color = ZColor.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val cat = if (p.name == p.category) "" else p.category
+                    // When the line has no room, "HDFC card" becomes "HDFC", then the category stands alone, rather than "HD…".
+                    var tight by remember(cat, p.method) { mutableIntStateOf(0) }
+                    val how = if (tight == 0) p.method else if (tight == 1) p.method.removeSuffix(" card") else ""
+                    val second = listOf(cat, how).filter { it.isNotBlank() }.joinToString(" · ").ifEmpty { p.method }
+                    if (second.isNotBlank()) Text(second, color = RevMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { if (it.hasVisualOverflow && tight < 2) tight++ })
                 }
             }
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(if (compact) 8.dp else 10.dp))
         // The amount has its own column: never wider than about a third of the row, drawn smaller rather than cut or
         // broken in two when it is very large, so the payee's name always keeps its room.
-        FitText(if (Privacy.hideBalance) Privacy.MASK else (if (p.received) "+" else "") + money(p.amount), color = if (p.off) ZColor.Muted else if (p.received) InGreen else ZColor.Ink,
-            fontSize = big, fontWeight = FontWeight.SemiBold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum",
+        FitText(if (Privacy.hideBalance) Privacy.MASK else (if (p.received) "+" else "") + money(p.amount), color = if (p.off) RevMuted else if (p.received) InGreen else ZColor.Ink,
+            fontSize = big, fontWeight = FontWeight.SemiBold, style = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, fontFeatureSettings = "tnum",
                 textDecoration = if (p.off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null),
             modifier = Modifier.widthIn(max = 110.dp))
     }

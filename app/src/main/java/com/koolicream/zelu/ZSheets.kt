@@ -35,9 +35,11 @@ import androidx.compose.ui.unit.sp
 /** A sheet from the bottom: a handle, rounded top, the card colour. Drag down, tap outside or Back closes it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun ZSheet(onDismiss: () -> Unit, state: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                                color: Color = ZColor.Card, content: @Composable ColumnScope.() -> Unit) {
+                                color: Color = ZColor.Card, slimHandle: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = color, tonalElevation = 0.dp,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), contentWindowInsets = { WindowInsets(0) }) {
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), contentWindowInsets = { WindowInsets(0) }, scrimColor = Color.Black.copy(alpha = 0.4f),
+        // slimHandle: the design's small bar close to the top.
+        dragHandle = { if (slimHandle) Box(Modifier.padding(vertical = 8.dp).size(40.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(ZColor.Line)) else androidx.compose.material3.BottomSheetDefaults.DragHandle() }) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding(), content = content)
     }
 }
@@ -155,7 +157,7 @@ internal fun initials(name: String): String =
         }
         b("−", value > min) { onChange(value - 1) }
         Text("$value", color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.widthIn(min = 32.dp))
+            style = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, fontFeatureSettings = "tnum"), modifier = Modifier.widthIn(min = 32.dp))
         b("+", value < max) { onChange(value + 1) }
     }
 }

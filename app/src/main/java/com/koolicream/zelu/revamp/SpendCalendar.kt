@@ -129,6 +129,8 @@ internal fun SpendCalendarScreen(
     embedded: Boolean = false,
     // No payments yet: plain days, no heat, no bills strip, today only outlined.
     blank: Boolean = false,
+    // False for the moment the bills are still being worked out, so it never says "No bills" first.
+    billsKnown: Boolean = true,
 ) {
     val still = rememberReduceMotion()
     var view by remember { mutableStateOf(1) }               // 0 week, 1 month, 2 year
@@ -195,7 +197,7 @@ internal fun SpendCalendarScreen(
                             onDay = { d -> if (live) { sel = d; tileRects[d.d]?.let { open(Pop.Day(d), it) } } },
                             onBills = { if (live) open(Pop.Bills, footRect) },
                             clock = if (live) clock else ({ 2000f }), tileRects = if (live) tileRects else HashMap(), onFoot = { if (live) footRect = it },
-                            selected = (pop as? Pop.Day)?.date, blank = blank, arrows = !embedded)
+                            selected = (pop as? Pop.Day)?.date, blank = blank, arrows = !embedded, billsKnown = billsKnown)
                     }
                     Box(Modifier.graphicsLayer {
                         val k = Out.transform((clock() / 550f).coerceIn(0f, 1f))
@@ -337,12 +339,13 @@ private fun MonthPage(
     y: Int, m: Int, today: CalDate, sel: CalDate, weekOnly: Boolean,
     spendOn: (CalDate) -> Double, billsIn: (Int, Int) -> List<CalBill>,
     onPrev: () -> Unit, onNext: () -> Unit, onDay: (CalDate) -> Unit, onBills: () -> Unit,
-    clock: () -> Float, tileRects: HashMap<Int, Rect>, onFoot: (Rect) -> Unit, selected: CalDate?, blank: Boolean = false, arrows: Boolean = true,
+    clock: () -> Float, tileRects: HashMap<Int, Rect>, onFoot: (Rect) -> Unit, selected: CalDate?, blank: Boolean = false, arrows: Boolean = true, billsKnown: Boolean = true,
 ) {
     val n = daysIn(y, m); val first = firstCol(y, m)
     val spend = (1..n).map { spendOn(CalDate(y, m, it)) }
     val levelOf = remember(spend) { dayLevels(spend) }
     val bills = billsIn(y, m)
+    val billsOn = remember(bills) { bills.groupBy { it.date } }
     val selRow = if (sel.y == y && sel.m == m) (first + sel.d - 1) / 7 else 0
     val shape = RoundedCornerShape(22.dp)
     val surf = ZColor.Card
@@ -380,14 +383,14 @@ private fun MonthPage(
                         }) {
                             if (d in 1..n) {
                                 val date = CalDate(y, m, d)
-                                DayTile(date, today, spend[d - 1], levelOf(spend[d - 1]), bills.filter { it.date == date }, selected == date,
+                                DayTile(date, today, spend[d - 1], levelOf(spend[d - 1]), billsOn[date].orEmpty(), selected == date,
                                     blank = blank, mod = Modifier.onGloballyPositioned { tileRects[d] = it.boundsInRoot() }) { onDay(date) }
                             }
                         }
                     }
                 }
             }
-            if (!blank) BillsFooter(bills, today, Modifier.onGloballyPositioned { onFoot(it.boundsInRoot()) }, onBills)
+            if (!blank) BillsFooter(bills, billsKnown, today, Modifier.onGloballyPositioned { onFoot(it.boundsInRoot()) }, onBills)
         }
         PageCurl(Modifier.align(Alignment.BottomEnd))
         }
@@ -439,8 +442,6 @@ private fun DayTile(date: CalDate, today: CalDate, spent: Double, level: Int, bi
     }
 }
 
-private val BILL_TINTS = listOf(Color(0xFF2F7FD8), Color(0xFFD9822B), Color(0xFF2E9E6B), Color(0xFF8E5BD9), Color(0xFFD9488A), Color(0xFF3AA7B5))
-
 // Brand logo when Zelu has one for the payee; otherwise the category's Phosphor icon.
 @Composable private fun BillMark(b: CalBill, size: Dp, ring: Dp = 0.dp, radius: Dp = size * 0.3f) = PayeeMark(b.name, b.category, size, ring, radius, b)
 
@@ -452,26 +453,25 @@ private val BILL_TINTS = listOf(Color(0xFF2F7FD8), Color(0xFFD9822B), Color(0xFF
             .then(if (ring > 0.dp) Modifier.border(ring, ZColor.Card, shape) else Modifier)) { BrandTile(b, size, shape) }
         return
     }
-    // A repeating bill with no logo and no real category: its own initial on a tint picked by name, so Gym and LIC differ.
-    val generic = category == "Bills" || category == "Other" || category.isBlank()
+    // Never a bare letter: a payment with no real category gets the plain question mark, as in Payments.
+    val cat = if (category == "Other") "" else category
     Box(Modifier.size(size).shadow(2.dp, shape, ambientColor = Teal.shadow.copy(alpha = 0.16f), spotColor = Teal.shadow.copy(alpha = 0.16f))
-        .clip(shape).background(if (logo != null) Color.White else if (bill?.icon != null) ZColor.Card else if (generic) lerp(ZColor.Card, BILL_TINTS[Math.floorMod(name.lowercase().hashCode(), BILL_TINTS.size)], 0.22f) else lerp(ZColor.Card, catColor(category), 0.15f))
+        .clip(shape).background(if (logo != null) Color.White else if (bill?.icon != null) ZColor.Card else lerp(ZColor.Card, catColor(cat), 0.15f))
         .then(if (ring > 0.dp) Modifier.border(ring, ZColor.Card, shape) else Modifier), contentAlignment = Alignment.Center) {
-        if (logo != null) Image(painterResource(logo), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (logo != null) Image(painterResource(logo), null, Modifier.fillMaxSize().padding(ring), contentScale = ContentScale.Crop)
         else if (bill?.icon != null) InkDuo(bill.icon, size * 0.62f, bill.tint)
-        else if (generic && name.isNotBlank()) Text(name.trim().take(1).uppercase(), fontSize = (size.value * 0.46f).sp, fontWeight = FontWeight.SemiBold, color = ZColor.Ink)
-        else CatGlyph(category, size * 0.6f)
+        else CatGlyph(cat, size * 0.6f)
     }
 }
 
-@Composable private fun BillsFooter(bills: List<CalBill>, today: CalDate, mod: Modifier, onTap: () -> Unit) {
+@Composable private fun BillsFooter(bills: List<CalBill>, known: Boolean, today: CalDate, mod: Modifier, onTap: () -> Unit) {
     val left = bills.count { stateOf(it, today) != BillState.PAID }
     Column(mod.fillMaxWidth().padding(top = 2.dp)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(ZColor.Line))
         Row(Modifier.fillMaxWidth().clickable(enabled = bills.isNotEmpty(), onClick = onTap).padding(start = 4.dp, end = 30.dp, top = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (bills.isEmpty()) "No bills this month" else "${bills.size} bill${if (bills.size > 1) "s" else ""} this month",
+                Text(if (!known) "Bills this month" else if (bills.isEmpty()) "No bills this month" else "${bills.size} bill${if (bills.size > 1) "s" else ""} this month",
                     fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = ZColor.Ink, maxLines = 2)
                 Text(if (bills.isEmpty()) "Tap a day to see its payments" else "${money(bills.sumOf { it.amount })} in total · " + (if (left == 0) "all paid" else "$left to pay"),
                     fontSize = 13.sp, color = RevMuted)
