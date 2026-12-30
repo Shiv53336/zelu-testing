@@ -38,7 +38,11 @@ internal fun payingRows(rows: List<Row>): List<Row> {
  */
 internal fun billsBetween(d: BillData, from: String, to: String): BillMonth {
     val rows = payingRows(d.rows)
-    val src = BillSources(withYourChanges(d.bills, d.extras), rows, d.plan, d.spotted, d.ticked, d.loans, d.mandates)
+    // A bill you removed doesn't come back because its payments repeat, or an autopay has its name.
+    val gone = if (d.extras.gone.isEmpty()) emptyList() else d.bills.filter { billKey(it) in d.extras.gone }.mapNotNull { it.counterparty?.trim()?.takeIf { n -> n.length >= 3 } }.distinct()
+    fun removed(name: String) = gone.any { it.equals(name.trim(), ignoreCase = true) || FixedPlan.samePayee(name, it) }
+    val src = BillSources(withYourChanges(d.bills, d.extras), rows, d.plan, if (gone.isEmpty()) d.spotted else d.spotted.filter { !removed(it.payee.ifBlank { it.name }) }, d.ticked, d.loans,
+        if (gone.isEmpty()) d.mandates else d.mandates.filter { !removed(it.merchant) })
     if (from > d.today) {
         val guesses = cardGuesses(src.bills, d.today, MonthCycle.range(MonthCycle.monthOf(d.today)).second, from, to)
         return billsNextMonth(withYourChanges(src.next(from, to) + guesses, d.extras).filter { it.dueDate in from..to }, guesses.mapTo(HashSet()) { it.id }, from, to)

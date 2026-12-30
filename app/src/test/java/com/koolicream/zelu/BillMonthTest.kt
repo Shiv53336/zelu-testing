@@ -222,4 +222,14 @@ class BillMonthTest {
         assertEquals(1, billsBetween(d, from, to).paid.size)
         assertEquals("2027-01-11", billsBetween(d, "2026-12-30", "2027-01-28").all.single().bill.dueDate)
     }
+
+    @Test fun aRemovedBillDoesNotComeBackByItself() {
+        val gym = b("man-17-2026-12", today, 1500.0, "Gym membership", recurring = true); val jan = "2026-12-30" to "2027-01-28"
+        val auto = Mandate("m", "Gym membership", 1500.0, "HDFC 5997", "active", "2027-01-20", 0L, 0L, "", "")
+        val d = BillData(listOf(gym), emptyList(), emptyMap(), today, spotted = listOf(item("s", "Gym membership", 1500.0, 20, "Gym membership"), item("t", "Tuition", 900.0, 22, "Tuition")), mandates = listOf(auto))
+        assertEquals(listOf("Gym membership", "Tuition"), billsBetween(d, from, to).left.map { it.bill.counterparty })
+        val r = d.copy(extras = BillExtras(gone = setOf("man-17")))
+        assertEquals(listOf("Tuition"), billsBetween(r, from, to).left.map { it.bill.counterparty })
+        assertTrue(billsBetween(r, jan.first, jan.second).all.none { it.bill.counterparty == "Gym membership" })
+    }
 }
