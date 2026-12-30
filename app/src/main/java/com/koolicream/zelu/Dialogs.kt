@@ -560,7 +560,7 @@ import androidx.compose.ui.window.Dialog
     var color by remember { mutableStateOf(colors[5]) }
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp)
-            .heightIn(max = 640.dp).verticalScroll(rememberScrollState())) {
+            .heightIn(max = popMax(640.dp)).verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.new_category), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {

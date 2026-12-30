@@ -1338,3 +1338,9 @@ private fun sstep(a: Float, b: Float, x: Float): Float { val k = ((x - a) / (b -
         }
     }
 }
+
+// A pop-up's tallest size: what it asks for, but never more than 85% of the screen, so long ones scroll instead of running off.
+@Composable internal fun popMax(max: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
+    val h = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.85f
+    return if (max.value < h) max else h.dp
+}
