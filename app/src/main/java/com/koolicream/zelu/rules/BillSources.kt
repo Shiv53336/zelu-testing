@@ -8,20 +8,15 @@ package com.koolicream.zelu
  *  5 days is not added again. */
 internal fun scheduledDues(ctx: android.content.Context, sms: List<Reminder>, rows: List<Row>, today: String): List<Reminder> =
     // Loan EMIs a month after the last one (impliedDues also covers autopays, which the SMS bills already hold).
-    scheduledDues(sms, rows, today, Storage.loadFixedPlan(ctx), Storage.notFixed(ctx), impliedDues(ctx, emptyList(), emptyList(), rows, today))
+    scheduledDues(sms, rows, today, Storage.loadFixedPlan(ctx), Storage.notFixed(ctx), impliedDues(ctx, emptyList(), emptyList(), rows, today), Storage.fixedPaid(ctx))
 
-/** The same from what is stored: your [plan], the payees you said are [notFixed], and each loan's next EMI ([emis]). */
-internal fun scheduledDues(sms: List<Reminder>, rows: List<Row>, today: String, plan: List<FixedItem>, notFixed: Set<String>, emis: List<Reminder>): List<Reminder> {
+/** The same from what is stored: your [plan] and what you [ticked] in it, the payees you said are [notFixed], and each
+ *  loan's next EMI ([emis]). */
+internal fun scheduledDues(sms: List<Reminder>, rows: List<Row>, today: String, plan: List<FixedItem>, notFixed: Set<String>, emis: List<Reminder>,
+                           ticked: Set<String> = emptySet()): List<Reminder> {
     val out = sms.toMutableList()
-    fun known(name: String, date: String): Boolean {
-        if (name.isBlank()) return false
-        val b = name.lowercase(); val w = b.split(Regex("[^a-z0-9]+")).firstOrNull { it.length >= 3 } ?: b
-        return out.any { r -> val a = (r.counterparty ?: "").lowercase()
-            a.isNotBlank() && (a.contains(w) || b.contains(a.split(Regex("[^a-z0-9]+")).firstOrNull { it.length >= 3 } ?: a)) &&
-                kotlin.math.abs(Dates.daysBetween(r.dueDate, date)) <= 5 }
-    }
-    fun addAll(list: List<Reminder>) = list.forEach { if (!known(it.counterparty ?: "", it.dueDate)) out += it }
-    addAll(planReminders(plan, rows, today))
+    fun addAll(list: List<Reminder>) { val before = out.toList(); list.forEach { if (!alreadyListed(before, it)) out += it } }
+    addAll(planReminders(plan, rows, today, ticked = ticked))
     addAll(emis.map { it.copy(source = "loan", recurring = false) }
         .map { r -> r.copy(done = rows.any { it.direction == Dir.DEBIT && it.date.take(7) == r.dueDate.take(7) && it.date >= Dates.shiftDays(r.dueDate, -5) &&
             (it.counterparty ?: "") == r.counterparty }) })
@@ -30,14 +25,33 @@ internal fun scheduledDues(sms: List<Reminder>, rows: List<Row>, today: String, 
     return out
 }
 
+/**
+ * Whether [bill] is already on [list], told by another source: the same name ("Jio" and "Jio fiber"), or the same first word
+ * for about the same amount, within 5 days. "House help" is not "House rent", and two loans of one bank are two loans.
+ */
+internal fun alreadyListed(list: Collection<Reminder>, bill: Reminder): Boolean {
+    fun plain(s: String?) = (s ?: "").lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+    fun word(w: List<String>) = w.firstOrNull { it.length >= 3 } ?: w.first()
+    val b = plain(bill.counterparty)
+    if (b.isEmpty()) return false
+    return list.any { r ->
+        val a = plain(r.counterparty)
+        if (a.isEmpty() || kotlin.math.abs(Dates.daysBetween(r.dueDate, bill.dueDate)) > 5) return@any false
+        val na = a.last().takeIf { it.length >= 3 && it.all(Char::isDigit) }; val nb = b.last().takeIf { it.length >= 3 && it.all(Char::isDigit) }
+        if (na != null && nb != null && na != nb) return@any false
+        val near = minOf(r.amount, bill.amount) >= maxOf(r.amount, bill.amount) * 0.6
+        a.containsAll(b) || b.containsAll(a) || (near && (word(a) in b.joinToString(" ") || word(b) in a.joinToString(" ")))
+    }
+}
+
 /** Fixed-plan items paid every 3, 6 or 12 months, as dues on their next date (this month's, if it falls now). A payment to
  *  the item's payee that month marks it paid. */
-internal fun planReminders(items: List<FixedItem>, rows: List<Row>, today: String, source: String = "plan"): List<Reminder> = items.filter { it.every <= 1 || it.months.isNotEmpty() }.mapNotNull { i ->
+internal fun planReminders(items: List<FixedItem>, rows: List<Row>, today: String, source: String = "plan", ticked: Set<String> = emptySet()): List<Reminder> = items.filter { it.every <= 1 || it.months.isNotEmpty() }.mapNotNull { i ->
     var ym = today.take(7); var g = 0
     while (!FixedPlan.dueIn(i, ym) && g++ < 12) ym = Dates.shiftMonth(ym, 1)
     if (!FixedPlan.dueIn(i, ym)) return@mapNotNull null
     val d = ym + "-" + i.day.coerceIn(1, Dates.daysInMonth(ym)).toString().padStart(2, '0')
-    val paid = FixedPlan.paidBy(i, ym, rows) != null
+    val paid = FixedPlan.isPaid(i, ym, rows, ticked)
     Reminder("$source-${i.id.ifBlank { i.payee }}-$ym", d, i.amount, null, i.name, "", false, "$source:${i.every}", source, paid)
 }
 
