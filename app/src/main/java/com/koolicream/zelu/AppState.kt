@@ -129,6 +129,8 @@ class AppState(app: Application, private val handle: SavedStateHandle) : Android
     var view by saved("view", Tab.of(context.getSharedPreferences("zelu_ui", android.content.Context.MODE_PRIVATE).getString("start", Tab.LEDGER.key)))
     var period by saved("period", "month")
     var month by saved("month", Dates.todayMonth())
+    // Home's longer periods that the other tabs don't have (12 months, all time, your own dates): see home/HomePeriods.kt.
+    var homeExtra by saved("homeExtra", "")
     var account by saved("account", "All")
     var daySel by saved("daySel", 0)
     var calOpen by mutableStateOf(false)

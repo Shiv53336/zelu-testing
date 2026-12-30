@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.sp
 // One shared period for Home, Payments, Insights and Bills. It is AppState's existing `period` ("month", "3m", "6m",
 // "year") and `month` ("2026-12"); nothing new is stored. A range always ends with the running month.
 
-internal val InGold = Color(0xFFC8A04E)
-internal val RevInk get() = if (ZTheme.dark) Color(0xFFF2F2F2) else Color(0xFF141414)
+internal val InGold get() = Look.colors.accent
+internal val RevInk get() = Look.colors.ink
 
 internal object Period {
     private val SHORT = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")

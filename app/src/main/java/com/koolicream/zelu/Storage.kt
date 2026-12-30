@@ -884,6 +884,9 @@ object Storage {
     }
 
     /** A balance typed on Home's "Add your bank balance", as of now. */
+    /** When each balance you typed was typed: a balance carrying one of these times is yours, not the bank's. */
+    fun typedBalanceTimes(context: Context): Set<Long> = synchronized(lock) { readKv(context, TYPED_BAL_FILE).values.mapNotNull { it.second.toLongOrNull() }.toSet() }
+
     fun saveTypedBalance(context: Context, key: String, amount: Double): Unit = synchronized(lock) {
         val kv = readKv(context, TYPED_BAL_FILE).toMutableMap()
         kv[key] = amount.toString() to System.currentTimeMillis().toString()
