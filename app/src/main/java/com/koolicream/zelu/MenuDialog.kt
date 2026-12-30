@@ -624,9 +624,10 @@ private fun MenuPage(s: AppState, v: Filtered) {
             }
         }
 
-        if (leadPick) Dialog(onDismissRequest = { leadPick = false }) {
+        // Choices rise from the bottom, like every newer choice in the app.
+        if (leadPick) ZSheet(onDismiss = { leadPick = false }) {
             val cur = NotifyPrefs.leadIndex(context)
-            Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(vertical = 10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                 Text(stringResource(R.string.remind_me), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
                 NotifyPrefs.LEAD_PRESETS.forEachIndexed { i, (label, _) ->
@@ -640,8 +641,8 @@ private fun MenuPage(s: AppState, v: Filtered) {
             }
         }
 
-        if (heroPick) Dialog(onDismissRequest = { heroPick = false }) {
-            Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(vertical = 10.dp)) {
+        if (heroPick) ZSheet(onDismiss = { heroPick = false }) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).padding(vertical = 10.dp)) {
                 Text("Home chart", color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
                 HeroStyle.options.forEach { (key, label) ->
@@ -655,8 +656,8 @@ private fun MenuPage(s: AppState, v: Filtered) {
                 }
             }
         }
-        if (startPick) Dialog(onDismissRequest = { startPick = false }) {
-            Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(vertical = 10.dp)) {
+        if (startPick) ZSheet(onDismiss = { startPick = false }) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).padding(vertical = 10.dp)) {
                 Text(stringResource(R.string.open_zelu_on), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
                 START_PAGES.forEach { (key, label) ->

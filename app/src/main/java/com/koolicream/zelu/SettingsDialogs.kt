@@ -60,8 +60,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun EraseDialog(s: AppState) {
     with(s) {
-        if (eraseOpen) Dialog(onDismissRequest = { eraseOpen = false }) {
-            Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp)) {
+        if (eraseOpen) ZSheet(onDismiss = { eraseOpen = false }) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).padding(20.dp)) {
                 Text(stringResource(R.string.erase_everything), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 MutedText(stringResource(R.string.deletes_all_zelu_data_on), 13)
@@ -190,8 +190,8 @@ internal fun ReportAddressDialog(s: AppState) {
     with(s) {
         if (emailOpen) {
             var addr by remember { mutableStateOf(Storage.reportEmail(context)) }
-            Dialog(onDismissRequest = { emailOpen = false }) {
-                Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp)) {
+            ZSheet(onDismiss = { emailOpen = false }) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).padding(20.dp)) {
                     Text(stringResource(R.string.report_address), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
                     MutedText(stringResource(R.string.problem_reports_are_emailed_here), 12)
@@ -216,8 +216,8 @@ internal fun ReportAddressDialog(s: AppState) {
 @Composable
 internal fun PrivacyDialog(s: AppState) {
     with(s) {
-        if (privacyOpen) Dialog(onDismissRequest = { privacyOpen = false }) {
-            Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp).heightIn(max = popMax(620.dp))) {
+        if (privacyOpen) ZSheet(onDismiss = { privacyOpen = false }) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).padding(20.dp).heightIn(max = popMax(620.dp))) {
                 Text(stringResource(R.string.privacy_policy), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
                 MutedText(stringResource(R.string.last_updated) + PrivacyText.UPDATED, 12)
@@ -264,8 +264,8 @@ internal fun CrashDialog(s: AppState) {
         // After a crash, offer once to send the details. The email opens as a draft; nothing goes out unless the user sends it.
         if (crashAsk) {
             fun seen() { crashAsk = false; scope.launch(Dispatchers.IO) { CrashLog.markSeen(context) } }
-            Dialog(onDismissRequest = { seen() }) {
-                Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp)) {
+            ZSheet(onDismiss = { seen() }) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).padding(20.dp)) {
                     Text(stringResource(R.string.zelu_closed_unexpectedly), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
                     MutedText(stringResource(R.string.sorry_sending_the_error_details), 13)
@@ -295,8 +295,8 @@ internal fun ReportDialog(s: AppState) {
             val crash = remember { CrashLog.last(context) }
             var withCrash by remember { mutableStateOf(crash != null) }
             val to = remember { Storage.reportEmail(context) }
-            Dialog(onDismissRequest = { reportOpen = false }) {
-                Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp)
+            ZSheet(onDismiss = { reportOpen = false }) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).padding(20.dp)
                     .heightIn(max = popMax(620.dp)).verticalScroll(rememberScrollState())) {
                     Text(stringResource(R.string.report_a_problem), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(4.dp))
@@ -388,8 +388,8 @@ internal fun RestoreDialog(s: AppState) {
             var pw by remember(uri) { mutableStateOf("") }
             var wrong by remember(uri) { mutableStateOf(false) }
             var restoring by remember(uri) { mutableStateOf(false) }
-            Dialog(onDismissRequest = { restoreUri = null }) {
-                Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp)) {
+            ZSheet(onDismiss = { restoreUri = null }) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).padding(20.dp)) {
                     Text(stringResource(R.string.restore_this_backup), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     MutedText(stringResource(R.string.replaces_everything_on_this_phone), 13)
@@ -445,8 +445,8 @@ internal fun RestoreDialog(s: AppState) {
 @Composable
 internal fun ThemeDialog(s: AppState) {
     with(s) {
-        if (themeOpen) Dialog(onDismissRequest = { themeOpen = false }) {
-            Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(vertical = 10.dp)
+        if (themeOpen) ZSheet(onDismiss = { themeOpen = false }) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).padding(vertical = 10.dp)
                 .heightIn(max = popMax(620.dp)).verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.theme), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
