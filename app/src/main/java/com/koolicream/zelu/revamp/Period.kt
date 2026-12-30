@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -166,8 +167,7 @@ internal fun kMoney(v: Double) = when {
                     val on = k == range
                     Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (on) ZColor.Card else Color.Transparent)
-                        .clickable(role = Role.RadioButton) { range = k; if (k != "month") year = nowYear }
-                        .semantics { contentDescription = v + if (on) ", selected" else "" }, contentAlignment = Alignment.Center) {
+                        .choice(on) { range = k; if (k != "month") year = nowYear }, contentAlignment = Alignment.Center) {
                         Text(v, color = if (on) ZColor.Ink else ZColor.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
@@ -194,7 +194,7 @@ internal fun kMoney(v: Double) = when {
                             .clip(RoundedCornerShape(16.dp))
                             .background(when { t.selected -> ZColor.Ink.copy(alpha = 0.10f); range != "month" && inRange -> InGold.copy(alpha = 0.14f)
                                 else -> ZColor.Ink.copy(alpha = 0.04f) })
-                            .clickable(enabled = t.enabled, role = Role.Button) {
+                            .selectable(selected = t.selected, enabled = t.enabled, role = Role.RadioButton) {
                                 if (range == "month") { s.period = "month"; s.month = t.month } else { s.period = range; s.month = now }
                                 s.daySel = 0; close()
                             }

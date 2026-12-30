@@ -1,5 +1,7 @@
 package com.koolicream.zelu
 
+import androidx.compose.foundation.selection.toggleable
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -69,7 +71,7 @@ import androidx.compose.ui.unit.sp
 
 /** The one chip: a small pill inside a 48dp tap area. Picked = the theme colour; otherwise the page colour with a thin line. */
 @Composable internal fun ZChip(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.heightIn(min = 48.dp).clip(zRound(20.dp)).clickable { onClick() }, contentAlignment = Alignment.Center) {
+    Box(modifier.heightIn(min = 48.dp).clip(zRound(20.dp)).toggleable(value = on, role = androidx.compose.ui.semantics.Role.Checkbox) { onClick() }, contentAlignment = Alignment.Center) {
         Text(text, color = if (on) ZColor.AccentInk else ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
             modifier = Modifier.clip(zRound(20.dp)).background(if (on) ZColor.Accent else ZColor.Paper)
                 .border(1.dp, if (on) ZColor.Accent else ZColor.Line, zRound(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp))

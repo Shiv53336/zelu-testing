@@ -187,6 +187,21 @@ import androidx.compose.ui.window.Dialog
                     Spacer(Modifier.height(8.dp))
                 }
                 val sortIt: ((Row) -> Unit)? = if (onRecategorize != null && onNewCat != null) ({ r: Row -> sorting = r }) else null
+                // Nothing to list: say why and what to do, not a blank page.
+                if (sorted.isEmpty()) item {
+                    Column(Modifier.fillMaxWidth().padding(top = 40.dp, start = 12.dp, end = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (all.isEmpty()) "No payments yet" else "Nothing matches", color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        Spacer(Modifier.height(6.dp))
+                        Text(if (all.isEmpty()) "Payments show here once Zelu reads a bank message, or when you add one with the + button."
+                            else "Try fewer filters or a shorter search.", color = ZColor.Muted, fontSize = 14.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        if (all.isNotEmpty() && (q.isNotEmpty() || conds.isNotEmpty())) {
+                            Spacer(Modifier.height(14.dp))
+                            RvSecondaryButton("Clear search and filters", DIc.X) { q = ""; conds = emptyList() }
+                        }
+                    }
+                }
                 if (byDay == null) {
                     // By amount, the day headings give way to a plain ranking, each payment with its own date.
                     items(sorted, key = { it.id }) { TxnRow(it, false, onRowClick, onPickCategory = sortIt, lentTag = true) }
@@ -381,8 +396,10 @@ import androidx.compose.ui.window.Dialog
     var emiOpen by remember { mutableStateOf((saved["emi"] ?: "").isNotBlank()) }
     val months = (1..3).map { Dates.shiftMonth(Dates.todayMonth(), -it) }
     val mi = Analytics.monthlySpendIncome(rows, months, "All")
-    val avgIn = mi.sumOf { it.third } / 3.0
-    val avgSpent = mi.sumOf { it.second } / 3.0
+    // Divide by the months that have any money in them, so a first month isn't spread over three.
+    val seen = mi.count { it.second > 0 || it.third > 0 }.coerceAtLeast(1).toDouble()
+    val avgIn = mi.sumOf { it.third } / seen
+    val avgSpent = mi.sumOf { it.second } / seen
     val left = avgIn - avgSpent
     fun num(t: String) = t.replace(",", "").toDoubleOrNull() ?: 0.0
     val sipN = num(sip); val emiN = num(emi); val goalN = num(goal)

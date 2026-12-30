@@ -14,8 +14,8 @@ class TxnRowUiTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun showsPayeeAndAmount() {
-        val row = Row("ref-1", "2026-10-18", 34900, Dir.DEBIT, "SWIGGY", null, "", "AX-HDFCBK-S", "HDFC 5997", Kind.EXPENSE, "Food")
-        compose.setContent { TxnRow(row, false) {} }
+        val row = Row("ref-1", "2026-10-18", 34900, Dir.DEBIT, "SWIGGY", null, "", "AX-HDFCBK-S", "HDFC 0000", Kind.EXPENSE, "Food")
+        compose.setContent { TxnRow(row, false, onClick = {}) }
         compose.onNodeWithText("Swiggy").assertIsDisplayed()
         compose.onNodeWithText("−₹349").assertIsDisplayed()
     }

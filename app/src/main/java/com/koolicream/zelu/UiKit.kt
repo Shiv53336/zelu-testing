@@ -354,7 +354,8 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
 
 @Composable internal fun PickChip(label: String, selected: Boolean, lead: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     // The one chip look (see ZChip), with room for a small picture before the label.
-    Box(Modifier.heightIn(min = 48.dp).clip(zRound(20.dp)).clickable { onClick() }, contentAlignment = Alignment.Center) {
+    // Read as on or off by TalkBack, not only shown by its colour.
+    Box(Modifier.heightIn(min = 48.dp).clip(zRound(20.dp)).toggleable(value = selected, role = androidx.compose.ui.semantics.Role.Checkbox) { onClick() }, contentAlignment = Alignment.Center) {
         Row(Modifier.clip(zRound(20.dp)).background(if (selected) ZColor.Accent else ZColor.Paper)
             .border(1.dp, if (selected) ZColor.Accent else ZColor.Line, zRound(20.dp))
             .padding(start = if (lead != null) 8.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
