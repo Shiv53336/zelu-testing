@@ -531,10 +531,10 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                     // Payments is a long list that scrolls by itself (a LazyColumn). A list like that inside a page that also
                     // scrolls crashes the app, so on Payments the page stays still and the list fills the rest of the screen.
                     .then(if (view == Tab.PAYEES) Modifier else Modifier.verticalScroll(pageScroll))
-                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .then(if (view == Tab.PAYEES) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars))
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = when (view) { Tab.LEDGER -> 0.dp; Tab.PAYEES, Tab.DUES, Tab.SPEND -> 16.dp; else -> 18.dp })
-                    .padding(top = TopBarHeight + if (view == Tab.LEDGER) 0.dp else 8.dp, bottom = when (view) { Tab.PAYEES -> 0.dp; Tab.DUES, Tab.LEDGER -> 136.dp; else -> 120.dp }),
+                    .padding(horizontal = when (view) { Tab.LEDGER, Tab.PAYEES -> 0.dp; Tab.DUES, Tab.SPEND -> 16.dp; else -> 18.dp })
+                    .padding(top = TopBarHeight + if (view == Tab.LEDGER || view == Tab.PAYEES) 0.dp else 8.dp, bottom = when (view) { Tab.PAYEES -> 0.dp; Tab.DUES, Tab.LEDGER -> 136.dp; else -> 120.dp }),
             ) {
                 val advActiveTop = type != "all" || cat != "All" || query.isNotBlank() || account != "All" || excludeEmi
                 // Bills and Payments ask for messages access in their own cards.
@@ -692,7 +692,7 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                             monthlyBudget = monthlyBudget, onEditMonthly = { budgetDlg = true }, onOpenCategory = { open(Page.Category(it)) },
                             prevLabel = sameDaysLabel(month)) { title, rows -> drill = title to rows }
                     }
-                    Tab.PAYEES -> PaymentsPage(s, onAdd = { addNew = true }, modifier = Modifier.weight(1f))
+                    Tab.PAYEES -> PaymentsTab(s, Modifier.weight(1f))
                     Tab.INVEST -> InvestView(rows) { title, r -> drill = title to r }
                     Tab.DUES -> BillsScreen(s, book, pageScroll, accountBook)
                 }
