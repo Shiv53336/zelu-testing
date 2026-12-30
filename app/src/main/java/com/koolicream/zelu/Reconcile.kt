@@ -72,6 +72,7 @@ object Reconcile {
         return b - a in -CLOCK_LEEWAY_S..REVERSAL_WINDOW_S
     }
 
+    private val ATM_NOT_GIVEN = Regex("""\b(?:cash\s+not\s+dispensed|not\s+dispensed|atm\b[^.]{0,30}\b(?:reversal|reversed|failed))\b""", RegexOption.IGNORE_CASE)
     fun pairRefunds(rows: List<Row>, answers: Map<String, Boolean>): Paired {
         fun norm(x: String?) = (x ?: "").lowercase().filter { it.isLetterOrDigit() }
         val expenses = rows.filter { it.kind == Kind.EXPENSE }
@@ -86,6 +87,33 @@ object Reconcile {
             if (sameRef != null) {
                 remaining[sameRef.id] = (remaining[sameRef.id] ?: 0.0) - r.amount
                 paired[r.id] = sameRef.category
+                continue
+            }
+            // "reversal of UPI txn 636200000072": the money back names the failed payment's own reference.
+            val named = LONG_NUMBER.findAll(r.raw).map { it.value }.toSet().let { nums ->
+                if (nums.isEmpty()) null else expenses.firstOrNull { e -> !e.ref.isNullOrBlank() && e.ref in nums && (remaining[e.id] ?: 0.0) >= r.amount - 0.5 }
+            }
+            // "credited ... for ATM cash not dispensed on 24-12-26": the withdrawal that gave no cash, days before.
+            val atm = if (named != null || !ATM_NOT_GIVEN.containsMatchIn(r.raw)) null else expenses.firstOrNull { e ->
+                e.account == r.account && kotlin.math.abs(e.amount - r.amount) < 0.5 && e.date <= r.date && e.date >= Dates.shiftDays(r.date, -10) &&
+                    (remaining[e.id] ?: 0.0) >= r.amount - 0.5 && e.category == "ATM / Cash"
+            }
+            val known = named ?: atm
+            if (known != null) {
+                remaining[known.id] = (remaining[known.id] ?: 0.0) - r.amount
+                paired[r.id] = known.category
+                continue
+            }
+            // A part refund from the shop, on the same card or account it was paid from, within 60 days: offered for
+            // matching like a full one (the rules below only offered most of the amount back). Asked about first.
+            val rcn = norm(r.counterparty)
+            val part = if (rcn.length < 4 || r.account.isBlank()) null else expenses.filter { e ->
+                e.account == r.account && e.date <= r.date && e.date >= Dates.shiftDays(r.date, -60) && (remaining[e.id] ?: 0.0) >= r.amount - 0.5 &&
+                    e.amount - r.amount > 0.5 && norm(e.counterparty).let { ec -> ec.length >= 4 && (ec.contains(rcn) || rcn.contains(ec)) }
+            }.maxByOrNull { it.date }
+            if (part != null && kotlin.math.abs(part.amount - r.amount) >= 0.5 && r.amount < part.amount * 0.6) {
+                if (answers[r.id] == true) { remaining[part.id] = (remaining[part.id] ?: 0.0) - r.amount; paired[r.id] = part.category }
+                else suggest.add(r to part)
                 continue
             }
             // The same amount back on the same account within minutes of the spend: a failed ATM withdrawal or card
@@ -152,6 +180,17 @@ object Reconcile {
             } ?: continue
             used.add(match.id); move.add(d.id); move.add(match.id)
         }
+        // "NEFT to OWN ACCOUNT" from one bank, and days later "credited by NEFT" at your other bank: one move. A NEFT or
+        // cheque can take a few days to land, so the credit may come up to 5 days after the debit.
+        val ownDebits = rows.filter { it.direction == Dir.DEBIT && it.kind == Kind.TRANSFER && it.category == "Transfer" && it.account.isNotBlank() &&
+            OWN_WORDS.containsMatchIn((it.counterparty ?: "") + " " + it.raw) && Regex("(?i)\\b(?:own|self)\\b").containsMatchIn((it.counterparty ?: "") + " " + it.raw) }
+        for (d in ownDebits) {
+            val match = credits.firstOrNull { c ->
+                c.id !in used && c.id !in move && kotlin.math.abs(c.amount - d.amount) < 0.5 && c.account != d.account &&
+                    c.date >= d.date && c.date <= Dates.shiftDays(d.date, 5) && (c.counterparty.isNullOrBlank() || OWN_WORDS.containsMatchIn(c.counterparty))
+            } ?: continue
+            used.add(match.id); move.add(match.id)
+        }
         return rows.map { if (it.id in move) it.copy(kind = Kind.TRANSFER, category = "Transfer") else it }
     }
 
@@ -199,11 +238,16 @@ object Reconcile {
     fun dedupEchoes(rows: List<Row>): List<Row> {
         val drop = HashSet<String>()
         val debits = rows.filter { it.direction == Dir.DEBIT && it.account.isNotBlank() && !it.account.contains(" CC ") && it.kind == Kind.EXPENSE }
-        for ((_, g) in debits.groupBy { it.account + "|" + it.date + "|" + Math.round(it.amount * 100) }) {
+        // Grouped by the account's last digits: a UPI app names the account only by its number ("Paid from State Bank of
+        // India XX1234"), the bank's own message by bank and number ("SBI 1234").
+        fun tail(a: String) = a.filter { it.isDigit() }.takeLast(4).ifEmpty { a }
+        // A day apart is allowed: an app's message often has no date of its own and is dated by when it arrived.
+        for ((_, g) in debits.groupBy { tail(it.account) + "|" + Math.round(it.amount * 100) }) {
             if (g.size < 2) continue
             for (i in g.indices) for (j in i + 1 until g.size) {
                 val a = g[i]; val b = g[j]
                 if (a.id in drop || b.id in drop) continue
+                if (!nearDay(a.date, b.date)) continue
                 if (!a.ref.isNullOrBlank() && !b.ref.isNullOrBlank() && a.ref != b.ref) continue
                 val sameShop = norm(a.counterparty).isNotEmpty() && norm(a.counterparty) == norm(b.counterparty)
                 if (!sameShop) continue

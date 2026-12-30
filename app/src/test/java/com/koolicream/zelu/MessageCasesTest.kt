@@ -13,6 +13,7 @@ class MessageCasesTest {
 
     private fun read(c: SmsCases.Case): Pair<Double, Double> {
         val rows = LinkedHashMap<String, Row>()
+        val seen = HashMap<String, MutableList<Long>>()
         c.msgs.forEachIndexed { i, (sender, body) ->
             val at = base + i * 60_000L
             if (!Parser.isFinancialSender(sender)) return@forEachIndexed
@@ -21,7 +22,12 @@ class MessageCasesTest {
             val side = up in Parser.walletSenders || up in Parser.otherSenders
             val t = Parser.parseSms(body, at, sender)?.let { if (side) it.copy(account = "") else it } ?: return@forEachIndexed
             val k = if (up in Parser.walletSenders) Classifier.Result(Kind.IGNORE, "Wallet") else Classifier.classify(t, emptyList())
-            if (t.id !in rows) rows[t.id] = Row(t.id, t.date, t.paise, t.direction, t.counterparty, t.ref, t.raw, t.source, t.account, k.kind, k.category, t.ms)
+            // As Ingest does: the same alert twice within 45 seconds is one payment; the same words later are another.
+            val prior = seen.getOrPut(up + "|" + t.raw) { mutableListOf() }
+            if (prior.any { kotlin.math.abs(it - at) <= 45_000L }) return@forEachIndexed
+            val rid = if (prior.isNotEmpty() && t.ref == null) t.id + "~" + (at / 60_000L) else t.id
+            prior.add(at)
+            if (rid !in rows) rows[rid] = Row(rid, t.date, t.paise, t.direction, t.counterparty, t.ref, t.raw, t.source, t.account, k.kind, k.category, t.ms)
         }
         val canon = Reconcile.dedupCrossBank(Reconcile.canonicalizeAccounts(rows.values.toList()))
         val done = Reconcile.pairRefunds(Reconcile.detectSelfTransfers(Reconcile.walletSpends(Reconcile.dedupEchoes(Reconcile.dedupBillers(Reconcile.inferEmiSeries(canon, emptySet()))))), emptyMap()).rows

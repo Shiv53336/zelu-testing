@@ -396,6 +396,8 @@ object Classifier {
         if (t.direction == Dir.CREDIT) {
             // Your own cash put into the bank (at a branch or a cash deposit machine) was yours already: not income.
             if (CASH_DEPOSIT.containsMatchIn(t.raw)) return Result(Kind.TRANSFER, "ATM / Cash")
+            // Cash the ATM didn't give, put back: the withdrawal is undone, so it is a refund of it, not income.
+            if (Regex("""(?i)\bcash\s+not\s+dispensed\b|\bnot\s+dispensed\b""").containsMatchIn(t.raw)) return Result(Kind.REFUND, "Refund")
             if (Parser.REFUND.containsMatchIn(t.raw) || CARD_REFUND.containsMatchIn(t.raw)) return Result(Kind.REFUND, "Refund")
             // Cashback and reward credits are money in, even when they land on a card.
             if (CASHBACK.containsMatchIn(t.raw)) return Result(Kind.INCOME, "Income")

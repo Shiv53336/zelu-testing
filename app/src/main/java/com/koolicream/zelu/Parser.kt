@@ -89,9 +89,10 @@ object Parser {
     // Words that are often only a shop's name ("COIN LAUNDRY", "CRYPTO CAFE"): they drop a message only when it is not a
     // finished payment from one of your own accounts or cards.
     private val NO_MONEY_SOFT = Regex("""\bcoins?\b|\b(?:usdt|btc|bitcoin|crypto(?:currency)?)\b|\bwork\s+from\s+home\b""", RegexOption.IGNORE_CASE)
-    private val CONVERTED_EMI = Regex("""\bconverted\s+(?:in)?to\s+(?:a\s+)?(?:smart\s*|easy\s*|flexi\s*)?emis?\b""", RegexOption.IGNORE_CASE)
+    private val CONVERTED_EMI = Regex("""\bconverted\s+(?:in)?to\s+(?:a\s+)?(?:\d+\s+)?(?:smart\s*|easy\s*|flexi\s*)?emis?\b""", RegexOption.IGNORE_CASE)
     // Hinglish, Hindi and Tamil wording for money in and out.
-    private val LOCAL_DEBIT = Regex("""डेबिट|नामे|\bkharch\b|\bdebit kiye\b|பற்று""", RegexOption.IGNORE_CASE)
+    // Hinglish in Latin letters too: "Rs.99 kat gaye hain" (cut), "kata gaya", "bheje gaye" (sent).
+    private val LOCAL_DEBIT = Regex("""डेबिट|नामे|\bkharch\b|\bdebit kiye\b|பற்று|\bkat\s+gay[ae]\b|\bkata\s+gaya\b|\bbheje\s+gaye\b""", RegexOption.IGNORE_CASE)
     private val LOCAL_CREDIT = Regex("""जमा|வரவு|\bjama\b|\bcredit kiye\b""", RegexOption.IGNORE_CASE)
     // "Rs.85.00 Dr. from A/C", "Rs.25,000.00 Dr A/c 5xxxx2210": the abbreviation comes before the account, not the amount.
     private val DR_AC = Regex("""\bdr\.?\s+(?:from\s+)?(?:a/?c|acct|account)\b""", RegexOption.IGNORE_CASE)
@@ -127,7 +128,7 @@ object Parser {
         RegexOption.IGNORE_CASE,
     )
     private val DEBIT = Regex(
-        """\b(debited|debit(?!\s*card)|sent|paid|spent|withdrawn|withdrawal|deducted|purchase|thank you for using|""" +
+        """\b(debited|debit(?!\s*card)|sent|paid|spent|spend\s+of|withdrawn|withdrawal|deducted|purchase|thank you for using|""" +
             """used for (?:a )?transaction|(?:is|was|been) used for|(?:levied|charged|posted)\s+(?:on|to)|""" +
             // Card alerts that say "used at", "swiped", "You've been charged", "Rs 430 moved out of your A/c".
             """(?:card|cc)\b[^.]{0,40}\bused\s+at|(?:has|have|was)\s+been\s+used\s+at|swiped|(?:been|was|were)\s+charged|charged\s+(?:rs\.?|inr\.?|₹)|moved\s+out\s+of|""" +
@@ -291,7 +292,7 @@ object Parser {
     )
     // Money that has ACTUALLY left the account (past tense / completed).
     private val DEBIT_DONE = Regex(
-        """\b(spent|withdrawn|withdrawal|purchased?|debited|deducted|paid|sent|transferred|w/?d|swiped|charged|moved\s+out|used\s+at)\b|""" +
+        """\b(kat\s+gay[ae]|kata\s+gaya|bheje\s+gaye|spent|spend\s+of|withdrawn|withdrawal|purchased?|debited|deducted|paid|sent|transferred|w/?d|swiped|charged|moved\s+out|used\s+at)\b|""" +
             """\b(?:txn|transaction)\s+of\s+(?:rs\.?|inr\.?|₹)\s*[\d,.]+[^.]{0,60}\bdone\b""",
         RegexOption.IGNORE_CASE,
     )
@@ -1252,12 +1253,16 @@ object Parser {
     // "towards NACH-DR-BAJAJ FINANCE LTD" -> "BAJAJ FINANCE LTD": how it was paid, not who.
     private val CP_LEAD = Regex("""^(?:(?:towards|for)\s+)?(?:(?:NACH|ACH)[- ]?(?:DR|D)?[- /]+)?(?:(?:POS|UPI|IMPS|NEFT|RTGS)(?:\s+(?:from|to|txn at|at))?\s+(?=[A-Za-z]))?""", RegexOption.IGNORE_CASE)
 
+    private val TRAIL_WORDS = Regex("""(?i)\s+(?:(?:is|was|has\s+been)\s+(?:successful|completed|done)\b.*|shortly\b.*|(?:from|via|using)\s+(?:your\s+)?(?:phonepe|paytm|amazon\s*pay|mobikwik)\s+(?:wallet|balance)\b.*)$""")
     private fun cleanCp(raw: String?): String? {
         val s = (raw?.trim()?.trim('.', ',', ';', ':')?.trim() ?: return null).replace(SALUTATION, "").replace(CP_LEAD, "").trim()
             // "To The Belgian Waffle Co": a capitalised "The" starts a shop's name; keep the name, drop the article.
             .replace(Regex("""^The\s+(?=[A-Z])"""), "").trim()
             // "GOOGLE *Bigo": a card network's marker between the gateway and the shop.
             .replace(Regex("""\s*\*\s*"""), " ").trim()
+            // Words that follow the name in the sentence, not part of it: "SHARMA STORES is successful", "ANITA R shortly",
+            // "KIRANA MART from PhonePe Wallet".
+            .replace(TRAIL_WORDS, "").trim()
         if (s.length < 2) return null
         if (s.startsWith("through ", ignoreCase = true)) return null     // "through By Transfer", "through BULK POSTING": how, not who
         if (s.lowercase() in NOT_A_PAYEE || UPI_REF_ONLY.matches(s)) return null
