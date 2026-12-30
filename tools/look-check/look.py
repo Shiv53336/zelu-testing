@@ -36,6 +36,16 @@ def main():
     tap("^Home"); top()
     for name, pat in (("add", "^(Add|Add a payment|New payment)"), ("settings", "^Menu")):
         if tap(pat): time.sleep(2); shot(f"light-{name}"); say(sh("dumpsys window | grep -iE 'appearance|mCurrentFocus|DIM_BEHIND' | cut -c1-260 | head -30")); sh("input keyevent 4"); time.sleep(1.5)
+    # The same full pages with the keyboard up, and the smaller ones that pin something to the bottom.
+    if tap("^(Add|Add a payment|New payment)"):
+        time.sleep(1.5)
+        if tap("^Add a note", 3): time.sleep(2); shot("light-add-keyboard"); sh("input keyevent 4"); time.sleep(1)
+        sh("input keyevent 4"); time.sleep(1.5)
+    tap("^Payments"); top()
+    if tap("^Search", 3): time.sleep(2); shot("light-search"); sh("input keyevent 4"); time.sleep(1); sh("input keyevent 4"); time.sleep(1)
+    tap("^Bills"); top()
+    if tap("^Open card", 3): time.sleep(2); shot("light-open-card"); sh("input keyevent 4"); time.sleep(1.5)
+    say(sh("dumpsys window windows | grep -E 'Window #|mFrame=|fitTypes|cutout' | cut -c1-200 | head -30"))
     tap("^Home"); top(); say([d for a, d, _ in nodes() if d][:20])
     if tap("(dark|theme|light)", 4): time.sleep(2); screens("dark")
     say(sh("logcat -d | grep -E 'FATAL|AndroidRuntime' | head -20")); say("end")
