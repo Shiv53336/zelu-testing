@@ -63,11 +63,14 @@ def main():
     # The ordinary app (debug build of the same code) with its own few payments, and a backup made in it.
     adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk", ok=False)
     for p in ("READ_SMS", "RECEIVE_SMS", "POST_NOTIFICATIONS"): sh(f"pm grant {D} android.permission.{p}")
-    now = int(sh("date +%s")); day = sh("date +%d/%m/%y").strip()
-    for i, (shop, v) in enumerate((("BACKUP TEST CAFE", "111.00"), ("RESTORED BOOKSTORE", "222.00"), ("SWIGGY", "333.00"))):
-        sh(f"content insert --uri content://sms/inbox --bind address:s:AX-HDFCBK-S --bind date:l:{(now - 7200 - i*60)*1000} --bind read:i:1 "
-           f"--bind body:s:'Sent Rs.{v} From HDFC Bank A/C *5997 To {shop} On {day} Ref 62914587231{i} Not You? Call 18002586161'")
-    say(sh("content query --uri content://sms/inbox --projection address:body")[:600])
+    # Its payments go in as the file older versions kept, which the app takes into its database when it opens.
+    import json
+    day = sh("date +%Y-%m-%d").strip()
+    pay = {f"ref-9{i}": {"id": f"ref-9{i}", "date": day, "amount": v, "direction": "debit", "counterparty": shop, "ref": f"62914587231{i}",
+        "raw": f"Sent Rs.{v}0 From HDFC Bank A/C *5997 To {shop} On {day[8:10]}/{day[5:7]}/{day[2:4]} Ref 62914587231{i} Not You? Call 18002586161", "source": "AX-HDFCBK-S",
+        "account": "HDFC 5997", "kind": "expense", "category": "Food"} for i, (shop, v) in enumerate((("BACKUP TEST CAFE", 111.0), ("RESTORED BOOKSTORE", 222.0), ("SWIGGY", 333.0)))}
+    (OUT / "seed.json").write_text(json.dumps(pay)); adb("push", str(OUT / "seed.json"), "/data/local/tmp/seed.json"); sh("chmod 644 /data/local/tmp/seed.json")
+    say(sh(f"run-as {D} sh -c 'mkdir -p files; cp /data/local/tmp/seed.json files/transactions.json; ls -la files'"))
     start(D); time.sleep(8); shot("ordinary-app"); texts("ordinary app")
     if find(r"^(Continue|Done|Looks right|Save)", 3): tap(r"^(Continue|Done|Looks right|Save)")
     time.sleep(2); shot("ordinary-home")
@@ -79,7 +82,7 @@ def main():
     type_into_field("test1234")
     fields = [b for _, _, c, b in nodes() if "EditText" in c]
     if len(fields) > 1: sh(f"input tap {(fields[1][0]+fields[1][2])//2} {(fields[1][1]+fields[1][3])//2}"); sh("input text test1234"); time.sleep(1)
-    shot("password-typed"); tap(r"^(Save|Set|Back up|Continue)"); time.sleep(5); shot("backed-up")
+    shot("password-typed"); sh("input keyevent 4"); time.sleep(1); shot("password-keyboard-down"); tap(r"^(Save|Set|Back up|Continue)"); time.sleep(5); shot("backed-up")
     if not sh("ls /sdcard/Download/Zelu 2>/dev/null").strip():
         say("no file yet, trying again"); texts("after save"); start(D); backup_menu(); tap(r"^Back up now", scroll=3); time.sleep(5)
     say("Downloads/Zelu:", sh("ls -la /sdcard/Download/Zelu"))
@@ -91,7 +94,7 @@ def main():
         if find(r"^Zelu$", 3): tap(r"^Zelu$")
         texts("picker, Downloads"); shot("picker-downloads")
     tap(r"zelu-backup"); time.sleep(3); shot("restore-ask"); texts("restore ask")
-    tap(r"^Restore$"); time.sleep(4); shot("restore-password"); type_into_field("test1234"); tap(r"^Restore$"); time.sleep(8)
+    tap(r"^Restore$"); time.sleep(4); shot("restore-password"); type_into_field("test1234"); sh("input keyevent 4"); time.sleep(1); tap(r"^Restore$"); time.sleep(8)
     shot("restored"); texts("restored")
     sh("input keyevent 4"); time.sleep(1); start(T)
     r = tabs("restored-")
@@ -103,6 +106,7 @@ def main():
         "samples gone after restore": not re.search("Zepto|Uber|Netflix|Groww", r["payments"] + r["bills"] + again, re.I),
         "still there after reopening": bool(re.search("Backup Test Cafe", again, re.I)),
         "no crash": T not in crash,
+        "nothing asked about sample accounts": "accounts found" not in s["home"],
     }
     for k, v in res.items(): say("PASS" if v else "FAIL", k)
     sys.exit(0 if all(res.values()) else 1)
