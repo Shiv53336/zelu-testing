@@ -1,0 +1,75 @@
+adb ('install', '-r', 'out/zelu-test.apk') 0 Performing Streamed Install
+Success
+
+Performing Streamed Install
+Success
+
+Permissions:
+  Permission [com.koolicream.zelu.trial.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION] (d9cf186):
+    perm=PermissionInfo{10dda47 com.koolicream.zelu.trial.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION}
+    versionName=1.6.00-test
+    installPermissionsFixed=true
+    declared permissions:
+      com.koolicream.zelu.trial.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: prot=signature
+    requested permissions:
+      android.permission.VIBRATE
+      android.permission.POST_NOTIFICATIONS
+      android.permission.READ_CONTACTS
+      android.permission.RECEIVE_BOOT_COMPLETED
+      android.permission.USE_BIOMETRIC
+      android.permission.USE_FINGERPRINT
+      android.permission.WAKE_LOCK
+      android.permission.ACCESS_NETWORK_STATE
+      com.koolicream.zelu.trial.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+    install permissions:
+      android.permission.RECEIVE_BOOT_COMPLETED: granted=true
+      android.permission.ACCESS_NETWORK_STATE: granted=true
+      android.permission.USE_FINGERPRINT: granted=true
+      com.koolicream.zelu.trial.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: granted=true
+      android.permission.VIBRATE: granted=true
+      android.permission.USE_BIOMETRIC: granted=true
+      android.permission.WAKE_LOCK: granted=true
+      runtime permissions:
+        android.permission.POST_NOTIFICATIONS: granted=false
+        android.permission.READ_CONTACTS: granted=false
+
+--- first open: Menu | Hide amounts | Dark theme | Previous month | Change period, December 2026 | December 2026 | 1 – 30 Dec | Next month | Spent so far | ₹ | 76,386 | Today | See all payments | See all | 7:54 PM | Zomato | Food | ₹590 | 7:27 PM | Swiggy | Food | ₹343 | Next bill | All bills | ICICI CC 1291 | Due in 3 days · 2 Jan | Hide amounts | Home | Payments | Add payment | Insights | Bills
+--- sample-home: Menu | Hide amounts | Dark theme | Previous month | Change period, December 2026 | December 2026 | 1 – 30 Dec | Next month | Spent so far | ₹ | 76,386 | Today | See all payments | See all | 7:54 PM | Zomato | Food | ₹590 | 7:27 PM | Swiggy | Food | ₹343 | Next bill | All bills | ICICI CC 1291 | Due in 3 days · 2 Jan | Hide amounts | Home | Payments | Add payment | Insights | Bills
+--- sample-payments: Previous month | Change period, December 2026 | December | Next month | Search | Filter | Money with people | Spent | ₹76,386 | Money in | +₹1,12,849 | Payments | 65 | 1 to sort | Tell Zelu what this was | Sort | Today | Spent ₹933 | 7:54 PM | Zomato | Food · UPI | ₹590 | 7:27 PM | Swiggy | Food · UPI | ₹343 | Yesterday | Spent ₹1,157 | 12:47 PM | Bookmyshow | Entertainment · ICICI card | ₹709 | 11:47 AM | Swiggy | Food · UPI | ₹448 | 28 Dec | Spent ₹3,147 | 6:22 PM | Swiggy | Food · UPI | ₹324 | 9:44 AM | Myntra | Shopping · ICICI card | ₹1,408 | 8:40 AM | HPCL Sai Balaji Fuel Stn | Fuel · SBI card | ₹1,415 | Home | Payments | Add payment | Insights | Bills
+--- sample-insights: Previous month | Change period, December 2026 | December 2026 | 1 – 30 Dec | Next month | Events in December | No events in December | ₹76,386 in Dec · ▲ ₹177 vs Nov | December | Mon | Tue | Wed | Thu | Fri | Sat | Sun | 1 December, ₹165 spent, 1 bill | 1 | 2 December, ₹24,607 spent, 1 bill | 2 | 3 December, ₹1,305 spent, 1 bill | 3 | 4 December, ₹1,936 spent, 1 bill | 4 | 5 December, ₹15,970 spent, 1 bill | 5 | 6 December, ₹1,781 spent, 1 bill | 6 | 7 December, ₹1,054 spent, 1 bill | 7 | 8 December, ₹190 spent | 8 | 9 December, ₹2,426 spent, 1 bill | 9 | 10 December, ₹1,191 spent, 2 bills | 10 | +1 | 11 December, ₹1,763 spent | 11 | 12 December, ₹1,206 spent, 1 bill | 12 | 13 December, ₹4,927 spent | 13 | 14 December, ₹124 spent | 14 | 15 December, ₹2,985 spent, 1 bill | 15 | 16 December, ₹108 spent | 16 | 17 December, ₹1,343 spent | 17 | 18 December, ₹1,015 spent, 1 bill | 18 | 19 December, ₹1,261 spent | 19 | 20 December, ₹801 spent | 20 | 21 December, ₹447 spent | 21 | 22 December, ₹358 spent | 22 | 23 December, ₹259 spent | 23 | 24 December, ₹780 spent | 24 | 25 December, ₹414 spent | 25 | 26 December, ₹2,106 spent | 26 | 27 December, ₹627 spent | 27 | 28 December, ₹3,147 spent | 28 | 29 December, ₹1,157 spent | 29 | 30 December, ₹933 spent, today | 30 | 31 December | 31 | 13 bills this month | ₹71,635 in total · all paid | +10 | Where it went | Rent, ₹24,000 | Food, ₹9,018 of ₹8,000 | Shopping, ₹4,770 of ₹7,000 | ₹4.8K | Fuel, ₹3,609 | Home | Payments | Add payment | Insights | Bills
+--- sample-bills: Bills | Add bill | Previous month | Change period, December 2026 | December 2026 | 1 – 30 Dec | Next month | ₹13,982 due in the next 3 days · 1 bill | Due in 3 days | Bill | ₹13,982 | Pay ₹13,982 | We'll tick it off when the bank SMS arrives | Credit cards | Credit card | CREDIT | SBI BANK | ₹6,240 | •••• •••• •••• 4417 | Credit card | CREDIT | AXIS BANK | ₹8,385 | •••• •••• •••• 8823 | Credit card | CREDIT | ICICI BANK | Bill due | ₹13,982 | •••• •••• •••• 1291 | Home | Payments | Add payment | Insights | Bills
+adb ('install', '-r', 'app/build/outputs/apk/debug/app-debug.apk') 0 Performing Streamed Install
+Success
+
+total 24
+drwxrwxrwx 2 u0_a142 u0_a142 4096 2026-12-30 20:35 .
+drwx------ 5 u0_a142 u0_a142 4096 2026-12-30 20:35 ..
+-rw-r--r-- 1 u0_a142 u0_a142 1067 2026-12-30 20:35 transactions.json
+
+--- ordinary app: Linked accounts | HDFC 5997 | Savings account · 3 payments | Continue
+--- menu: Back | Settings | You | Calendar month | Accounts and cards | Month starts on | Budget and limits | Categories | Theme | Read SMS | Backup and export | Privacy | More settings | Everything stays on this phone.
+--- backup menu: Back to menu | Backup and privacy | Close menu | Search | Backup | Back up now | Save everything to Downloads/Zelu, locked with a password | Never | Weekly backup | Needs a backup password first | Backup password | Needed to restore on a new phone | Not set | Restore from a backup | Load a backup file, for example on a new phone | Privacy | App lock | Ask for your phone lock when opening Zelu | Export to Excel (CSV) | Pick dates, save to Downloads/Zelu | Erase everything | Zelu · works without internet
+--- password ask: Lock your backup | Your weekly backup is sealed with this password. You'll need it on a new phone. | Password | Show password | 6+ characters | A number | A symbol | Zelu can't reset this password. Keep it in your password manager or somewhere safe. | Save password | Cancel
+Downloads/Zelu: total 8
+-rwxrwx--- 1 u0_a133 media_rw 2679 2026-12-30 20:36 zelu-backup-2026-12-30.json
+
+--- menu: Back | Settings | You | Calendar month | Accounts and cards | Month starts on | Budget and limits | Categories | Theme | Read SMS | Backup and export | Privacy | More settings | Everything stays on this phone.
+--- backup menu: Back to menu | Backup and privacy | Close menu | Search | Backup | Back up now | Save everything to Downloads/Zelu, locked with a password | Never | Weekly backup | Needs a backup password first | Backup password | Needed to restore on a new phone | Not set | Restore from a backup | Load a backup file, for example on a new phone | Privacy | App lock | Ask for your phone lock when opening Zelu | Export to Excel (CSV) | Pick dates, save to Downloads/Zelu | Erase everything | Zelu · works without internet
+--- picker: Images | Audio | Videos | Documents | Recent files | Grid view | Show roots | Recent | Search | More options | No items
+--- picker, Downloads: Downloads | Zelu | Images | Audio | Videos | Documents | Files in Downloads | List view | Show roots | Zelu | Search | More options | Preview the file zelu-backup-2026-12-30.json | zelu-backup-2026-12-30.json | 2.68 kB | 8:36 PM
+--- restore ask: Close sheet | Restore this backup? | Replaces everything on this phone with the file's data. | Cancel | Restore
+--- restored: Menu | Hide amounts | Dark theme | Previous month | Change period, December 2026 | December 2026 | 1 – 30 Dec | Next month | Spent so far | ₹ | 666 | Today | See all payments | See all | 12:00 PM | Backup Test Cafe | Food | ₹111 | 12:00 PM | Restored Bookstore | Education | ₹222 | 12:00 PM | Swiggy | Food | ₹333 | Accounts | Hide amounts | Add your bank balance | Home | Payments | Add payment | Insights | Bills
+NOT FOUND ^Home
+--- at the miss: Close sheet | Leave Zelu? | Your entries are saved. | Leave | Stay
+--- restored-home: Close sheet | Leave Zelu? | Your entries are saved. | Leave | Stay
+--- restored-payments: Previous month | Change period, December 2026 | December | Next month | Search | Filter | Money with people | Spent | ₹666 | Money in | +₹0 | Payments | 3 | Today | Spent ₹666 | 12:00 PM | Backup Test Cafe | Food · HDFC | ₹111 | 12:00 PM | Restored Bookstore | Education · HDFC | ₹222 | 12:00 PM | Swiggy | Food · HDFC | ₹333 | Everything stays on this phone. | Home | Payments | Add payment | Insights | Bills
+--- restored-insights: Previous month | Change period, December 2026 | December 2026 | 1 – 30 Dec | Next month | Events in December | No events in December | ₹666 in Dec | December | Mon | Tue | Wed | Thu | Fri | Sat | Sun | 1 December, nothing spent | 1 | 2 December, nothing spent | 2 | 3 December, nothing spent | 3 | 4 December, nothing spent | 4 | 5 December, nothing spent | 5 | 6 December, nothing spent | 6 | 7 December, nothing spent | 7 | 8 December, nothing spent | 8 | 9 December, nothing spent | 9 | 10 December, nothing spent | 10 | 11 December, nothing spent | 11 | 12 December, nothing spent | 12 | 13 December, nothing spent | 13 | 14 December, nothing spent | 14 | 15 December, nothing spent | 15 | 16 December, nothing spent | 16 | 17 December, nothing spent | 17 | 18 December, nothing spent | 18 | 19 December, nothing spent | 19 | 20 December, nothing spent | 20 | 21 December, nothing spent | 21 | 22 December, nothing spent | 22 | 23 December, nothing spent | 23 | 24 December, nothing spent | 24 | 25 December, nothing spent | 25 | 26 December, nothing spent | 26 | 27 December, nothing spent | 27 | 28 December, nothing spent | 28 | 29 December, nothing spent | 29 | 30 December, ₹666 spent, today | 30 | 31 December | 31 | No bills this month | Tap a day to see its payments | Where it went | Food, ₹444 | Home | Payments | Add payment | Insights | Bills
+--- restored-bills: Bills | Add bill | Previous month | Change period, December 2026 | December 2026 | 1 – 30 Dec | Next month | No bills yet | Add rent, phone, cards and subscriptions. Zelu will remind you before each one is due. | Add a bill | Home | Payments | Add payment | Insights | Bills
+--- after reopening: Menu | Hide amounts | Dark theme | Alerts are off | Allow notifications to get instant payment and balance alerts. | Turn on | What should Zelu call you? | Optional | Set | Close | Previous month | Change period, December 2026 | December 2026 | 1 – 30 Dec | Next month | Spent so far | ₹ | 666 | Today | See all payments | See all | 12:00 PM | Backup Test Cafe | Food | ₹111 | Restored Bookstore | Education | ₹222 | Home | Payments | Add payment | Insights | Bills
+crash log: empty
+PASS sample payments shown
+PASS restored payments shown
+FAIL samples gone after restore
+PASS still there after reopening
+PASS no crash
+PASS nothing asked about sample accounts
