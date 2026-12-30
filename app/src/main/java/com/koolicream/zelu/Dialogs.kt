@@ -299,7 +299,7 @@ import androidx.compose.ui.window.Dialog
     val flags = remember { mutableStateMapOf<String, Boolean>().apply { fixed.keys.forEach { put(it, true) } } }
     var newName by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().zCard(zRound(20.dp)).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = popMax(640.dp)).zCard(zRound(20.dp)).padding(20.dp)) {
             Text(stringResource(R.string.budgets), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             MutedText(stringResource(R.string.a_monthly_limit_per_category), 12)
@@ -313,13 +313,22 @@ import androidx.compose.ui.window.Dialog
                 }
                 Spacer(Modifier.height(10.dp))
             }
-            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+            // The list takes what room is left, so Done below it is never cut, even on a short phone.
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
                 names.forEach { c ->
+                    // At large text the name gets its own line, so categories stay told apart.
+                    if (big) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MerchantTile("", c, 30.dp); Spacer(Modifier.width(8.dp))
+                        Text(catName(c), color = ZColor.Ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    }
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MerchantTile("", c, 30.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(c, color = ZColor.Ink, fontSize = 14.sp, modifier = Modifier.weight(1f),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!big) {
+                            MerchantTile("", c, 30.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(catName(c), color = ZColor.Ink, fontSize = 14.sp, modifier = Modifier.weight(1f),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else Spacer(Modifier.weight(1f))
                         Chip(stringResource(R.string.fixed), flags[c] == true) { flags[c] = flags[c] != true }
                         Spacer(Modifier.width(6.dp))
                         OutlinedTextField(
@@ -345,7 +354,7 @@ import androidx.compose.ui.window.Dialog
             }
             Spacer(Modifier.height(14.dp))
             Box(
-                Modifier.align(Alignment.End).zFill(zRound(24.dp), ZColor.Accent)
+                Modifier.align(Alignment.End).heightIn(min = 48.dp).clip(zRound(16.dp)).background(RvPrimary)
                     .clickable {
                         names.forEach { c ->
                             val a = drafts[c]?.replace(",", "")?.toDoubleOrNull() ?: 0.0
@@ -355,8 +364,8 @@ import androidx.compose.ui.window.Dialog
                             if (!fx && fixed.containsKey(c)) onFixed(c, 0.0)
                         }
                         onDismiss()
-                    }.padding(horizontal = 22.dp, vertical = 10.dp),
-            ) { Text(stringResource(R.string.done), color = ZColor.Paper, fontWeight = FontWeight.SemiBold) }
+                    }.padding(horizontal = 22.dp, vertical = 14.dp),
+            ) { Text(stringResource(R.string.done), color = RvOnPrimary, fontWeight = FontWeight.SemiBold) }
         }
     }
 }
@@ -1035,9 +1044,33 @@ import androidx.compose.ui.window.Dialog
                     Spacer(Modifier.height(16.dp))
                     RvSecondaryButton(stringResource(if (t.id.contains('#')) R.string.remove_split else R.string.split_payment), DIc.ArrowsSplit) { onSplit() }
                 }
+                // The rarer actions, one quiet line instead of the old ⋮ menu and switch: leave it out of totals, link a refund or
+                // a duplicate by hand, mark it the same as another, or report its message.
+                var moreOpen by remember(t.id) { mutableStateOf(false) }
+                Spacer(Modifier.height(8.dp))
+                QuietButton("More actions", Modifier.fillMaxWidth(), color = ZColor.Ink) { moreOpen = true }
                 if (onDelete != null) {
-                    Spacer(Modifier.height(8.dp))
                     QuietButton(stringResource(R.string.delete_payment), Modifier.fillMaxWidth(), color = ZColor.Warn) { onDelete() }
+                }
+                if (moreOpen) Dialog(onDismissRequest = { moreOpen = false }) {
+                    Column(Modifier.fillMaxWidth().rvCard(24.dp).padding(vertical = 8.dp)) {
+                        Text("More actions", color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                        @Composable fun act(label: String, sub: String? = null, onClick: () -> Unit) =
+                            Column(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { moreOpen = false; onClick() }
+                                .padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.Center) {
+                                Text(label, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                if (sub != null) Text(sub, color = ZColor.Muted, fontSize = 13.sp)
+                            }
+                        val counted = t.kind != Kind.IGNORE
+                        act(if (counted) "Leave out of totals" else "Count in totals again",
+                            if (counted) "It stays in the list with its category" else "It counts in every total again") { onCount(!counted) }
+                        if (onLink != null) {
+                            act(stringResource(if (t.direction == Dir.DEBIT) R.string.link_refund else R.string.link_purchase)) { onLink(if (t.direction == Dir.DEBIT) "refund" else "purchase") }
+                            act(stringResource(R.string.link_duplicate)) { onLink("dup") }
+                        }
+                        if (onSame != null && samePickList.isNotEmpty()) act(stringResource(R.string.same_as_another)) { samePicking = true }
+                        if (t.raw.isNotBlank()) act(stringResource(R.string.report_this_message)) { report() }
+                    }
                 }
             }
         }
@@ -1139,7 +1172,7 @@ private fun fullDate(iso: String): String = try {
     // The payment page's own look: a soft grey field, black ticks, a black button with 16dp corners. No theme purple.
     ZSheet(onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-            Text(stringResource(R.string.edit_title), color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.edit_title), color = ZColor.Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             androidx.compose.foundation.text.BasicTextField(value, onValue, singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Ink),

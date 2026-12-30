@@ -90,7 +90,7 @@ internal fun HelpDialog(s: AppState) {
             // Four fix-it tiles with numbered steps, small chips for everything else, and one answer shown at the top.
             class Fix(val key: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val steps: List<String>)
             val fixes = listOf(
-                Fix("pay", Icons.Rounded.Receipt, "A payment is wrong", listOf("Open the payment from Home or Spend.", "Tap its category.",
+                Fix("pay", Icons.Rounded.Receipt, "A payment is wrong", listOf("Open the payment from Home or Payments.", "Tap its category.",
                     "Pick a category, or Transfer, Lent, Borrowed, Ignore.", "Zelu remembers it for the same payee.")),
                 Fix("bank", Icons.Rounded.AccountBalance, "A bank is not read", listOf("Open Menu, then Bank messages.", "Tap Banks Zelu doesn't know.",
                     "Say whether the sender is a bank, a wallet or other.", "Its old and new messages are read from then on.")),
@@ -105,7 +105,7 @@ internal fun HelpDialog(s: AppState) {
                 "Missed messages" to "Money messages Zelu could not read. Menu, Bank messages, Missed messages lets you add one by hand.",
                 "Messages stop" to "Android may switch off permissions for an app you open rarely. In Settings, Apps, Zelu, Permissions, turn off 'Remove permissions if app isn't used'.",
                 "Duplicates" to "If one payment was reported twice, hide the extra one. Keep both if you really paid twice.",
-                "Dues" to "Bills, EMIs and card dues. Tap the circle when paid. Autopays are listed under To pay, each with an End button.",
+                "Bills" to "Bills, EMIs and card dues. Tap the circle when paid. Autopays are listed under To pay, each with an End button.",
                 "Split a payment" to "Open the payment and tap Split.",
                 "Leave a category out" to "Menu, Money, Categories. It stops counting as spending.",
                 "Not covered" to "Zelu reads SMS only. Chat apps, RCS bank chats and bank apps are not visible to it.",

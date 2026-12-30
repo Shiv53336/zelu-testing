@@ -638,7 +638,16 @@ object Privacy {
 
 /** Material type scale in the theme's text family (IBM Plex Sans in Passbook; the system font otherwise). */
 fun zTypography(): androidx.compose.material3.Typography {
-    val t = androidx.compose.material3.Typography()
+    // The design's text: slightly tight letters (-0.011em, not Material's +0.5sp) and lines 1.4 times the size, so a 13sp
+    // caption doesn't sit on a 24sp line. Text that sets its own spacing or line height keeps it.
+    val base = androidx.compose.material3.Typography()
+    fun d(x: androidx.compose.ui.text.TextStyle) = x.copy(letterSpacing = (-0.011f).em, lineHeight = 1.4.em)
+    val t = androidx.compose.material3.Typography(
+        displayLarge = base.displayLarge.copy(letterSpacing = (-0.011f).em), displayMedium = base.displayMedium.copy(letterSpacing = (-0.011f).em), displaySmall = base.displaySmall.copy(letterSpacing = (-0.011f).em),
+        headlineLarge = base.headlineLarge.copy(letterSpacing = (-0.011f).em), headlineMedium = base.headlineMedium.copy(letterSpacing = (-0.011f).em), headlineSmall = base.headlineSmall.copy(letterSpacing = (-0.011f).em),
+        titleLarge = d(base.titleLarge), titleMedium = d(base.titleMedium), titleSmall = d(base.titleSmall),
+        bodyLarge = d(base.bodyLarge), bodyMedium = d(base.bodyMedium), bodySmall = d(base.bodySmall),
+        labelLarge = d(base.labelLarge), labelMedium = d(base.labelMedium), labelSmall = d(base.labelSmall))
     if (ZStyle.apple) {
         // Apple type: big text tighter, body text at normal spacing.
         val tight = (-0.02f).em
