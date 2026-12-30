@@ -359,6 +359,9 @@ private val PAY_APPS = listOf(
                 }
             }
             MutedText(stringResource(R.string.pay_apps_note), 12)
+            // Paid already, in cash or on another phone: mark it here.
+            if (apps.isNotEmpty() && onMark != null) Box(Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 48.dp).clip(zRound(24.dp)).background(ZColor.Ink.copy(alpha = 0.08f))
+                .clickable { onMark(); onDismiss() }, contentAlignment = Alignment.Center) { Text("Mark paid", color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }

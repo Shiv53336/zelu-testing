@@ -2,7 +2,6 @@ package com.koolicream.zelu
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -78,14 +78,13 @@ private val PK_TOP = listOf("Sony LIV", "JioHotstar", "Prime Video", "ChatGPT", 
     Icon(icon.tone, null, tint = InGold.copy(alpha = 0.3f), modifier = Modifier.size(size.dp)); Icon(icon.line, null, tint = InGold, modifier = Modifier.size(size.dp))
 }
 
-// The logo fills its rounded tile, as the design has it, with a thin 8% edge so a white logo doesn't melt into a white card.
+// The logo fills its rounded tile over a faint shadow; a bill with no logo has a gold icon on soft grey, as in the design.
 // ZEE5's file is only part of its ring, so it is drawn as its wordmark on its purple instead.
 @Composable private fun PkMark(p: PkItem, size: Int) =
-    Box(Modifier.size(size.dp).clip(zRound((size * 0.28f).dp)).background(if (p.name == "ZEE5") Color(0xFF8230C6) else if (p.logo != null) Color.White else InGold.copy(alpha = 0.14f))
-        .border(1.dp, ZColor.Ink.copy(alpha = 0.08f), zRound((size * 0.28f).dp)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size.dp).then(if (ZTheme.dark) Modifier else Modifier.softShadow(zRound((size * 0.27f).dp), Triple(1f, 3f, 0.08f))).clip(zRound((size * 0.27f).dp)).background(if (p.name == "ZEE5") Color(0xFF8230C6) else if (p.logo != null) Color.White else ZColor.Ink.copy(alpha = 0.068f).compositeOver(ZColor.Card)), contentAlignment = Alignment.Center) {
         if (p.name == "ZEE5") Text("ZEE5", color = Color.White, fontSize = (size / 4).sp, fontWeight = FontWeight.Bold, maxLines = 1)
         else if (p.logo != null) Image(painterResource(p.logo), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        else PkIcon(p.icon ?: PhMore.Receipt, size * 5 / 9)
+        else PkIcon(p.icon ?: PhMore.Receipt, size * 26 / 60)
     }
 
 /** The page's one main action: ink, 48dp, as on Bills. Faded and inert until [enabled]. */
@@ -111,10 +110,11 @@ private fun howOften(r: Reminder): String {
         items.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { p ->
-                    Column(Modifier.weight(1f).clip(zRound(12.dp)).clickable { onPick(p) }.buttonLabel(p.name).padding(vertical = 4.dp),
+                    Column(Modifier.weight(1f).clip(zRound(12.dp)).clickable { onPick(p) }.buttonLabel(p.name),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         PkMark(p, 60)
-                        Text(p.name, color = ZColor.Ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                        Text(p.name, color = ZColor.Ink, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 8.dp, start = 2.dp, end = 2.dp))
                     }
                 }
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -133,16 +133,16 @@ private fun nextDue(day: Int): String {
     return (if (here.isBefore(t)) on(java.time.YearMonth.from(t).plusMonths(1)) else here).toString()
 }
 
-/** The picker page: title, bills added so far, the top 12, See all, and the SMS link. */
-@Composable internal fun BillPicker(s: AppState, added: List<Reminder>, onSave: (String, Double, String, String) -> Unit, onAskSms: (() -> Unit)?, onDone: () -> Unit) {
+/** The picker page: title, bills added so far, the top 12, See all, and the SMS link. [onDone] goes back to the bills, when there are any. */
+@Composable internal fun BillPicker(s: AppState, added: List<Reminder>, onSave: (String, Double, String, String) -> Unit, onAskSms: (() -> Unit)?, onDone: (() -> Unit)?) {
     val groups = remember { pkGroups() }
     val all = remember { groups.flatMap { it.second } }
     var sel by remember { mutableStateOf<PkItem?>(null) }
     var seeAll by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
         Column(Modifier.padding(horizontal = 20.dp)) {
-            Text("What do you pay every month?", color = ZColor.Ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-            Text("Tap one. Zelu reminds you the day before it's due.", color = ZColor.Muted, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
+            Text("What do you pay every month?", color = ZColor.Ink, fontSize = 24.sp, lineHeight = 28.8.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.48).sp)
+            Text("Tap one. Zelu reminds you the day before it's due.", color = RevMuted, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
         }
         if (added.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 16.dp).zCard(zRound(20.dp))) {
             added.forEachIndexed { i, r ->
@@ -156,14 +156,15 @@ private fun nextDue(day: Int): String {
             }
         }
         Spacer(Modifier.height(24.dp))
-        PkGrid(PK_TOP.mapNotNull { n -> all.firstOrNull { it.name == n } }) { sel = it }
+        Box(Modifier.padding(horizontal = 20.dp)) { PkGrid(PK_TOP.mapNotNull { n -> all.firstOrNull { it.name == n } }) { sel = it } }
         Spacer(Modifier.height(24.dp))
-        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(zRound(24.dp)).background(ZColor.Ink.copy(alpha = 0.08f)).clickable { seeAll = true },
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 48.dp).clip(zRound(24.dp)).background(ZColor.Ink.copy(alpha = 0.09f).compositeOver(ZColor.Card)).clickable { seeAll = true },
             contentAlignment = Alignment.Center) { Text("See all, or add your own", color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
-            if (onAskSms != null) Text("Or let Zelu find them in bank SMS", color = ZColor.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.Center) {
+            if (onAskSms != null) Text("Or let Zelu find them in bank SMS", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
                 modifier = Modifier.heightIn(min = 48.dp).clip(zRound(24.dp)).clickable { onAskSms() }.padding(horizontal = 8.dp, vertical = 15.dp))
-            if (added.isNotEmpty()) Text("Done", color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            if (onDone != null) Text("Done", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.heightIn(min = 48.dp).clip(zRound(24.dp)).clickable { onDone() }.padding(horizontal = 8.dp, vertical = 15.dp))
         }
     }
