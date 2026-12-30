@@ -175,6 +175,27 @@ object Reconcile {
     // two different references. The account's own message stays. Two real payments of the same amount come from one
     // sender in one shape, or carry their own references, so they both stay.
     private val CARD_SHAPE = Regex("""\bdebit\s*card\b|\bcard\b[^.]{0,30}\b(?:was |is )?used\b|\batm\b[^.]{0,20}\bwithdrawn\b|\bwithdrawn\s+at\b""", RegexOption.IGNORE_CASE)
+    // Spending from a wallet (PhonePe, Paytm, Amazon Pay balance...) is left out of spending, because the money was
+    // counted when it was loaded from your bank. When no load into that wallet, and no payment from your bank to it,
+    // shows up in the 90 days before, the money came from somewhere Zelu never saw, so the spend counts after all.
+    private val WALLET_BRANDS = listOf("phonepe", "paytm", "amazon pay", "amazonpay", "mobikwik", "freecharge", "jio money", "airtel money",
+        "google pay", "gpay", "ola money", "payzapp", "pluxee", "sodexo")
+    fun walletSpends(rows: List<Row>): List<Row> {
+        fun brandOf(r: Row): String? { val t = (r.raw + " " + (r.counterparty ?: "")).lowercase(); return WALLET_BRANDS.firstOrNull { t.contains(it) }?.replace(" ", "") }
+        val feeds = rows.filter { it.direction == Dir.DEBIT && it.kind != Kind.IGNORE }.mapNotNull { r -> brandOf(r)?.let { it to r.date } }
+        return rows.map { r ->
+            if (r.kind != Kind.IGNORE || r.category != "Wallet" || r.direction != Dir.DEBIT) return@map r
+            val b = brandOf(r) ?: return@map r
+            val from = Dates.shiftDays(r.date, -90)
+            if (feeds.any { (fb, d) -> fb == b && d in from..r.date }) r
+            else {
+                val cp = r.counterparty?.replace(Regex("(?i)\\s+(?:from|via|using)\\b.*$"), "")?.trim()
+                val cat = Classifier.CATEGORIES.entries.firstOrNull { (_, keys) -> val n = " " + (cp ?: "").lowercase() + " "; keys.any { n.contains(" $it ") } }?.key ?: "Unknown"
+                r.copy(kind = Kind.EXPENSE, category = cat, counterparty = cp)
+            }
+        }
+    }
+
     fun dedupEchoes(rows: List<Row>): List<Row> {
         val drop = HashSet<String>()
         val debits = rows.filter { it.direction == Dir.DEBIT && it.account.isNotBlank() && !it.account.contains(" CC ") && it.kind == Kind.EXPENSE }

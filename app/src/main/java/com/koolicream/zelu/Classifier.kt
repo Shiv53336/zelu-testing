@@ -179,22 +179,33 @@ object Classifier {
     // not counted, to avoid double-counting after the bank load was already booked.
     private val AMAZON_PAY = Regex("""\bamazon\s?pay\b""", RegexOption.IGNORE_CASE)
     private val WALLET_SPEND = Regex(
-        """\b(from|via|using|thru|through)\b[a-z' ]{0,14}wallet\b|wallet[a-z' ]{0,14}\b(spent|paid|debited|purchase)|cashback""",
+        """\b(from|via|using|thru|through)\b[a-z' ]{0,14}wallet\b|wallet[a-z' ]{0,14}\b(spent|paid|debited|purchase)|cashback|""" +
+            // "paid using your Amazon Pay balance": spending money already in the wallet.
+            """\b(from|via|using|thru|through)\s+(?:your\s+)?(?:amazon\s*pay|paytm|phonepe|mobikwik|freecharge|g\s?pay|google\s+pay)\s+balance\b""",
         RegexOption.IGNORE_CASE,
     )
 
     // Paying a BNPL / postpaid bill settles a balance — a transfer, not a fresh spend.
     private val BNPL = Regex("""\b(olamoney|ola money|lazypay|simpl|paylater|pay later|postpaid account)\b""", RegexOption.IGNORE_CASE)
+    // A purchase made ON a pay-later account ("Rs.640 charged on Simpl for ZEPTO", "paid at Amazon using Amazon Pay Later")
+    // is a spend, like a card swipe; only paying the pay-later bill is a transfer.
+    private val BNPL_SPEND = Regex("""\b(?:charged|spent|paid|purchase)\b[^.]{0,30}\b(?:on|using|via|with|through)\s+(?:your\s+)?(?:amazon\s+pay\s*later|simpl|lazypay|ola\s*money\s+postpaid|pay\s*later)\b""", RegexOption.IGNORE_CASE)
 
     // A plain multi-word personal name (no business word) — a person, not a merchant.
     private val PERSON_NAME = Regex("""^[\p{L}\p{M}]{2,}\.?(?: [\p{L}\p{M}]+\.?){1,3}$""")
     // Money that was earned, not sent by a friend: salary, pension, interest...
-    private val EARNED = Regex("""\b(?:salary|sal|freelanc\w*|pension|interest|dividend|stipend|bonus|incentive|commission|payroll|reimburse\w*|wages?|honorarium|govt|government)\b""", RegexOption.IGNORE_CASE)
+    private val EARNED = Regex("""\b(?:salary|sal|freelanc\w*|pension|interest|dividend|stipend|bonus|incentive|commission|payroll|reimburse\w*|wages?|honorarium|govt|government|""" +
+        // Government benefits (DBT, PM-Kisan, subsidy, scholarship), an insurance claim paid to you, rent from a tenant.
+        """dbt|pm-?kisan|subsidy|scholarship|claim|rent|rental)\b""", RegexOption.IGNORE_CASE)
+    // Not PNB's footer "Check Cash deposit entry in Passbook", which ends every credit alert.
+    private val CASH_DEPOSIT = Regex("""\bby\s+cash\s+dep(?:osit)?\b|\bcash\s+deposit\s+(?:at|by|through|via|in\s+branch)\b|\bcash\s+deposited\b|\bcdm\b|\bdeposited\s+(?:in\s+|by\s+)?cash\b|\bby\s+cash\b""", RegexOption.IGNORE_CASE)
     private val BUSINESS_WORD = Regex(
         """\b(ltd|limited|pvt|private|llp|inc|corp|corporation|company|systems?|software|technolog\w*|""" +
             """industries|enterprises?|retail|services?|solutions?|stores?|traders?|agenc\w*|mart|""" +
             """supermarket|foods?|electricals?|electronics|hardware|textiles?|medicals?|motors?|""" +
-            """infotech|labs?|hospital|clinic|pharma|bank|finance|insurance|capital|ventures?)\b""",
+            """infotech|labs?|hospital|clinic|pharma|bank|finance|insurance|capital|ventures?|""" +
+            // Family firms are named like people: "MEHTA AND SONS", "Shah & Co", "Patel Brothers", "Rao Associates".
+            """sons|brothers|bros|associates|co|exports?|imports?|builders|constructions?|consultants?)\b""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -340,7 +351,7 @@ object Classifier {
         val cp = (t.counterparty ?: "").lowercase()
 
         // Paying a credit-card bill (directly or via CRED) is a transfer, not a new spend.
-        if (t.direction == Dir.DEBIT && (CARD_BILL.containsMatchIn(t.raw) || CARD_BILL_BBPS.containsMatchIn(t.raw) || CRED.containsMatchIn(t.raw) || BNPL.containsMatchIn(t.raw))) {
+        if (t.direction == Dir.DEBIT && (CARD_BILL.containsMatchIn(t.raw) || CARD_BILL_BBPS.containsMatchIn(t.raw) || CRED.containsMatchIn(t.raw) || (BNPL.containsMatchIn(t.raw) && !BNPL_SPEND.containsMatchIn(t.raw)))) {
             return Result(Kind.TRANSFER, "Card bill")
         }
         if (FASTAG_LOAD.containsMatchIn(t.raw)) return Result(Kind.TRANSFER, "Transfer")
@@ -374,6 +385,8 @@ object Classifier {
         if (t.direction == Dir.DEBIT && WALLET_LOAD.containsMatchIn(t.raw)) return Result(Kind.EXPENSE, "Wallet")
         // A card swipe at Amazon Pay is shopping on Amazon, not money loaded into a wallet.
         if (t.direction == Dir.DEBIT && onCard(t.account) && AMAZON_PAY.containsMatchIn(t.raw)) return Result(Kind.EXPENSE, "Shopping")
+        // A purchase on Amazon Pay Later is shopping on Amazon, like a card swipe.
+        if (t.direction == Dir.DEBIT && BNPL_SPEND.containsMatchIn(t.raw) && AMAZON_PAY.containsMatchIn(t.raw)) return Result(Kind.EXPENSE, "Shopping")
         if (WALLET.containsMatchIn(t.raw)) {
             if (t.direction == Dir.CREDIT || WALLET_SPEND.containsMatchIn(t.raw))
                 return Result(Kind.IGNORE, "Wallet")
@@ -381,6 +394,8 @@ object Classifier {
         }
 
         if (t.direction == Dir.CREDIT) {
+            // Your own cash put into the bank (at a branch or a cash deposit machine) was yours already: not income.
+            if (CASH_DEPOSIT.containsMatchIn(t.raw)) return Result(Kind.TRANSFER, "ATM / Cash")
             if (Parser.REFUND.containsMatchIn(t.raw) || CARD_REFUND.containsMatchIn(t.raw)) return Result(Kind.REFUND, "Refund")
             // Cashback and reward credits are money in, even when they land on a card.
             if (CASHBACK.containsMatchIn(t.raw)) return Result(Kind.INCOME, "Income")
