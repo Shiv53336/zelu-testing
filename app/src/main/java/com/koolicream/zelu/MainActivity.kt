@@ -929,7 +929,10 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
                         onBack = { back() }, onRowClick = { detailRow = it },
                         onRename = { to -> back(); renameEvent(e, to) },
                         onDelete = { back(); deleteEvent(e) },
-                        onRemove = { r -> setEvent(listOf(r.id), "") })
+                        onRemove = { r -> setEvent(listOf(r.id), "") },
+                        // Add payments: the New event list, named already, with this event's own payments left out.
+                        onAdd = { newEventPreset = e to rows.filter { it.direction == Dir.DEBIT && it.kind != Kind.IGNORE && Events.of(it) != e }
+                            .sortedByDescending { it.date }.take(150); newEventOpen = true })
                 }
                 null -> {}
             }
