@@ -317,6 +317,7 @@ import java.util.Calendar
 }
 
 /** "Add a bill": name, amount, due date and Every month, for bills with no SMS. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable internal fun AddBillDialog(onAdd: (String, Double, String, Boolean) -> Unit, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf("") }
