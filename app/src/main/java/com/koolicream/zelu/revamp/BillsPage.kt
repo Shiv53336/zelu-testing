@@ -85,8 +85,11 @@ private fun whenText(due: String, today: String, sms: Boolean): String {
 /** "₹1,640", or the mask when amounts are hidden (Home's eye). */
 private fun amt(x: Double) = if (Privacy.hideBalance) Privacy.MASK else money(x)
 
+/** The bank whose logo marks this bill: the card's bank for a card bill, the lender for a loan, none for anything else. */
+internal fun billBankLogo(r: Reminder): Int? = when (dueType(r)) { DueType.EMI -> bankLogoRes(r.counterparty.orEmpty()); DueType.CARD -> bankLogoRes(r.account); else -> null }
+
 /** The bill's own icon and colour, from its name: electricity, insurance, gym, rent… as in the design. */
-private fun billLook(r: Reminder): Pair<PhIcon, Color> {
+internal fun billLook(r: Reminder): Pair<PhIcon, Color> {
     val n = (r.counterparty.orEmpty() + " " + r.raw).lowercase()
     fun has(vararg w: String) = w.any { Regex("""\b$it""").containsMatchIn(n) }
     return when {

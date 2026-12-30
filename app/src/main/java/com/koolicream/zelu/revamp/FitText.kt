@@ -22,9 +22,11 @@ import androidx.compose.ui.text.style.TextAlign
     text: String, color: Color, fontSize: TextUnit, modifier: Modifier = Modifier, fontWeight: FontWeight? = null,
     style: TextStyle = TextStyle.Default, textAlign: TextAlign? = null, minScale: Float = 0.55f,
 ) {
+    // The same letters as the text around it, also on phones where the system font and "sans serif" differ.
+    val face = if (style.fontFamily == null) style.copy(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily) else style
     var scale by remember(text, fontSize) { mutableStateOf(1f) }
     var ready by remember(text, fontSize) { mutableStateOf(false) }
-    Text(text, color = color, fontSize = fontSize * scale, fontWeight = fontWeight, style = style, textAlign = textAlign, maxLines = 1, softWrap = false,
+    Text(text, color = color, fontSize = fontSize * scale, fontWeight = fontWeight, style = face, textAlign = textAlign, maxLines = 1, softWrap = false,
         modifier = modifier.drawWithContent { if (ready) drawContent() },
         onTextLayout = { r -> if (r.didOverflowWidth && scale > minScale) scale = (scale * 0.9f).coerceAtLeast(minScale) else ready = true })
 }

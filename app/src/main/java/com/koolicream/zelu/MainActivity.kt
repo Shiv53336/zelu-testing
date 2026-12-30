@@ -543,9 +543,9 @@ internal fun HomeScreen(s: AppState, v: Filtered, accountBook: List<AccountBook.
             ) {
                 val advActiveTop = type != "all" || cat != "All" || query.isNotBlank() || account != "All" || excludeEmi
                 var calcOpen by remember { mutableStateOf(false) }
-                // Bills and Payments start with their own title, as in the design: the old logo, greeting, calculator and
-                // menu row (and the old month bar below) stay on Home and Insights.
-                val ownHeader = view == Tab.DUES || view == Tab.PAYEES
+                // Bills, Payments and Insights start with their own title, as in the design: no logo, greeting, calculator and
+                // menu row there. The menu is on Home.
+                val ownHeader = view == Tab.DUES || view == Tab.PAYEES || view == Tab.SPEND
                 // Home: the design's top bar, only the eye that hides amounts and the sun and moon switch, then the menu.
                 if (view == Tab.LEDGER) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     if (loading) { CheckingPill(); Spacer(Modifier.weight(1f)) }

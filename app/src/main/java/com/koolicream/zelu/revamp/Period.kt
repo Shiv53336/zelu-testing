@@ -28,6 +28,9 @@ import androidx.compose.ui.unit.sp
 internal val InGold = Color(0xFFC8A04E)
 internal val RevInk get() = if (ZTheme.dark) Color(0xFFF2F2F2) else Color(0xFF141414)
 
+/** The revamp pages' plain grey for small words (the app's older grey has a green cast). */
+internal val RevMuted get() = if (ZTheme.dark) Color(0xFFA3A3A3) else Color(0xFF6B6B6B)
+
 internal object Period {
     private val SHORT = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     fun short(m: String) = SHORT[m.substring(5, 7).toInt() - 1]
@@ -108,7 +111,7 @@ internal fun kMoney(v: Double) = when {
                 Spacer(Modifier.width(4.dp))
                 Box(Modifier.size(14.dp)) {
                     Icon(PerIc.CaretDown.tone, null, tint = InGold.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
-                    Icon(PerIc.CaretDown.line, null, tint = ZColor.Muted, modifier = Modifier.size(14.dp))
+                    Icon(PerIc.CaretDown.line, null, tint = RevMuted, modifier = Modifier.size(14.dp))
                 }
             }
             RoundIconButton(PhMore.CaretRight, if (p == "month") "Next month" else "Next month, not available for ranges", p == "month" && s.month < now) { s.month = Dates.shiftMonth(s.month, 1); s.daySel = 0 }
@@ -122,11 +125,11 @@ internal fun kMoney(v: Double) = when {
             .semantics { contentDescription = "Change period, " + Period.title(p, s.month) }, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(Period.title(p, s.month), color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(Period.subtitle(p, s.month), color = ZColor.Muted, fontSize = 13.sp)
+                Text(Period.subtitle(p, s.month), color = RevMuted, fontSize = 13.sp)
                 Spacer(Modifier.width(4.dp))
                 Box(Modifier.size(14.dp)) {
                     Icon(PerIc.CaretDown.tone, null, tint = InGold.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
-                    Icon(PerIc.CaretDown.line, null, tint = ZColor.Muted, modifier = Modifier.size(14.dp))
+                    Icon(PerIc.CaretDown.line, null, tint = RevMuted, modifier = Modifier.size(14.dp))
                 }
             }
         }
@@ -168,7 +171,7 @@ internal fun kMoney(v: Double) = when {
                     Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (on) ZColor.Card else Color.Transparent)
                         .choice(on) { range = k; if (k != "month") year = nowYear }, contentAlignment = Alignment.Center) {
-                        Text(v, color = if (on) ZColor.Ink else ZColor.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(v, color = if (on) ZColor.Ink else RevMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
@@ -201,7 +204,7 @@ internal fun kMoney(v: Double) = when {
                             .semantics { contentDescription = t.label + ", " + money(t.amount) + (if (over) ", over your usual" else "") + (if (t.selected) ", selected" else "") }
                             .padding(horizontal = 12.dp, vertical = 10.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(t.label, color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
+                                Text(t.label, color = RevMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
                                 if (t.isNow) Text("Now", color = ZColor.AmberInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(InGold.copy(alpha = 0.18f)).padding(horizontal = 6.dp, vertical = 2.dp))
                             }
@@ -219,7 +222,7 @@ internal fun kMoney(v: Double) = when {
             if (usual > 0) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(ZColor.Warn))
                 Spacer(Modifier.width(6.dp))
-                Text("Over your usual " + kMoney(usual) + " a month", color = ZColor.Muted, fontSize = 12.sp)
+                Text("Over your usual " + kMoney(usual) + " a month", color = RevMuted, fontSize = 12.sp)
             }
         }
     }
