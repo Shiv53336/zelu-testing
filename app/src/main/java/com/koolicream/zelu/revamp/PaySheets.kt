@@ -316,7 +316,7 @@ internal fun payMatches(r: Row, f: String, method: String): Boolean {
                 verticalAlignment = Alignment.CenterVertically) {
                 DuoIcon(PaySearchIcon, 18.dp, ZColor.Ink)
                 Spacer(Modifier.width(10.dp))
-                BasicTextField(q, { q = it.take(40) }, singleLine = true, textStyle = TextStyle(color = ZColor.Ink, fontSize = 16.sp), cursorBrush = SolidColor(ZColor.Ink),
+                BasicTextField(q, { q = it.take(40) }, singleLine = true, textStyle = TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 16.sp), cursorBrush = SolidColor(ZColor.Ink),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), modifier = Modifier.weight(1f).focusRequester(focus),
                     decorationBox = { inner -> if (q.isEmpty()) Text("Swiggy, 2,499, groceries, a note", color = RevMuted, fontSize = 16.sp); inner() })
                 if (q.isNotEmpty()) RvCircle(DIc.X, "Clear search") { q = "" }

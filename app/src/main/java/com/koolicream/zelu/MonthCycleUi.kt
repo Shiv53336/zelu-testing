@@ -96,7 +96,7 @@ private fun dayLabel(d: String): String = WEEKDAY[Dates.parse(d).get(java.util.C
         }, label = "big") { i ->
             val running = transition.isRunning
             Text(labels[i], color = ZColor.Ink, fontSize = if (labels[i].length > 3) 44.sp else 64.sp, fontWeight = FontWeight.SemiBold,
-                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), maxLines = 1,
+                style = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, fontFeatureSettings = "tnum"), maxLines = 1,
                 modifier = Modifier.graphicsLayer { if (android.os.Build.VERSION.SDK_INT >= 31 && running)
                     renderEffect = android.graphics.RenderEffect.createBlurEffect(6f, 6f, android.graphics.Shader.TileMode.DECAL).asComposeRenderEffect() })
         }

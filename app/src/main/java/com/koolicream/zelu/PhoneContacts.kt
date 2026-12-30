@@ -81,7 +81,7 @@ internal object PhoneContacts {
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) Text(stringResource(R.string.contacts_search_hint), color = ZColor.Muted, fontSize = 15.sp)
                     androidx.compose.foundation.text.BasicTextField(query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 15.sp),
+                        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 15.sp),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Accent))
                 }
             }

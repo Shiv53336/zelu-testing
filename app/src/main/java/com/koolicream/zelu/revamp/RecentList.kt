@@ -205,7 +205,7 @@ internal fun payTile(tint: Color): Color = tint.copy(alpha = if (ZTheme.dark) 0.
         // The amount has its own column: never wider than about a third of the row, drawn smaller rather than cut or
         // broken in two when it is very large, so the payee's name always keeps its room.
         FitText(if (Privacy.hideBalance) Privacy.MASK else (if (p.received) "+" else "") + money(p.amount), color = if (p.off) RevMuted else if (p.received) InGreen else ZColor.Ink,
-            fontSize = big, fontWeight = FontWeight.SemiBold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum",
+            fontSize = big, fontWeight = FontWeight.SemiBold, style = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, fontFeatureSettings = "tnum",
                 textDecoration = if (p.off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null),
             modifier = Modifier.widthIn(max = 110.dp))
     }

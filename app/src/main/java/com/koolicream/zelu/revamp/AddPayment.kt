@@ -424,7 +424,7 @@ private val PadFill get() = if (ZTheme.dark) Color(0xFF232323) else ZColor.Paper
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(ZColor.Card).padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    BasicTextField(typed, { typed = it.take(200) }, singleLine = true, textStyle = TextStyle(color = ZColor.Ink, fontSize = 15.sp), cursorBrush = SolidColor(ZColor.Ink),
+                    BasicTextField(typed, { typed = it.take(200) }, singleLine = true, textStyle = TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 15.sp), cursorBrush = SolidColor(ZColor.Ink),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { take(typed); typed = "" }),
                         modifier = Modifier.weight(1f), decorationBox = { inner -> if (typed.isEmpty()) Text("Or type it, like chai 30", color = ZColor.Muted, fontSize = 15.sp); inner() })
                     Box(Modifier.size(44.dp).clip(CircleShape).background(if (typed.isBlank()) Color.Transparent else ZColor.Ink).clickable(enabled = typed.isNotBlank(), role = Role.Button) { take(typed); typed = "" }

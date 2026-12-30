@@ -457,7 +457,7 @@ internal fun Modifier.choice(selected: Boolean, pick: () -> Unit): Modifier =
                     NavGlyph(i, on, if (on) gold else rest, onInk, Modifier.size(26.dp))
                     // One tight line under the icon that shrinks to fit at large text, never cut or run into its neighbour.
                     FitText(label, onInk, word, fontWeight = FontWeight.SemiBold, minScale = 0.45f,
-                        style = androidx.compose.ui.text.TextStyle(lineHeight = 13.sp), modifier = Unspoken.padding(horizontal = 2.dp))
+                        style = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, lineHeight = 13.sp), modifier = Unspoken.padding(horizontal = 2.dp))
                 }
             }
         }
@@ -949,7 +949,7 @@ internal class Pick(val icon: androidx.compose.ui.graphics.vector.ImageVector, v
     Column(Modifier.fillMaxWidth().clip(zRound(18.dp)).background(ZColor.Tile).border(1.dp, ZColor.Line, zRound(18.dp))) {
         androidx.compose.foundation.text.BasicTextField(
             value = q, onValueChange = { q = it }, singleLine = true,
-            textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 15.sp),
+            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 15.sp),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Accent),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             decorationBox = { inner ->

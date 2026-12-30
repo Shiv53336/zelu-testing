@@ -238,7 +238,7 @@ object Picking {
             Spacer(Modifier.height(10.dp))
             androidx.compose.foundation.text.BasicTextField(
                 value = draft, onValueChange = { draft = it.take(200) },
-                textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 15.sp),
+                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 15.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Ink),
                 modifier = Modifier.fillMaxWidth().clip(zRound(14.dp)).background(ZColor.Tile).padding(14.dp),
                 decorationBox = { inner -> if (draft.isEmpty()) Text(hint, color = ZColor.Muted, fontSize = 15.sp); inner() },

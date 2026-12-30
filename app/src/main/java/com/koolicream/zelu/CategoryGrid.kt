@@ -74,7 +74,7 @@ internal object CatUse {
             Spacer(Modifier.size(8.dp))
             Box(Modifier.weight(1f)) {
                 if (q.isEmpty()) Text("Search categories", color = ZColor.Muted, fontSize = 15.sp)
-                BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = ZColor.Ink, fontSize = 15.sp),
+                BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 15.sp),
                     cursorBrush = SolidColor(ZColor.Accent), modifier = Modifier.fillMaxWidth())
             }
         }

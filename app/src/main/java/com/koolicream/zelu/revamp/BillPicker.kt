@@ -188,7 +188,7 @@ private fun nextDue(day: Int): String {
                 DuoIcon(PaySearchIcon, 20.dp, ZColor.Muted)
                 Box(Modifier.weight(1f).padding(start = 8.dp), contentAlignment = Alignment.CenterStart) {
                     if (q.isEmpty()) Text("Netflix, rent, gym", color = ZColor.Muted, fontSize = 15.sp)
-                    BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = ZColor.Ink, fontSize = 15.sp), cursorBrush = SolidColor(ZColor.Ink),
+                    BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 15.sp), cursorBrush = SolidColor(ZColor.Ink),
                         modifier = Modifier.fillMaxWidth())
                 }
             }
@@ -238,7 +238,7 @@ private fun nextDue(day: Int): String {
                 RoundIconButton(PhMore.CaretLeft, "Back", true, onClose)
                 Spacer(Modifier.size(8.dp)); PkMark(p, 36)
                 if (custom) BasicTextField(name, { name = it.take(30) }, singleLine = true, cursorBrush = SolidColor(ZColor.Ink),
-                    textStyle = TextStyle(color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(start = 8.dp).weight(1f))
+                    textStyle = TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(start = 8.dp).weight(1f))
                 else Text(p.name, color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
             }
             // An empty amount is a pale ₹0, so it doesn't read as already typed.

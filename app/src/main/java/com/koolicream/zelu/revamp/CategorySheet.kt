@@ -69,7 +69,7 @@ import androidx.compose.ui.unit.sp
                 verticalAlignment = Alignment.CenterVertically) {
                 DuoIcon(PaySearchIcon, 18.dp, ZColor.Muted)
                 Spacer(Modifier.width(10.dp))
-                BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = ZColor.Ink, fontSize = 15.sp),
+                BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 15.sp),
                     cursorBrush = SolidColor(ZColor.Ink), modifier = Modifier.weight(1f),
                     decorationBox = { inner -> if (q.isEmpty()) Text(stringResource(R.string.pick_search), color = ZColor.Muted, fontSize = 15.sp); inner() })
             }

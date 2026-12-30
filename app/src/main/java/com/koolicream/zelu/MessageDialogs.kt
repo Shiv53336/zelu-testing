@@ -482,7 +482,7 @@ internal fun AddTransactionDialog(s: AppState) {
                 Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                     Text("₹", color = ZColor.Muted, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp, end = 4.dp))
                     androidx.compose.foundation.text.BasicTextField(amtText, { v -> amtText = moneyInput(v).take(10) }, singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 52.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 52.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Accent),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.width(IntrinsicSize.Min).widthIn(min = 32.dp).focusRequester(focus).testTag("add-amount"),
@@ -507,7 +507,7 @@ internal fun AddTransactionDialog(s: AppState) {
                         Box(Modifier.weight(1f)) {
                             if (payee.isEmpty()) Text(stringResource(if (isIn) R.string.received_from else R.string.paid_to), color = ZColor.Muted, fontSize = 15.sp)
                             androidx.compose.foundation.text.BasicTextField(payee, { payee = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("add-payee"),
-                                textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Accent))
+                                textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Accent))
                         }
                         if (payee.isNotEmpty()) ClearDot { payee = "" }
                     }
@@ -606,7 +606,7 @@ internal fun AddTransactionDialog(s: AppState) {
                                         Text(stringResource(R.string.your_share_amount), color = ZColor.Muted, fontSize = 15.sp)
                                         Spacer(Modifier.width(8.dp))
                                         androidx.compose.foundation.text.BasicTextField(shareText, { v -> shareText = v.filter { c -> c.isDigit() || c == '.' } }, singleLine = true,
-                                            textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                                             cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Accent), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                             modifier = Modifier.weight(1f))
                                     }
@@ -643,7 +643,7 @@ internal fun AddTransactionDialog(s: AppState) {
                     Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                         if (note.isEmpty()) Text(stringResource(R.string.note_what_for), color = ZColor.Muted, fontSize = 15.sp)
                         androidx.compose.foundation.text.BasicTextField(note, { note = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                            textStyle = androidx.compose.ui.text.TextStyle(color = ZColor.Ink, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Accent))
+                            textStyle = androidx.compose.ui.text.TextStyle(fontFamily = androidx.compose.material3.LocalTextStyle.current.fontFamily, color = ZColor.Ink, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(ZColor.Accent))
                     }
                 }
             }

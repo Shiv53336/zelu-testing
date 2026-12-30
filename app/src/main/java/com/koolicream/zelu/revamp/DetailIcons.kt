@@ -28,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -89,7 +88,7 @@ internal val RvGold get() = if (ZTheme.dark) Color(0xFFD4B06A) else Color(0xFFC8
 
 /** A white card on the grey page, soft shadow in light mode. */
 internal fun Modifier.rvCard(r: Dp = 20.dp): Modifier = this
-    .shadow(if (ZTheme.dark) 0.dp else 2.dp, RoundedCornerShape(r), ambientColor = Color(0x14141414), spotColor = Color(0x14141414))
+    .then(if (ZTheme.dark) Modifier else Modifier.softShadow(RoundedCornerShape(r), Triple(1f, 2f, 0.06f), Triple(4f, 12f, 0.05f), ink = Color(0xFF141414)))
     .clip(RoundedCornerShape(r)).background(ZColor.Card)
 
 /** A round white button with a duotone icon, 40dp drawn in a 48dp tap area. */
@@ -98,7 +97,8 @@ internal fun Modifier.rvCard(r: Dp = 20.dp): Modifier = this
 @Composable internal fun RvCircleSized(ic: PhIcon, label: String, inner: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
-        Box(Modifier.size(inner).rvCard(inner / 2), contentAlignment = Alignment.Center) { DuoIcon(ic, 18.dp, ZColor.Ink) }
+        Box(Modifier.size(inner).then(if (ZTheme.dark) Modifier else Modifier.softShadow(CircleShape, Triple(1f, 2f, 0.08f), ink = Color(0xFF141414)))
+            .clip(CircleShape).background(ZColor.Card), contentAlignment = Alignment.Center) { DuoIcon(ic, 18.dp, ZColor.Ink) }
     }
 }
 
@@ -106,11 +106,12 @@ internal fun Modifier.rvCard(r: Dp = 20.dp): Modifier = this
 // big: the design's large page title (24, bold) with a 44 back button, as on All events.
 @Composable internal fun RvTopBar(title: String, onBack: () -> Unit, big: Boolean = false, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        RvCircleSized(DIc.CaretLeft, androidx.compose.ui.res.stringResource(R.string.back), if (big) 44.dp else 40.dp, onBack)
-        Spacer(Modifier.width(8.dp))
-        Text(title, color = ZColor.Ink, fontSize = if (big) 24.sp else 20.sp, fontWeight = if (big) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        // The drawn circles, not their wider tap areas, line up with the cards' edges.
+        Box(Modifier.offset(x = if (big) (-2).dp else (-4).dp)) { RvCircleSized(DIc.CaretLeft, androidx.compose.ui.res.stringResource(R.string.back), if (big) 44.dp else 40.dp, onBack) }
+        Spacer(Modifier.width(2.dp))
+        Text(title, color = ZColor.Ink, letterSpacing = if (big) (-0.48).sp else (-0.3).sp, fontSize = if (big) 24.sp else 20.sp, fontWeight = if (big) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
-        actions()
+        Box(Modifier.offset(x = 4.dp)) { actions() }
     }
 }
 
@@ -132,24 +133,24 @@ internal fun Modifier.rvCard(r: Dp = 20.dp): Modifier = this
     }
 }
 
-/** One line of a card: a grey label, then its value or control at the end; 56dp, tappable when [onClick] is set. */
+/** One line of a card: a grey label, then its value or control at the end; 48dp or more, tappable when [onClick] is set. */
 @Composable internal fun RvLine(label: String, onClick: (() -> Unit)? = null, end: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-        .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = ZColor.Muted, fontSize = 15.sp)
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = ZColor.Muted, fontSize = 14.sp)
         Spacer(Modifier.width(16.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { end() }
     }
 }
 
 @Composable internal fun RvDivider() {
-    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(ZColor.Line))
+    Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(1.dp).background(ZColor.Line))
 }
 
 /** A grey value with a small caret, for a line that opens something. */
 @Composable internal fun RvValue(text: String, strong: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = if (strong) ZColor.Ink else ZColor.Muted, fontSize = 15.sp, fontWeight = if (strong) FontWeight.Medium else FontWeight.Normal,
+        Text(text, color = if (strong) ZColor.Ink else ZColor.Muted, fontSize = 14.sp, fontWeight = if (strong) FontWeight.Medium else FontWeight.Normal,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Spacer(Modifier.width(4.dp))
         DuoIcon(DIc.CaretRight, 12.dp, ZColor.Muted)
@@ -158,17 +159,17 @@ internal fun Modifier.rvCard(r: Dp = 20.dp): Modifier = this
 
 /** A card that opens a list: title, a grey line under it, and a caret. */
 @Composable internal fun RvLinkCard(title: String, sub: String?, ic: PhIcon? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().rvCard().clickable(onClick = onClick).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+    Row(Modifier.fillMaxWidth().rvCard().clickable(onClick = onClick).heightIn(min = 60.dp).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (ic != null) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(ZColor.Tile), contentAlignment = Alignment.Center) { DuoIcon(ic, 20.dp, ZColor.Ink) }
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, color = ZColor.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub != null) Text(sub, color = ZColor.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        DuoIcon(DIc.CaretRight, 16.dp, ZColor.Ink)
+        DuoIcon(DIc.CaretRight, 16.dp, ZColor.Ink, 0.3f)
     }
 }
 
@@ -209,6 +210,7 @@ internal fun Modifier.rvCard(r: Dp = 20.dp): Modifier = this
 // Icons of the Add page and Settings: the design's two-tone set (Phosphor, MIT).
 
 internal object PadIc {
+    val SplitSides by lazy { PhIcon(phVec("SplitSidesT", "M232,128l-32,32V96ZM56,160V96L24,128Z"), phVec("SplitSidesL", "M104,40a8,8,0,0,0-8,8v72H64V96a8,8,0,0,0-13.66-5.66l-32,32a8,8,0,0,0,0,11.32l32,32A8,8,0,0,0,64,160V136H96v72a8,8,0,0,0,16,0V48A8,8,0,0,0,104,40ZM48,140.69,35.31,128,48,115.31Zm189.66-18.35-32-32A8,8,0,0,0,192,96v24H160V48a8,8,0,0,0-16,0V208a8,8,0,0,0,16,0V136h32v24a8,8,0,0,0,13.66,5.66l32-32A8,8,0,0,0,237.66,122.34ZM208,140.69V115.31L220.69,128Z")) }
     val Divide by lazy { PhIcon(phVec("DivideT", "M216,56V200a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40H200A16,16,0,0,1,216,56Z"), phVec("DivideL", "M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM128,80a16,16,0,1,0-16-16A16,16,0,0,0,128,80Zm0,96a16,16,0,1,0,16,16A16,16,0,0,0,128,176Z")) }
     val Minus by lazy { PhIcon(phVec("MinusT", "M216,56V200a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40H200A16,16,0,0,1,216,56Z"), phVec("MinusL", "M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z")) }
     val Backspace by lazy { PhIcon(phVec("BackspaceT", "M224,56V200a8,8,0,0,1-8,8H68.53a8,8,0,0,1-6.86-3.88L16,128,61.67,51.88A8,8,0,0,1,68.53,48H216A8,8,0,0,1,224,56Z"), phVec("BackspaceL", "M216,40H68.53a16.08,16.08,0,0,0-13.72,7.77L9.14,123.88a8,8,0,0,0,0,8.24l45.67,76.11A16.08,16.08,0,0,0,68.53,216H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM61.67,204.12,68.53,200h0ZM216,200H68.53l-43.2-72,43.2-72H216ZM106.34,146.34,124.69,128l-18.35-18.34a8,8,0,0,1,11.32-11.32L136,116.69l18.34-18.35a8,8,0,0,1,11.32,11.32L147.31,128l18.35,18.34a8,8,0,0,1-11.32,11.32L136,139.31l-18.34,18.35a8,8,0,0,1-11.32-11.32Z")) }
