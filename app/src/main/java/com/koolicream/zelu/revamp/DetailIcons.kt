@@ -86,7 +86,9 @@ internal fun Modifier.rvCard(r: Dp = 20.dp): Modifier = this
     .clip(RoundedCornerShape(r)).background(ZColor.Card)
 
 /** A round white button with a duotone icon, 40dp drawn in a 48dp tap area. */
-@Composable internal fun RvCircle(ic: PhIcon, label: String, inner: androidx.compose.ui.unit.Dp = 40.dp, onClick: () -> Unit) {
+@Composable internal fun RvCircle(ic: PhIcon, label: String, onClick: () -> Unit) = RvCircleSized(ic, label, 40.dp, onClick)
+
+@Composable internal fun RvCircleSized(ic: PhIcon, label: String, inner: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
         Box(Modifier.size(inner).rvCard(inner / 2), contentAlignment = Alignment.Center) { DuoIcon(ic, 18.dp, ZColor.Ink) }
@@ -97,7 +99,7 @@ internal fun Modifier.rvCard(r: Dp = 20.dp): Modifier = this
 // big: the design's large page title (24, bold) with a 44 back button, as on All events.
 @Composable internal fun RvTopBar(title: String, onBack: () -> Unit, big: Boolean = false, actions: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        RvCircle(DIc.CaretLeft, androidx.compose.ui.res.stringResource(R.string.back), if (big) 44.dp else 40.dp, onBack)
+        RvCircleSized(DIc.CaretLeft, androidx.compose.ui.res.stringResource(R.string.back), if (big) 44.dp else 40.dp, onBack)
         Spacer(Modifier.width(8.dp))
         Text(title, color = ZColor.Ink, fontSize = if (big) 24.sp else 20.sp, fontWeight = if (big) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
