@@ -91,6 +91,8 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
     revamp: Boolean = false,
     // Amounts hidden (Home's eye): the shape of the month stays, every figure goes.
     hide: Boolean = false,
+    // Where the month is heading: ink, or the warning colour when it will cross the budget.
+    pace: Color = ink,
 ) {
     val measurer = rememberTextMeasurer()
     val budgetWord = stringResource(R.string.chart_budget)
@@ -232,24 +234,9 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
         // The steady pace from ₹0 on day 1 to the month-end estimate, drawn first so your real spending sits on top:
         // above the dots is ahead of pace, below is behind.
         // Home: the dots carry on from today's dot, so they read as where you are heading.
-        if (values.isNotEmpty() && shownExpected > 0 && today < days) drawLine(if (revamp) ink else dot.copy(alpha = 0.7f),
+        if (values.isNotEmpty() && shownExpected > 0 && today < days) drawLine(if (revamp) pace else dot.copy(alpha = 0.7f),
             if (revamp) Offset(x(today), y(end)) else Offset(x(1), y(0.0)), Offset(x(days), y(shownExpected)),
             strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 12f)))
-        // Home: the day the budget is crossed (already, or at this pace) gets a ring and its date.
-        if (revamp && budget > 0 && values.isNotEmpty()) {
-            val past = values.indexOfFirst { it >= budget }.takeIf { it >= 0 }?.let { it + 1 }
-            val ahead = if (past == null && shownExpected > budget && today < days && shownExpected > end)
-                (today + ((budget - end) / (shownExpected - end) * (days - today)).toInt().coerceAtLeast(1)).coerceAtMost(days)
-                    .takeIf { days - it >= 3 } else null   // in the last days it would sit on the month-end dot
-            (past ?: ahead)?.let { d ->
-                val c = Offset(x(d), y(budget))
-                drawCircle(muted, 6.dp.toPx(), c, style = Stroke(2.dp.toPx()))
-                val lt = measurer.measure(dayLabel(d), bold, softWrap = false)
-                val lo = placeLabel(lt.size.width.toFloat(), lt.size.height.toFloat(), listOf(
-                    Offset(c.x - lt.size.width / 2f, c.y - lt.size.height - 8.dp.toPx()), Offset(c.x - lt.size.width / 2f, c.y + 8.dp.toPx())))
-                drawText(lt, topLeft = lo)
-            }
-        }
         if (values.isNotEmpty()) {
             val path = Path()
             values.forEachIndexed { i, v -> if (i == 0) path.moveTo(x(1), y(v)) else path.lineTo(x(i + 1), y(v)) }
@@ -257,14 +244,29 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
             val reveal = x(1) + (x(values.size) - x(1)) * p + 4.dp.toPx()
             clipRect(left = 0f, top = 0f, right = if (p >= 1f) size.width else reveal, bottom = size.height) {
                 val area = Path().apply { addPath(path); lineTo(x(values.size), y(0.0)); lineTo(x(1), y(0.0)); close() }
-                drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), color.copy(alpha = 0f)), startY = top, endY = y(0.0)))
+                drawPath(area, Brush.verticalGradient(listOf((if (revamp) pace else color).copy(alpha = if (revamp && pace != ink) 0.28f else 0.22f), color.copy(alpha = 0f)), startY = top, endY = y(0.0)))
                 drawPath(path, color, style = Stroke((if (revamp) 3.dp else 2.5.dp).toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
+            // Home: the day the budget is crossed (already, or at this pace) gets a ring and its date.
+            if (revamp && budget > 0) {
+                val past = values.indexOfFirst { it >= budget }.takeIf { it >= 0 }?.let { it + 1 }
+                val ahead = if (past == null && shownExpected > budget && today < days && shownExpected > end)
+                    (today + ((budget - end) / (shownExpected - end) * (days - today)).toInt().coerceAtLeast(1)).coerceAtMost(days)
+                        .takeIf { days - it >= 3 } else null   // in the last days it would sit on the month-end dot
+                (past ?: ahead)?.let { d ->
+                    val c = Offset(x(d), y(budget))
+                    drawCircle(if (ZTheme.dark) ZColor.Paper else Color.White, 4.dp.toPx(), c); drawCircle(ink, 4.dp.toPx(), c, style = Stroke(2.dp.toPx()))
+                    val lt = measurer.measure(dayLabel(d), bold, softWrap = false)
+                    val lo = placeLabel(lt.size.width.toFloat(), lt.size.height.toFloat(), (if (past != null) listOf(Offset(c.x - lt.size.width - 8.dp.toPx(), c.y - lt.size.height - 4.dp.toPx())) else listOf(Offset(c.x + 8.dp.toPx(), c.y + 5.dp.toPx()))) + listOf(
+                        Offset(c.x - lt.size.width / 2f, c.y - lt.size.height - 8.dp.toPx()), Offset(c.x - lt.size.width / 2f, c.y + 8.dp.toPx())))
+                    drawText(lt, topLeft = lo)
+                }
+            }
             if (shownExpected > 0 && today < days) {
-                drawCircle((if (revamp) ink else dot).copy(alpha = p), 3.5.dp.toPx(), Offset(x(days), y(shownExpected)), style = Stroke(2.dp.toPx()))
+                drawCircle((if (revamp) pace else dot).copy(alpha = p), 3.5.dp.toPx(), Offset(x(days), y(shownExpected)), style = Stroke(2.dp.toPx()))
                 val ye = y(shownExpected)
                 // Beside its dot on the right (the budget label is on the left), kept inside the chart.
-                val fl = measurer.measure(if (hide) "" else if (revamp) shortMoney(shownExpected) else "≈ " + money(shownExpected), bold.copy(color = color.copy(alpha = p)), softWrap = false)
+                val fl = measurer.measure(if (hide) "" else if (revamp) shortMoney(shownExpected) else "≈ " + money(shownExpected), bold.copy(color = (if (revamp) pace else color).copy(alpha = p)), softWrap = false)
                 val fw = fl.size.width.toFloat(); val fh = fl.size.height.toFloat()
                 // Home: under its dot, as in the design; above it when the line leaves no room there.
                 val fo = placeLabel(fw, fh, (if (revamp) listOf(Offset(x(days) + 4.dp.toPx() - fw, ye + 12.dp.toPx()), Offset(x(days) + 4.dp.toPx() - fw, ye - fh - 8.dp.toPx()),
@@ -284,7 +286,7 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
                     drawCircle(dot, 3.dp.toPx(), c)
                 }
                 val c = Offset(x(today), y(end))
-                if (revamp && live) drawLine(muted.copy(alpha = 0.6f), Offset(c.x, c.y + 6.dp.toPx()), Offset(c.x, y(0.0)), strokeWidth = 1.dp.toPx(),
+                if (revamp && live) drawLine((if (pace != ink) pace else muted).copy(alpha = 0.6f), Offset(c.x, c.y + 6.dp.toPx()), Offset(c.x, y(0.0)), strokeWidth = 1.dp.toPx(),
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
                 if (live && pulse > 0f) drawCircle(dot.copy(alpha = 0.45f * (1f - pulse)), 4.dp.toPx() * (1f + 1.8f * pulse), c)
                 // Home: the gold dot sits in a card-coloured ring with a soft gold halo.
@@ -313,7 +315,7 @@ private fun lerp(a: Double, b: Double, t: Float) = a + (b - a) * t
             val used = mutableListOf<Pair<Float, Float>>()
             ticks.sortedByDescending { it.second }.forEach { (d, bold2) ->
                 val t = measurer.measure(if (bold2) "Today" else tickLabel(d), if (bold2) tickStyle.copy(color = ink, fontWeight = FontWeight.SemiBold) else tickStyle, softWrap = false)
-                val x0 = (x(d) - t.size.width / 2f).coerceIn(0f, (size.width - t.size.width).coerceAtLeast(0f)); val x1 = x0 + t.size.width
+                val x0 = (x(d) - t.size.width / 2f).coerceIn(x(1), (x(days) - t.size.width).coerceAtLeast(x(1))); val x1 = x0 + t.size.width
                 if (used.any { (a, b) -> x0 < b + 6.dp.toPx() && x1 > a - 6.dp.toPx() }) return@forEach
                 used.add(x0 to x1)
                 drawText(t, topLeft = Offset(x0, size.height - t.size.height))

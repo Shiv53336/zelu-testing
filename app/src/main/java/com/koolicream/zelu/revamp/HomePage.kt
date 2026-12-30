@@ -3,6 +3,9 @@ package com.koolicream.zelu
 // Revamp Home, top to bottom: month picker, spent so far with the pace line, Today, Next bill, Accounts, privacy line.
 // Everything comes from AppState: rows, balances from SMS, reminders and the month picked.
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,7 +47,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -77,8 +79,10 @@ private val tnum: TextStyle @Composable get() = androidx.compose.material3.Local
     Icon(ic.line, null, Modifier.fillMaxSize(), tint = tint)
 }
 
-private fun Modifier.homeCard(r: Dp = 24.dp) = this.shadow(3.dp, RoundedCornerShape(r), ambientColor = Color(0x14141414), spotColor = Color(0x14141414))
-    .clip(RoundedCornerShape(r))
+private fun Modifier.homeCard(r: Dp = 24.dp) = this.homeShadow(r).clip(RoundedCornerShape(r))
+
+/** The design's soft card shadow: a thin line of shade and a wide faint one. None in dark. */
+internal fun Modifier.homeShadow(r: Dp): Modifier = if (ZTheme.dark) this else softShadow(RoundedCornerShape(r), Triple(1f, 2f, 0.06f), Triple(6f, 16f, 0.05f), ink = Color(0xFF141414))
 
 /** One bank account shown on Home. [balance] is the SMS balance moved on by payments since; null when no SMS said one. */
 private class HomeAcct(val key: String, val balance: Double?, val updated: Long, val spent: Double, val smsBalance: Double? = null)
@@ -103,13 +107,14 @@ private val SmsBlue = Color(0xFF2F7FD8)
     var scale by remember(t, size) { mutableStateOf(1f) }
     var ready by remember(t, size) { mutableStateOf(false) }
     val fs = size * scale
-    Text(androidx.compose.ui.text.buildAnnotatedString {
-        pushStyle(androidx.compose.ui.text.SpanStyle(fontSize = (fs * 0.62f).sp, fontWeight = FontWeight.Normal,
-            baselineShift = androidx.compose.ui.text.style.BaselineShift(0.18f))); append(sign); pop()
-        append(t.drop(sign.length))
-    }, color = ZColor.Ink, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.5).sp, lineHeight = (fs * 1.15f).sp, style = tnum, maxLines = 1, softWrap = false,
-        modifier = modifier.fillMaxWidth().drawWithContent { if (ready) drawContent() },
-        onTextLayout = { r -> if (r.didOverflowWidth && scale > 0.45f) scale = (scale * 0.9f).coerceAtLeast(0.45f) else ready = true })
+    // The small rupee sign sits a little above the figures' line. Its own text, so it can't push the line taller.
+    Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Text(sign, color = ZColor.Ink, fontSize = (fs * 0.62f).sp, lineHeight = (fs * 0.62f).sp, maxLines = 1, softWrap = false,
+            modifier = Modifier.alignBy { it[androidx.compose.ui.layout.FirstBaseline] + (it.measuredHeight * 0.18f).toInt() })
+        Text(t.drop(sign.length), color = ZColor.Ink, fontSize = fs.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1.5).sp, lineHeight = (fs * 1.1f).sp, style = tnum,
+            maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).alignByBaseline().drawWithContent { if (ready) drawContent() },
+            onTextLayout = { r -> if (r.didOverflowWidth && scale > 0.45f) scale = (scale * 0.9f).coerceAtLeast(0.45f) else ready = true })
+    }
 }
 
 @Composable internal fun RevampHome(s: AppState) = with(s) {
@@ -186,7 +191,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
     androidx.compose.runtime.SideEffect { HomeWash.color = topTint }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { HomeWash.color = null } }
     Column(Modifier.fillMaxWidth().onGloballyPositioned { c -> HomeWash.bottom = c.positionInRoot().y + c.size.height }.padding(vertical = 8.dp)) {
-    PeriodPicker(s)
+    PeriodPicker(s, bare = true)
     if (!live) BackToNow(s)
     // Spent so far, and the month as one line: spent (solid), heading (dotted), budget (dashed), today's dot in gold.
     Text(when {
@@ -214,13 +219,14 @@ private val SmsBlue = Color(0xFF2F7FD8)
         else -> null
     }
     // A warning reads as one: bold amber when too fast, red when over.
-    if (paceText != null) Text(paceText, color = if (over) WarnRed else if (ZTheme.dark) Color(0xFFE6B65C) else Color(0xFF8A5A00), fontSize = 15.sp,
+    val warn = if (over) WarnRed else if (ZTheme.dark) Color(0xFFE6B65C) else Color(0xFF8A5A00)
+    if (paceText != null) Text(paceText, color = warn, fontSize = 15.sp,
         fontWeight = FontWeight.Bold, style = tnum, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
     // Hidden amounts hide the figures, not the month: the line stays, without its numbers.
     if (spent > 0 && byMonth) {
         SpendLine(running, dim, untilDay, forecast, monthlyBudget, ZColor.Ink, ZColor.Ink, RevMuted, ZColor.Line, month, live, emptyList(),
             { d -> dayMonth(MonthCycle.dateAt(month, d)) }, {}, { budgetDlg = true },
-            tickLabel = { d -> dayMonth(MonthCycle.dateAt(month, d)) }, dot = gold(), revamp = true, hide = hideAmt, modifier = Modifier.padding(start = 12.dp))
+            tickLabel = { d -> dayMonth(MonthCycle.dateAt(month, d)) }, dot = if (over) warn else gold(), revamp = true, hide = hideAmt, pace = if (over || fast) warn else ZColor.Ink, modifier = Modifier.padding(start = 12.dp))
     }
     }
     if (!smsOk && !byHand && !smsCardOff) SmsCard("Add payments automatically", askSms, onNotNow = { hideSmsCard() }, onClose = null)
@@ -327,7 +333,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
 }
 
 @Composable private fun SectionTitle(title: String, link: String?, onLink: () -> Unit, extra: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 22.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 8.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = ZColor.Ink, fontSize = 18.sp, letterSpacing = (-0.45).sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         extra?.invoke()
         if (link != null) Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onLink).padding(horizontal = 4.dp),
@@ -362,18 +368,19 @@ private val SmsBlue = Color(0xFF2F7FD8)
     }
     val total = accts.mapNotNull { it.balance }
     if (total.isNotEmpty()) {
-        Text("In your accounts", color = RevMuted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
+        Text("In your accounts", color = RevMuted, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp).offset(y = (-6).dp))
         Text(if (hide) Privacy.MASK else money(total.sum()), color = ZColor.Ink, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.SemiBold, style = tnum,
-            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp).offset(y = (-4).dp))
     }
     if (total.isEmpty()) {
         AddBalanceCard { balFor = accts.first().key }
         return@with
     }
-    // Swiped sideways; each card is 86% of the row, so it grows with the phone and the next card peeks in.
+    // Swiped sideways; each card is 80% of the row, so it grows with the phone and the next card peeks in.
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cw = maxWidth * 0.86f
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val cw = maxWidth * 0.8f
+        // The row runs to the screen's edges, so no card or shadow is cut off beside it.
+        Row(Modifier.requiredWidth(maxWidth + 32.dp).horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             accts.forEach { a -> AccountCard(a, hide, cw, { open(Page.Account(a.key)) }) { Storage.setAccountHidden(ctx, a.key, true); hidden = Storage.hiddenAccounts(ctx) } }
         }
     }
@@ -390,7 +397,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
     Column {
         // At least ID-card shaped, and taller when the text is larger, so the last line is never sliced.
         Column(Modifier.width(width).heightIn(min = width / 1.586f).homeCard().background(ZColor.Card).clickable(onClick = onOpen)
-            .padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            .padding(start = 18.dp, end = 12.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // A rounded square with a thin outline, so a white logo keeps its shape on the white card.
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Color.White).border(1.dp, ZColor.Line, RoundedCornerShape(14.dp)),
@@ -414,7 +421,7 @@ private val SmsBlue = Color(0xFF2F7FD8)
                     }
                 }
             }
-            Column(Modifier.padding(top = 12.dp)) {
+            Column(Modifier.padding(top = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Balance today", color = RevMuted, fontSize = 13.sp)
                     if (a.balance != null) {

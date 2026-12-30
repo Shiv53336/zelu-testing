@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
@@ -64,7 +63,7 @@ fun RecentSection(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 32.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 22.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Today", color = ZColor.Ink, fontSize = 18.sp, letterSpacing = (-0.45).sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onSeeAll).buttonLabel("See all payments").padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center) { Text("See all", color = ZColor.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
@@ -81,8 +80,8 @@ fun RecentSection(
     val rail = if (!compact) ZColor.Ink.copy(alpha = 0.15f) else if (ZTheme.dark) Color(0xFF2A2A2A) else Color(0xFFEBEBEB)
     PlainSpacing(compact) { Column(Modifier.fillMaxWidth()
         // The design's Payments cards lie flat on the page; Home's have a soft shadow.
-        .shadow(if (ZTheme.dark || compact) 0.dp else 3.dp, RoundedCornerShape(24.dp), ambientColor = Color(0x14141414), spotColor = Color(0x14141414))
-        .clip(RoundedCornerShape(24.dp)).background(ZColor.Card).padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 4.dp)) {
+        .then(if (compact) Modifier else Modifier.homeShadow(24.dp))
+        .clip(RoundedCornerShape(24.dp)).background(ZColor.Card).padding(horizontal = if (compact) 8.dp else 16.dp, vertical = if (compact) 4.dp else 8.dp)) {
         if (today.isEmpty()) Text("No payments yet today.", color = RevMuted, fontSize = 14.sp, modifier = Modifier.padding(4.dp, 16.dp))
         today.forEachIndexed { i, p ->
             // A gap only between two payments whose times are both known: an unknown time is not midnight.
@@ -102,12 +101,12 @@ fun RecentSection(
 
 @Composable private fun QuietGap(hours: Int, rail: Color) {
     Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.width(TimeW + 12.dp))
+        Spacer(Modifier.width(TimeW + 10.dp))   // the same line as the rail
         androidx.compose.foundation.Canvas(Modifier.width(RailW).fillMaxHeight()) {
             var y = 0f; val dash = 3.dp.toPx()
             while (y < size.height) { drawRect(rail, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, dash)); y += dash * 2 }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Text("$hours h quiet", color = RevMuted, fontSize = 12.sp)
     }
 }
@@ -187,7 +186,7 @@ internal fun payTile(tint: Color): Color = tint.copy(alpha = if (ZTheme.dark) 0.
                 textDecoration = strike)
             when {
                 p.off -> Text("Not counted", color = RevMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                p.unsorted -> FitText("What was this?", if (compact) RowGold else AskGold, 13.sp, fontWeight = FontWeight.SemiBold, minScale = 0.6f,
+                p.unsorted -> FitText("What was this?", if (compact) RowGold else RevMuted, 13.sp, fontWeight = if (compact) FontWeight.SemiBold else FontWeight.Normal, minScale = 0.6f,
                     style = androidx.compose.material3.LocalTextStyle.current)
                 else -> {
                     // A payment with no name is called by its category, so the second line doesn't say it again.
