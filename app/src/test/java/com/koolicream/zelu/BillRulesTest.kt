@@ -96,4 +96,42 @@ class BillRulesTest {
         assertEquals(emptySet<String>(), autoSettledReminders(listOf(card), shopping))
         assertEquals("p", Reconcile.paidBy(card, shopping + row("p", "2026-12-21", 18240.0, null, Kind.TRANSFER, cat = "Card bill"))?.id)
     }
+
+    // ---- two cards, and cards paid from a bank Zelu doesn't read ----
+    private val card1291 = bill("a", "2026-12-23", 18240.0, null, "HDFC CC 1291", 910.0)
+    private fun cardPay(raw: String = "", who: String? = null, amount: Double = 3980.0, account: String = "HDFC 5997") =
+        row("p", "2026-12-19", amount, who, Kind.TRANSFER, cat = "Card bill", account = account, raw = raw)
+    private fun landed(account: String, amount: Double = 3980.0) = row("q", "2026-12-20", amount, null, Kind.TRANSFER, Dir.CREDIT, "Card bill", account)
+
+    @Test fun payingOneCardNeverPaysAnother() {
+        assertNull(Reconcile.paidBy(card1291, listOf(cardPay("Rs.3980 paid towards Credit Card XX4821"))))
+        assertNull(Reconcile.paidBy(card1291, listOf(cardPay(), landed("HDFC CC 4821"))))
+        assertNull(Reconcile.paidBy(card1291, listOf(cardPay(who = "HDFC CC 4821"))))
+        assertTrue(paysAnotherCard(card1291, cardPay(account = "ICICI CC 0937"), emptyList()))
+    }
+
+    @Test fun aCardPaymentThatNamesThisCardOrNoCardStillCounts() {
+        assertEquals("p", Reconcile.paidBy(card1291, listOf(cardPay("Rs.3980 paid towards Credit Card ending 1291")))?.id)
+        assertEquals("p", Reconcile.paidBy(card1291, listOf(cardPay("CRED UPI 412345678901")))?.id)
+        assertEquals("p", Reconcile.paidBy(card1291, listOf(cardPay(), landed("HDFC CC 1291"), landed("HDFC CC 4821")))?.id)
+    }
+
+    @Test fun aNamelessCardBillIsSettledByThePaymentThatLandsOnTheCard() {
+        assertEquals("q", matchedPayments(listOf(card1291), listOf(landed("HDFC CC 1291", 18240.0)))["a"]?.id)
+        assertTrue(matchedPayments(listOf(card1291), listOf(landed("HDFC CC 4821", 18240.0))).isEmpty())
+        assertTrue(matchedPayments(listOf(card1291), listOf(landed("HDFC CC 1291", 5000.0))).isEmpty())
+    }
+
+    @Test fun shoppingAtTheCardsBrandIsNotItsPayment() {
+        val b = bill("a", "2026-12-23", 500.0, "Amazon Pay ICICI", "ICICI CC 0937", 100.0)
+        assertTrue(matchedPayments(listOf(b), listOf(row("p", "2026-12-22", 500.0, "Amazon Pay"))).isEmpty())
+        assertTrue(matchedPayments(listOf(b.copy(counterparty = "ICICI Card")), listOf(row("p", "2026-12-22", 500.0, "ICICI Card", account = "ICICI CC 0937"))).isEmpty())
+        // A bank debit to the card that was filed as spending still settles it.
+        assertEquals("p", matchedPayments(listOf(b.copy(counterparty = "ICICI Card")), listOf(row("p", "2026-12-22", 500.0, "ICICI Card")))["a"]?.id)
+    }
+
+    @Test fun aReplacedStatementIsKnownApartFromAPaidOne() {
+        val old = bill("old", "2026-12-02", 9000.0, null, "HDFC CC 1291", 450.0)
+        assertTrue(matchedPayments(listOf(old, card1291), emptyList()).isEmpty()); assertEquals(setOf("old"), replacedCardBills(listOf(old, card1291)))
+    }
 }
