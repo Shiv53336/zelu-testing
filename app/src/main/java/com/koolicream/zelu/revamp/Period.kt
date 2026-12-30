@@ -60,7 +60,6 @@ internal object Period {
 
 private object PerIc {
     val CaretDown by lazy { PhIcon(phVec("PerCaretDownT", "M208,96l-80,80L48,96Z"), phVec("PerCaretDownL", "M215.39,92.94A8,8,0,0,0,208,88H48a8,8,0,0,0-5.66,13.66l80,80a8,8,0,0,0,11.32,0l80-80A8,8,0,0,0,215.39,92.94ZM128,164.69,67.31,104H188.69Z")) }
-    val Check by lazy { PhIcon(phVec("PerCheckT", "M232,56V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Z"), phVec("PerCheckL", "M205.66,85.66l-96,96a8,8,0,0,1-11.32,0l-40-40a8,8,0,0,1,11.32-11.32L104,164.69l90.34-90.35a8,8,0,0,1,11.32,11.32Z")) }
 }
 
 /** Spending (less refunds tied to a purchase) between two dates, as Home counts it. */
@@ -111,25 +110,91 @@ internal fun kMoney(v: Double) = when {
     if (open) PeriodSheet(s, p) { open = false }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+// The design's period sheet: a year switch, a Month / 3 months / 6 months / Year bar, and tiles with each month's spending,
+// a small bar, red when the month is over your usual, and a "Now" tag on the running month. Any month of any year is one
+// tap away (before, last March took nine presses of the arrow). A range always ends with the running month, so the range
+// bars offer that one range, with its total.
 @Composable private fun PeriodSheet(s: AppState, p: String, close: () -> Unit) {
+    val now = Dates.todayMonth()
+    val first = remember(s.rows) { s.rows.minOfOrNull { it.date }?.let { MonthCycle.monthOf(it) } ?: now }
+    val firstYear = first.take(4).toInt(); val nowYear = now.take(4).toInt()
+    var year by remember { mutableIntStateOf((if (p == "month") s.month else now).take(4).toInt()) }
+    var range by remember { mutableStateOf(p) }
+    val spendRows = remember(s.rows, s.excludeEmi) { spendRowsOf(s) }
+    // Your usual month: the average of the last twelve finished months that have any spending.
+    val usual = remember(spendRows, now) {
+        val v = Analytics.monthsUpTo(Dates.shiftMonth(now, -1), 12).map { monthSpend(spendRows, it) }.filter { it > 0 }
+        if (v.isEmpty()) 0.0 else v.average()
+    }
     ZSheet(close) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Text("Period", color = ZColor.Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
-            listOf("month" to "By month", "3m" to "Last 3 months", "6m" to "Last 6 months", "year" to "This year").forEach { (k, v) ->
-                val on = k == p
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.RadioButton) {
-                        if (k != p) { s.period = k; s.daySel = 0; if (k != "month") s.month = Dates.todayMonth() }
-                        close()
-                    }.semantics { contentDescription = v + if (on) ", selected" else "" }.padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(v, color = ZColor.Ink, fontSize = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f))
-                    if (on) Box(Modifier.size(20.dp)) {
-                        Icon(PerIc.Check.tone, null, tint = InGold.copy(alpha = 0.3f), modifier = Modifier.size(20.dp))
-                        Icon(PerIc.Check.line, null, tint = RevInk, modifier = Modifier.size(20.dp))
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                RoundIconButton(PhMore.CaretLeft, "Previous year", range == "month" && year > firstYear) { year-- }
+                Text(year.toString(), color = ZColor.Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
+                RoundIconButton(PhMore.CaretRight, "Next year", range == "month" && year < nowYear) { year++ }
+            }
+            // Range bar: one white pill on a soft track.
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(RoundedCornerShape(12.dp))
+                .background(ZColor.Ink.copy(alpha = 0.05f)).padding(3.dp)) {
+                listOf("month" to "Month", "3m" to "3 months", "6m" to "6 months", "year" to "Year").forEach { (k, v) ->
+                    val on = k == range
+                    Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(10.dp))
+                        .background(if (on) ZColor.Card else Color.Transparent)
+                        .clickable(role = Role.RadioButton) { range = k; if (k != "month") year = nowYear }
+                        .semantics { contentDescription = v + if (on) ", selected" else "" }, contentAlignment = Alignment.Center) {
+                        Text(v, color = if (on) ZColor.Ink else ZColor.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
+            }
+            class Tile(val label: String, val month: String, val amount: Double, val months: Int, val enabled: Boolean, val selected: Boolean, val isNow: Boolean)
+            val tiles = remember(range, year, spendRows, s.month, p) {
+                if (range == "month") (1..12).map { m ->
+                    val key = "%04d-%02d".format(year, m)
+                    Tile(Period.short(key), key, monthSpend(spendRows, key), 1, key in first..now, p == "month" && key == s.month, key == now)
+                } else {
+                    val ms = Period.months(range, now)
+                    val label = if (range == "year") now.take(4) else Period.short(ms.first()) + " – " + Period.short(ms.last())
+                    listOf(Tile(label, now, ms.sumOf { monthSpend(spendRows, it) }, ms.size, true, p == range, true))
+                }
+            }
+            val cols = if (range == "month") 3 else 1
+            val max = (tiles.maxOfOrNull { it.amount } ?: 0.0).coerceAtLeast(1.0)
+            tiles.chunked(cols).forEach { line ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    line.forEach { t ->
+                        val over = usual > 0 && t.amount > usual * t.months * 1.1
+                        val inRange = range != "month" || (p != "month" && t.month in Period.months(p, now))
+                        Column(Modifier.weight(1f).heightIn(min = if (cols == 1) 88.dp else 76.dp).alpha(if (t.enabled) 1f else 0.35f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(when { t.selected -> ZColor.Ink.copy(alpha = 0.10f); range != "month" && inRange -> InGold.copy(alpha = 0.14f)
+                                else -> ZColor.Ink.copy(alpha = 0.04f) })
+                            .clickable(enabled = t.enabled, role = Role.Button) {
+                                if (range == "month") { s.period = "month"; s.month = t.month } else { s.period = range; s.month = now }
+                                s.daySel = 0; close()
+                            }
+                            .semantics { contentDescription = t.label + ", " + money(t.amount) + (if (over) ", over your usual" else "") + (if (t.selected) ", selected" else "") }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(t.label, color = ZColor.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
+                                if (t.isNow) Text("Now", color = ZColor.AmberInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(InGold.copy(alpha = 0.18f)).padding(horizontal = 6.dp, vertical = 2.dp))
+                            }
+                            Text(kMoney(t.amount), color = ZColor.Ink, fontSize = if (cols == 1) 24.sp else 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                            Spacer(Modifier.height(8.dp))
+                            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(ZColor.Ink.copy(alpha = 0.08f))) {
+                                Box(Modifier.fillMaxWidth((t.amount / max).toFloat().coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(2.dp))
+                                    .background(if (over) ZColor.Warn else ZColor.Ink.copy(alpha = 0.35f)))
+                            }
+                        }
+                    }
+                    repeat(cols - line.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            if (usual > 0) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(ZColor.Warn))
+                Spacer(Modifier.width(6.dp))
+                Text("Over your usual " + kMoney(usual) + " a month", color = ZColor.Muted, fontSize = 12.sp)
             }
         }
     }
