@@ -201,23 +201,24 @@ private val TABS = listOf(Tab.LEDGER to "Home", Tab.PAYEES to "Payments", Tab.SP
     }
 }
 
-/** Keeps the phone's own clock and signs readable over an open sheet: light in dark, dark in light. */
-@Composable private fun ClockInk() {
-    val view = LocalView.current; val dark = ZTheme.dark
+/** Keeps the phone's own clock and signs readable over an open sheet: light in dark, dark in light; [over] another sheet or an open
+ * page the strip is dimmed twice, so light there too. */
+@Composable private fun ClockInk(over: Boolean) {
+    val view = LocalView.current; val dark = ZTheme.dark || over
     SideEffect {
         generateSequence(view.parent) { it.parent }.filterIsInstance<DialogWindowProvider>().firstOrNull()?.window?.let { w ->
-            WindowCompat.getInsetsController(w, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } }
+            WindowCompat.getInsetsController(w, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !ZTheme.dark } }
     }
 }
 
-/** A sheet from the bottom, with a title, an optional line under it and a round close button. */
+/** A sheet from the bottom, with a title, an optional line under it and a round close button. Say [over] when it opens over another sheet or an open page. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun LookSheet(title: String, sub: String? = null, closeButton: Boolean = true, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+@Composable internal fun LookSheet(title: String, sub: String? = null, closeButton: Boolean = true, over: Boolean = false, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val c = Look.colors
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.sheet, contentColor = c.ink,
         tonalElevation = 0.dp, scrimColor = SheetScrim, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), contentWindowInsets = { WindowInsets(0) },
-        dragHandle = { ClockInk(); Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(40.dp, 4.dp).background(c.line, CircleShape)) } }) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        dragHandle = { ClockInk(over); Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(40.dp, 4.dp).background(c.line, CircleShape)) } }) {
+        Column(Modifier.fillMaxWidth().belowClock().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(evenAmounts(title), color = c.ink, style = Look.text(21f, FontWeight.SemiBold, Look.fonts.title), modifier = Modifier.semantics { heading() })

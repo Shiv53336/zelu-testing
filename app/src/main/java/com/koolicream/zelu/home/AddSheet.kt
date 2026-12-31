@@ -161,6 +161,7 @@ internal fun addKey(v: String, k: Char): String = when (k) {
         }
     }
     BackHandler(!discard) { ask() }
+    RoomForKeyboard()
     // Android 14 and older paint the strips behind the clock and under the page themselves: they follow the sheet.
     val covered by remember { derivedStateOf { open.value > 0.35f } }
     val dim = SheetScrim.compositeOver(ZColor.Paper); val sheet = c.sheet
@@ -180,13 +181,13 @@ internal fun addKey(v: String, k: Char): String = when (k) {
         }.graphicsLayer { if (still) alpha = open.value; translationY = drag.coerceAtLeast(0f) }.statusBarsPadding(), contentAlignment = Alignment.BottomCenter) {
             val pull = rememberDraggableState { drag += it }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.sheet).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
-                .verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                .imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                 Box(Modifier.fillMaxWidth().height(24.dp).draggable(pull, Orientation.Vertical, onDragStopped = { v ->
                     if (drag > 160 * density.density || v > 1200) { if (total > 0) { drag = 0f; discard = true } else close() }
                     else { val back = Animatable(drag); back.animateTo(0f, tween(300, easing = Look.easeDrawer)) { drag = value } }
                 }), contentAlignment = Alignment.Center) { Box(Modifier.size(40.dp, 4.dp).background(c.line, CircleShape)) }
                 Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Segments(listOf("Spent", "Received", "Transfer"), type, Modifier.weight(1f)) { type = it; cat = if (it == 1) "Income" else "Food" }
+                    Segments(listOf("Spent", "Received", "Transfer"), type, Modifier.weight(1f)) { if (it != type) { type = it; cat = if (it == 1) "Income" else "Food" } }
                     RoundButton(LineIcons.CLOSE, "Close", fill = c.key) { ask() }
                 }
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -202,11 +203,11 @@ internal fun addKey(v: String, k: Char): String = when (k) {
                 if (type == 2) {
                     val accounts = remember(s.rows, s.balances) { (listOf(cash) + s.rows.map { it.account } + s.balances.keys).filter { it.isNotBlank() && it != "manual" }.distinct() }
                     Label("Moved to")
-                    Chips { accounts.forEach { a -> LookChip(AccountBook.displayName(a).ifBlank { a }, to == a, if (a == cash) LineIcons.CASH else LineIcons.BANK) { to = if (to == a) null else a } } }
+                    Chips { accounts.forEach { a -> LookChip(accountSaid(a).ifBlank { a }, to == a, if (a == cash) LineIcons.CASH else LineIcons.BANK) { to = if (to == a) null else a } } }
                 } else {
                     Label("What for")
                     val cats = remember(type) { if (type == 1) (listOf("Income") + IncomeCats.all).distinct()
-                        else (listOf("Food", "Groceries", "Travel", "Shopping", "Bills", "Health") + Classifier.CATEGORIES.keys + CustomCats.names).distinct() }
+                        else (spendCategories() + CustomCats.names).distinct() }
                     Chips { cats.forEach { k -> LookChip(catName(k), cat == k, LineIcons.ofCategory(k)) { cat = k } } }
                 }
                 NoteField(note, onDone = { focus.clearFocus() }) { note = it.take(80) }
@@ -221,7 +222,7 @@ internal fun addKey(v: String, k: Char): String = when (k) {
             }
         }
     }
-    if (discard) ConfirmSheet("Discard this payment?", moneyExact(total) + " hasn’t been saved yet.", keep = "Keep editing", go = "Discard", onGo = { discard = false; close() }) { discard = false }
+    if (discard) ConfirmSheet("Discard this payment?", moneyExact(total) + " hasn’t been saved yet.", keep = "Keep editing", go = "Discard", over = true, onGo = { discard = false; close() }) { discard = false }
 }
 
 @Composable private fun Label(text: String) = Text(text, color = Look.colors.ink3, style = Look.text(13f, FontWeight.Medium), modifier = Modifier.padding(vertical = 8.dp).semantics { heading() })
@@ -263,7 +264,7 @@ private fun Modifier.wrapWide(w: Dp) = layout { m, k ->
     BasicTextField(value, onChange, singleLine = true, interactionSource = src, textStyle = Look.text(16f).copy(color = c.ink), cursorBrush = SolidColor(c.ink),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp).testTag("add-note").semantics { contentDescription = "Note" }, decorationBox = { field ->
-            Box(Modifier.fillMaxWidth().height(48.dp).background(c.key, RoundedCornerShape(12.dp)).border(1.5.dp, if (focused) c.ink else c.line, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(48.dp).background(c.key, RoundedCornerShape(12.dp)).border(1.5.dp, if (focused) c.ink else c.line, RoundedCornerShape(12.dp)).padding(horizontal = 17.5.dp), contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) Text("Note, like sabzi from the market", color = c.ink3, style = Look.text(16f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 field()
             }
