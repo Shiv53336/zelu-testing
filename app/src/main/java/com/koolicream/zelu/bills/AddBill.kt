@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,14 +92,23 @@ private fun payAccounts(s: AppState): List<String> {
     val most = with(LocalDensity.current) { LocalView.current.rootView.height.toDp() } * 0.94f
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.sheet, contentColor = c.ink, tonalElevation = 0.dp, scrimColor = SheetScrim,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), contentWindowInsets = { WindowInsets(0) },
-        dragHandle = { Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(40.dp, 4.dp).background(c.line, CircleShape)) } }) {
+        dragHandle = { ClockOverSheet(); Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(40.dp, 4.dp).background(c.line, CircleShape)) } }) {
         // Back from the keypad goes to the list first, while nothing is typed.
         androidx.activity.compose.BackHandler(d.picked && d.editing == null && d.typed.isEmpty()) { d = d.copy(picked = false, custom = false) }
-        Column(Modifier.fillMaxWidth().heightIn(max = most - 24.dp).verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp).testTag("bill-sheet")) {
+        // The sheet stands on the keyboard: it gives up as much height, so its top stays where it was, under the clock.
+        val keys = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
+        Column(Modifier.fillMaxWidth().heightIn(max = (most - 24.dp - keys).coerceAtLeast(120.dp)).verticalScroll(rememberScrollState()).navigationBarsPadding().imePadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp).testTag("bill-sheet")) {
             if (!d.picked) PickStep(onDismiss) { d = it.copy(day = d.day, from = d.from, every = d.every) }
             else AmountStep(d, today, accounts, onBack = { if (d.editing != null) onDismiss() else d = d.copy(picked = false, custom = false) }, onChange = { d = it }) { saveBill(s, d, today, book); onDismiss() }
         }
     }
+}
+
+/** Keeps the phone's clock and signs readable over this sheet: light in dark, dark in light, as [LookSheet] does for the others. */
+@Composable private fun ClockOverSheet() {
+    val view = LocalView.current; val dark = ZTheme.dark
+    SideEffect { generateSequence(view.parent) { it.parent }.filterIsInstance<DialogWindowProvider>().firstOrNull()?.window?.let { w ->
+        WindowCompat.getInsetsController(w, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark } } }
 }
 
 @Composable private fun ColumnScope.PickStep(onDismiss: () -> Unit, onPick: (BillDraft) -> Unit) {
