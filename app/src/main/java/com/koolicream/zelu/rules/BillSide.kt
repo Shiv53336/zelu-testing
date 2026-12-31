@@ -88,8 +88,8 @@ internal fun paidHow(b: Reminder, auto: Boolean, from: String?, last: Row?): Str
 /** "HDFC", "HDFC card", "Cash": an account as a bill's line names it. */
 internal fun payAccountName(key: String): String = when {
     key == CASH || key == SOME_BANK -> key
-    isCardAccount(key) -> (AccountBook.bankOf(key)?.let(::niceName) ?: "Credit") + " card"
-    else -> AccountBook.bankOf(key)?.let(::niceName) ?: AccountBook.displayName(key)
+    isCardAccount(key) -> cardSaid(AccountBook.bankOf(key) ?: "Credit")
+    else -> AccountBook.bankOf(key)?.let(::bankSaid) ?: AccountBook.displayName(key)
 }
 
 /** "HDFC, Savings •• 5997", "Cash in hand": the same on the bill's own page. */
@@ -102,7 +102,7 @@ internal fun payAccountFull(key: String): String = when {
 /** A bill's name on Bills: "Gym membership", and for a card its bank and last digits, "HDFC card •• 1291". */
 internal fun billName(b: Reminder): String {
     if (dueType(b) != DueType.CARD || b.account.isBlank()) return dueName(b)
-    return (AccountBook.bankOf(b.account)?.let { fullBankName(niceName(it)).removeSuffix(" Bank") } ?: "Credit") + " card" + (AccountBook.numberOf(b.account)?.let { " •• $it" } ?: "")
+    return cardSaid(AccountBook.bankOf(b.account) ?: "Credit") + (AccountBook.numberOf(b.account)?.let { " •• $it" } ?: "")
 }
 
 /** An EMI known only from its payments repeating, under a name that doesn't say it is a loan. */

@@ -93,7 +93,7 @@ import kotlinx.coroutines.withContext
     BillsUi.open?.let { o -> androidx.compose.runtime.key(o) { GrownPage(o.grewFrom, onClosed = { if (BillsUi.open === o) BillsUi.open = null }) { close -> PageOf(s, book, o, close) } } }
     BillsUi.add?.let { d -> AddBillSheet(s, book, d) { BillsUi.add = null } }
     BillsUi.pay?.let { f -> PaySheet(f, onMark = { s.payBill(f, true) }) { BillsUi.pay = null } }
-    BillsUi.remove?.let { f -> ConfirmSheet("Remove " + f.name + "?", "Past payments stay in Payments.", "Keep bill", "Remove", onGo = { s.removeBill(f) }) { BillsUi.remove = null } }
+    BillsUi.remove?.let { f -> ConfirmSheet("Remove " + f.name + "?", "Past payments stay in Payments.", "Keep bill", "Remove", over = true, onGo = { s.removeBill(f) }) { BillsUi.remove = null } }
     // One message bar at a time: the newer one takes the place of the other.
     LaunchedEffect(BillsUi.message) { if (BillsUi.message != null) s.message = null }
     LaunchedEffect(s.message) { if (s.message != null) BillsUi.message = null }
@@ -239,7 +239,7 @@ private fun billActs(s: AppState, f: BillFace): List<PageAct> = buildList {
             spent.forEachIndexed { i, r ->
                 val name = niceName(r.counterparty?.takeIf { it.isNotBlank() } ?: catName(r.category))
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).pressable(0.985f) { s.detailRow = r }.padding(top = 8.dp, bottom = 8.dp, end = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).growsFrom { s.openPayment(r, it) }.padding(top = 8.dp, bottom = 8.dp, end = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).background(c.chip, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Text(tileLetters(name), color = c.ink, style = Look.text(15f, FontWeight.SemiBold, Look.fonts.figure), maxLines = 1, modifier = Modifier.clearAndSetSemantics { }) }
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(name, color = c.ink, style = Look.text(16f, FontWeight.SemiBold, line = 1.3.em), maxLines = 1, overflow = TextOverflow.Ellipsis)

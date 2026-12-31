@@ -218,7 +218,7 @@ private enum class Over { RENAME, CATEGORY, SPLIT, DELETE }
             Over.RENAME -> RenameSheet(name, if (i.type == PayType.MOVE || i.row.counterparty.isNullOrBlank()) 1 else visits.size, onSave = { to, everywhere -> s.payRename(i, to, everywhere) }) { over = null }
             Over.CATEGORY -> CategorySheet(i, onPick = { s.payCategory(i, it) }) { over = null }
             Over.SPLIT -> SplitSheet(i, remember { sharesOf(s, i) }, remember { splitPeople(s, i) }, onSave = { s.paySplit(i, it) }, onRemove = if (i.ways > 1) ({ s.payUnsplit(i) }) else null) { over = null }
-            Over.DELETE -> ConfirmSheet("Delete this payment?", paid(i.paise, into) + (if (into) " from " else " to ") + name + " leaves Zelu. You can undo it right after.", "Keep payment", "Delete", onGo = {
+            Over.DELETE -> ConfirmSheet("Delete this payment?", paid(i.paise, into) + (if (into) " from " else " to ") + name + " leaves Zelu. You can undo it right after.", "Keep payment", "Delete", over = true, onGo = {
                 shut { s.scope.launch { delay(300); PayNav.leaving = i.baseId; delay(200); s.payDelete(i); delay(400); PayNav.leaving = null } }
             }) { over = null }
             null -> {}

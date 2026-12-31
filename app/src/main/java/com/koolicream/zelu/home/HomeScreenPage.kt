@@ -216,7 +216,7 @@ private fun AnnotatedString.Builder.strong(t: String, c: androidx.compose.ui.gra
         else {
             val lines = remember(list, today) { recentLines(list, today) }
             lines.forEachIndexed { i, l -> when (l) {
-                is RecentLine.Pay -> PayRow(l.row, l.time, topLine = i > 0, bottomLine = i < lines.lastIndex, order = i + 2) { s.detailRow = l.row }
+                is RecentLine.Pay -> PayRow(l.row, l.time, topLine = i > 0, bottomLine = i < lines.lastIndex, order = i + 2) { s.openPayment(l.row, it) }
                 is RecentLine.Day -> GapRow(day = l.label, words = null)
                 is RecentLine.Quiet -> GapRow(day = null, words = "${l.hours} h quiet")
             } }

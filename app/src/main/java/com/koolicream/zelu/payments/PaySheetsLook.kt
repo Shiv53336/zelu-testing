@@ -211,7 +211,7 @@ import kotlinx.coroutines.delay
 
 /** Every category payments can have: the app's own, then yours. Four to a row, the one in use in ink. */
 @Composable internal fun CategorySheet(i: PayItem, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val all = remember(CustomCats.map) { (payCategories() + CustomCats.names + i.category).filter { it.isNotBlank() && it != "Unknown" }.distinct() }
+    val all = remember(CustomCats.map) { (spendCategories() + CustomCats.names + i.category).filter { it.isNotBlank() && it != "Unknown" }.distinct() }
     // 76 high, less when all the rows would not fit under the clock.
     val rows = (all.size + 3) / 4
     val high = ((LocalConfiguration.current.screenHeightDp - 172 - 8 * (rows - 1)) / rows).coerceIn(58, 76).dp
@@ -224,8 +224,6 @@ import kotlinx.coroutines.delay
         }
     }
 }
-/** The mock's eight first, in its order, then the app's other spending categories. Nothing is sorted into Family or Other by itself. */
-internal fun payCategories(): List<String> = (listOf("Food", "Groceries", "Travel", "Shopping", "Bills", "Health", "Family", "Other") + Classifier.CATEGORIES.keys).distinct()
 
 // ---- split ----
 

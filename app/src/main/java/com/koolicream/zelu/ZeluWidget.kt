@@ -116,7 +116,7 @@ class ZeluWidget : AppWidgetProvider() {
             // Line 2: the next bill not yet paid.
             val next = nextDue(context, rows, today)
             if (next != null) {
-                val name = next.counterparty?.takeIf { it.isNotBlank() } ?: next.account
+                val name = billName(next)
                 v.setTextViewText(R.id.w_line2, "Next due  " + name + "  " + m(next.amount) + "  ·  " + shortDate(next.dueDate))
                 v.setTextColor(R.id.w_line2, (if (next.dueDate <= Dates.shiftDays(today, 3)) set.warn else set.muted).toInt())
                 v.setViewVisibility(R.id.w_line2, View.VISIBLE)
@@ -132,13 +132,10 @@ class ZeluWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.w_root, PendingIntent.getActivity(context, 3, launch, flags))
         }
 
-        /** The earliest unpaid bill due today or later, judged the same way as the Dues screen. */
+        /** The earliest unpaid bill due today or later, from the one list Bills, Home and the reminders use. A guessed amount is left out. */
         private fun nextDue(context: Context, rows: List<Row>, today: String): Reminder? {
-            val reminders = Storage.loadReminders(context)
-            val state = Storage.loadReminderState(context)
-            val auto = autoSettledReminders(reminders, rows)
-            return reminders.filter { r -> r.dueDate >= today && !(state[r.id] ?: (r.id in auto)) && r.amount > 0 }
-                .minByOrNull { it.dueDate }
+            val book = loadBillData(context, Storage.loadReminders(context), rows, Storage.loadReminderState(context), today)
+            return billsBetween(book, today, Dates.shiftDays(today, 60)).left.firstOrNull { !it.estimate && it.bill.dueDate >= today && it.bill.amount > 0 }?.bill
         }
 
         private fun shortDate(ymd: String): String = try {

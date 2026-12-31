@@ -32,7 +32,7 @@ class PayWordsTest {
     @Test fun banksAreCalledAsPeopleSayThem() {
         val a = PayAccounts(listOf("YES 0000", "BOI 1111", "UNION CC 2222", "HDFC 3333")) { if (" CC" in it) "card" else "savings" }
         assertEquals("Yes Bank", a.short("YES 0000")); assertEquals("Bank of India, Savings •• 1111", a.full("BOI 1111"))
-        assertEquals("Union Bank card", a.short("UNION CC 2222")); assertEquals("HDFC", a.short("HDFC 3333")); assertEquals("Kotak", payBank("KOTAK")); assertEquals("ICICI", payBank("ICICI")); assertEquals("Your bank", payBank("Your bank"))
+        assertEquals("Union Bank card", a.short("UNION CC 2222")); assertEquals("HDFC", a.short("HDFC 3333")); assertEquals("Kotak", bankSaid("KOTAK")); assertEquals("ICICI", bankSaid("ICICI")); assertEquals("Your bank", bankSaid("Your bank"))
     }
 
     @Test fun aSplitPaymentLeftOutSaysSo() {

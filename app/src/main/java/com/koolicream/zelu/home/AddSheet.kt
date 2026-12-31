@@ -142,7 +142,7 @@ internal fun addKey(v: String, k: Char): String = when (k) {
             1 -> Triple(Dir.CREDIT, Kind.INCOME, cat); 2 -> Triple(Dir.DEBIT, Kind.TRANSFER, "Transfer")
             else -> Triple(Dir.DEBIT, if (cat == "Investment") Kind.INVEST else Kind.EXPENSE, cat)
         }
-        val name = when { type == 2 -> to?.let { AccountBook.displayName(it) } ?: said.ifBlank { null }; said.isNotBlank() -> said; type == 1 -> "Money received"; else -> null }
+        val name = when { type == 2 -> to?.let(::accountSaid) ?: said.ifBlank { null }; said.isNotBlank() -> said; type == 1 -> "Money received"; else -> null }
         val row = Row("cash-" + java.util.UUID.randomUUID().toString().take(12), day, paiseOf(total), dir, name, null,
             said.ifBlank { ctx.getString(R.string.added_by_you_note) }, "manual", account, kind, category, System.currentTimeMillis())
         scope.launch {
