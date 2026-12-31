@@ -222,7 +222,7 @@ internal fun addKey(v: String, k: Char): String = when (k) {
             }
         }
     }
-    if (discard) ConfirmSheet("Discard this payment?", moneyExact(total) + " hasn’t been saved yet.", keep = "Keep editing", go = "Discard", onGo = { discard = false; close() }) { discard = false }
+    if (discard) ConfirmSheet("Discard this payment?", moneyExact(total) + " hasn’t been saved yet.", keep = "Keep editing", go = "Discard", over = true, onGo = { discard = false; close() }) { discard = false }
 }
 
 @Composable private fun Label(text: String) = Text(text, color = Look.colors.ink3, style = Look.text(13f, FontWeight.Medium), modifier = Modifier.padding(vertical = 8.dp).semantics { heading() })
@@ -264,7 +264,7 @@ private fun Modifier.wrapWide(w: Dp) = layout { m, k ->
     BasicTextField(value, onChange, singleLine = true, interactionSource = src, textStyle = Look.text(16f).copy(color = c.ink), cursorBrush = SolidColor(c.ink),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp).testTag("add-note").semantics { contentDescription = "Note" }, decorationBox = { field ->
-            Box(Modifier.fillMaxWidth().height(48.dp).background(c.key, RoundedCornerShape(12.dp)).border(1.5.dp, if (focused) c.ink else c.line, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(48.dp).background(c.key, RoundedCornerShape(12.dp)).border(1.5.dp, if (focused) c.ink else c.line, RoundedCornerShape(12.dp)).padding(horizontal = 17.5.dp), contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) Text("Note, like sabzi from the market", color = c.ink3, style = Look.text(16f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 field()
             }
